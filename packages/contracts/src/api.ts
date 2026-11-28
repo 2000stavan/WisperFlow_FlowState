@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SealedSubmission } from './signing';
 import { AnswerDocument, Language, Question, QuestionPaper } from './document';
 import { LogEntry, VerifyResult, WitnessRecord } from './log';
 
@@ -235,11 +236,15 @@ export const SessionReview = z.object({
   records: z.array(WitnessRecord),
   audio: z.array(z.object({ audioHash: z.string(), bytes: z.number() })),
   voiceProfile: VoiceProfile,
+  sealed: SealedSubmission.nullish(),
 });
 export type SessionReview = z.infer<typeof SessionReview>;
 
 export const SubmitRequest = z.object({ document: AnswerDocument, chain: z.array(LogEntry) });
 export type SubmitRequest = z.infer<typeof SubmitRequest>;
+
+export const SubmitResponse = z.object({ submittedAt: z.string().nullable(), sealed: SealedSubmission.nullish() });
+export type SubmitResponse = z.infer<typeof SubmitResponse>;
 
 // ── AI helpers ───────────────────────────────────────────────
 

@@ -5,3 +5,4 @@ export * from './log';
 export * from './hash';
 export * from './api';
 export * from './braille';
+export * from './signing';

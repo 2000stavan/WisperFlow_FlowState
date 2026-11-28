@@ -8,6 +8,12 @@
 import { writeFileSync } from 'node:fs';
 import {
   GENESIS_HASH,
+  b64u,
+  receiptMessage,
+  sealMessage,
+  signWithSeed,
+  unb64u,
+  type SubmissionSeal,
   canonicalJson,
   computeEntryHash,
   hashLayout,
@@ -110,7 +116,31 @@ async function main() {
     },
   );
 
-  const out = { generatedBy: 'packages/contracts/scripts/make-vectors.ts', texts, canonical, chain, bodyHashes, braille, layouts };
+  // From Phase 6: Ed25519 with a fixed seed. Ed25519 signatures are deterministic, so the server's
+  // signer must produce exactly these bytes, and the browser's checker must accept them.
+  const seed = Uint8Array.from({ length: 32 }, (_, i) => i);
+  const pkcs8 = new Uint8Array([0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20, ...seed]);
+  const jwk = await crypto.subtle.exportKey('jwk', await crypto.subtle.importKey('pkcs8', pkcs8, { name: 'Ed25519' }, true, ['sign']));
+  const publicKey = jwk.x!;
+  const keyId = (await sha256Hex(unb64u(publicKey))).slice(0, 16);
+  const receipt = { sessionId, seq: 3, entryHash: chain[3]!.entryHash, receivedAt: '2026-11-28T10:01:02.345Z' };
+  const seal: SubmissionSeal = {
+    type: 'lekhak.submission', v: 1, keyId, sessionId, exam: 'History, Class 10 — मध्यावधि', rollNumber: '12',
+    submittedAt: '2026-11-28T11:00:00.000Z', documentHash: texts[0]!.hash, chainHead: chain.at(-1)!.entryHash,
+    entries: chain.length, words: [42, 0, 17],
+  };
+  const sealSignature = await signWithSeed(seed, sealMessage(seal));
+  const signing = {
+    seed: Array.from(seed, (b) => b.toString(16).padStart(2, '0')).join(''),
+    publicKey,
+    keyId,
+    receipt: { ...receipt, signature: await signWithSeed(seed, receiptMessage(keyId, receipt)) },
+    seal,
+    sealSignature,
+    payload: `${b64u(sealMessage(seal))}.${sealSignature}`,
+  };
+
+  const out = { generatedBy: 'packages/contracts/scripts/make-vectors.ts', texts, canonical, chain, bodyHashes, braille, layouts, signing };
   writeFileSync(new URL('../test-vectors.json', import.meta.url), `${JSON.stringify(out, null, 2)}\n`);
   console.log(`wrote ${texts.length} texts, ${canonical.length} JSON values, ${chain.length} log entries, ${braille.length} Braille samples`);
 }

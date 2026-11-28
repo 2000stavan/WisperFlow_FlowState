@@ -1121,3 +1121,39 @@ code,
     font-size: 9pt;
   }
 }
+
+/* ── Phase 6: signed answer sheets ───────────────────── */
+.sheet-seal {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  margin-top: 1.5rem;
+  break-inside: avoid;
+}
+.qr {
+  flex: none;
+}
+.verify-page {
+  max-width: 40rem;
+}
+.seal-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.35rem 1rem;
+  margin: 0;
+}
+.seal-facts dt {
+  font-weight: 600;
+}
+.seal-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 30rem) {
+  .seal-facts {
+    grid-template-columns: 1fr;
+  }
+  .seal-facts dd {
+    margin-bottom: 0.5rem;
+  }
+}

@@ -1,4 +1,4 @@
-# Architecture (as of Phase 5, 28 Nov 2026)
+# Architecture (as of Phase 6, 28 Nov 2026)
 
 ## What the product is
 
@@ -26,8 +26,8 @@ Monorepo with npm workspaces. `npm run dev` runs the API on `:8787` and Vite on 
 | `deps.py` | App state, auth dependencies, `ApiError`, rate limits, cookie names |
 | `main.py` | `create_app(settings, sarvam=None)`, lifespan, error handlers, routers, SPA fallback |
 | `routers/` | `auth`, `teacher`, `candidate`, `public` |
-| `services/` | `witness`, `attest` (were the words heard?), `asr` (two engines: disagreements, hints, offline), `voice` (consent, voiceprints, voice flags), `hashing`, `ai`, `sarvam`, `braille`, `store`, `sessions`, `live`, `files` |
-| `migrations/` | Alembic; `0001_initial_schema`, `0002_transcripts`, `0003_voice_checks`, `0004_speech_settings`, `0005_local_recognition` |
+| `services/` | `witness`, `attest` (were the words heard?), `asr` (two engines: disagreements, hints, offline), `voice` (consent, voiceprints, voice flags), `hashing`, `signing` (Ed25519 key, receipts, seals), `seals` (seal at submit, public check), `ai`, `sarvam`, `braille`, `store`, `sessions`, `live`, `files` |
+| `migrations/` | Alembic; `0001_initial_schema`, `0002_transcripts`, `0003_voice_checks`, `0004_speech_settings`, `0005_local_recognition`, `0006_signed_submissions` |
 | `ml/` | `manager` (background loading, status, thread pool), `vad`, `voiceprint` (ECAPA), `spoof` + `aasist_net` (AASIST), `denoise` (DeepFilterNet), `whisper` (local speech-to-text), `commands` (e5 command matching), `audio` |
 
 ### Web source layout (`apps/web/src`)
@@ -35,6 +35,8 @@ Monorepo with npm workspaces. `npm run dev` runs the API on `:8787` and Vite on 
 | Path | Role |
 | --- | --- |
 | `pages/Landing.tsx`, `Join.tsx`, `Exam.tsx`, `VoiceSetup.tsx`, `Study.tsx` | Student-facing pages (`VoiceSetup`: consent and voiceprint recording) |
+| `pages/Verify.tsx` | Public check of a printed answer sheet's QR code |
+| `components/Qr.tsx` | QR code as SVG (`qrcode-generator`) |
 | `pages/teacher/` | Auth, Dashboard, Students, Papers, PaperEditor, Exams, ExamNew, ExamLive, Review |
 | `exam/controller.ts` | Exam session controller (speech → commands → model → log) |
 | `exam/model.ts` | Answer document editor model, with a cursor per question and spoken landmarks |
@@ -60,13 +62,13 @@ Monorepo with npm workspaces. `npm run dev` runs the API on `:8787` and Vite on 
 
 **Candidate** (`/api/candidate`, candidate cookie): `POST /join`, `GET /session`, `POST /leave`, `POST /log`, `POST /audio`, `POST /snapshot`, `POST /submit`, `POST /stt` (stores the clip and transcript, returns `transcriptId`; falls back to the local engine when Sarvam fails), `GET /stt/{id}/second-opinion` (words the local engine heard differently), `POST /ai/command`, `POST /ai/formula` (takes `transcriptId`), `POST /ai/unsure`, `POST /voice/consent`, `POST /voice/enrol`, `POST /voice/settings` (pace, speaker, verbosity)
 
-**Public** (`/api`): `GET /health` (includes each model's status), `POST /speech` (TTS with pace and speaker; disk cache keyed by model, speaker, pace, language and text), `POST /study/stt`, `POST /study/cleanup`
+**Public** (`/api`): `GET /health` (includes each model's status), `POST /speech` (TTS with pace and speaker; disk cache keyed by model, speaker, pace, language and text), `POST /study/stt`, `POST /study/cleanup`, `GET /public-key` (Ed25519 key that signs receipts and answer sheets), `POST /verify-seal` (is a printed code genuine and on record?)
 
 Errors are always `{ "error": "..." }`. Validation errors are 400 with `field: message`. Rate limits apply to login, signup, join, AI, speech and study.
 
 ## Database tables
 
-`teachers`, `auth_tokens`, `students` (unique roll number per teacher via `roll_number_key`), `papers`, `paper_imports`, `rule_profiles`, `exams` (holds `paper_snapshot`, a copy of the paper at creation), `exam_sessions`, `log_entries` (primary key `session_id + seq`), `audio_clips`, `transcripts` (what the server heard: kind, audio fingerprint, encrypted text, source transcript for formulas, clip seconds, voice similarity, spoof score, the engine that heard it, and the local engine's encrypted second opinion). Students also hold voice consent (answer, time, wording version), an encrypted voiceprint, and speech settings (`tts_pace`, `tts_speaker`, `verbosity`).
+`teachers`, `auth_tokens`, `students` (unique roll number per teacher via `roll_number_key`), `papers`, `paper_imports`, `rule_profiles`, `exams` (holds `paper_snapshot`, a copy of the paper at creation), `exam_sessions` (with `sealed`: the signed submission), `log_entries` (primary key `session_id + seq`), `audio_clips`, `transcripts` (what the server heard: kind, audio fingerprint, encrypted text, source transcript for formulas, clip seconds, voice similarity, spoof score, the engine that heard it, and the local engine's encrypted second opinion). Students also hold voice consent (answer, time, wording version), an encrypted voiceprint, and speech settings (`tts_pace`, `tts_speaker`, `verbosity`).
 
 SQLite by default; Postgres via `DATABASE_URL` (migration verified on Postgres 18.3).
 
@@ -88,6 +90,8 @@ SQLite by default; Postgres via `DATABASE_URL` (migration verified on Postgres 1
 - **Order witnessing (Phase 4).** Every `insert`, `replace`, `delete` and the new `move` op carries `layoutHash`: the hash of the answer's structure after the change (per question, its non-empty paragraphs as lists of sentence ids). `move` logs a change of order with no change of words (no `textHash`, no attestation needed). The witness refuses structural entries without a layout. Verification compares the submitted document's layout with the latest witnessed one: `layout` is `ok`, `modified` (verification fails) or `unchecked` (chains from before Phase 4, which still verify). Details: [05-phase-4-voice-cursor.md](05-phase-4-voice-cursor.md).
 
 - **Two speech engines (Phase 5).** The local Whisper engine hears English dictation alongside Sarvam; words it heard differently are underlined after the reply, never delaying it. When Sarvam fails, the local engine's words are the transcript (`provider = local:…`), recorded and attested like any other. Commands are matched by meaning (e5) before the language model. Details: [06-phase-5-local-asr.md](06-phase-5-local-asr.md).
+
+- **Signatures (Phase 6).** An Ed25519 key, made on first start (`data/signing.key`), signs every witness receipt and, at submit, a seal of the submission: exam, roll number, time, document hash, chain head, entry count and words per question, never answer text. The printed sheet carries the seal as a QR code linking to `/verify#payload`; the page checks the signature in the browser with the public key and asks the server whether the seal is the one on record. Details: [07-phase-6-signed-receipts.md](07-phase-6-signed-receipts.md).
 
 ## AI (all Sarvam, one key)
 

@@ -58,6 +58,9 @@ export const WitnessReceipt = z.object({
   entryHash: Hash,
   /** Server clock, ISO 8601. The client cannot set this. */
   receivedAt: z.string(),
+  /** Ed25519 over the receipt (signing.ts receiptMessage), base64url. Absent before Phase 6. */
+  signature: z.string().nullish(),
+  keyId: z.string().nullish(),
 });
 export type WitnessReceipt = z.infer<typeof WitnessReceipt>;
 

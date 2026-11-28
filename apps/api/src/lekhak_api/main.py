@@ -18,6 +18,7 @@ from .ml.manager import ModelManager
 from .routers import auth, candidate, public, teacher
 from .services.ai import Ai
 from .services.sarvam import Sarvam, SarvamClient, SarvamError
+from .services.signing import Signer
 
 log = logging.getLogger("lekhak")
 
@@ -48,7 +49,12 @@ def create_app(
         )
         models.start()  # loads in the background; the API is usable at once
         app.state.lekhak = AppState(
-            settings=settings, sessions=session_factory(engine), sarvam=client, ai=Ai(client, models), ml=models
+            settings=settings,
+            sessions=session_factory(engine),
+            sarvam=client,
+            ai=Ai(client, models),
+            ml=models,
+            signer=Signer.load_or_create(settings.data_dir / "signing.key"),
         )
         _ = settings.secret_key  # create the encryption key at start-up, not on the first request
         if not client.configured:

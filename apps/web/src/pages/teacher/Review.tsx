@@ -1,7 +1,9 @@
 import { useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { LANGUAGE_NAMES, type Sentence, type SentenceOrigin, type SentenceVerdict, type SessionReview } from '@lekhak/contracts';
+import { Qr } from '../../components/Qr';
 import { AnswerView } from '../../components/ui';
+import { verifyLink } from '../Verify';
 import { useLoad } from './Layout';
 
 const STATUS_TEXT: Record<SentenceVerdict['status'], string> = {
@@ -174,6 +176,14 @@ export function Review() {
         </div>
       )}
       <p className="small muted no-print">Voice checks: {voiceLine}</p>
+      {review.sealed && (
+        <p className="small no-print">
+          Signed answer sheet: the printed copy carries a QR code anyone can check.{' '}
+          <a href={verifyLink(review.sealed.payload)} target="_blank" rel="noreferrer">
+            Check it now
+          </a>
+        </p>
+      )}
 
       {origins.length > 0 && (
         <p className="small muted no-print" aria-label="Where the sentences came from">
@@ -269,6 +279,15 @@ export function Review() {
               </section>
             );
           })}
+          {review.sealed && (
+            <div className="sheet-seal">
+              <Qr text={verifyLink(review.sealed.payload)} size={180} label="Signed answer-sheet code" />
+              <p className="small">
+                Signed by the Lekhak server (key {review.sealed.seal.keyId}). Scan to check this sheet: exam, roll number, time and word counts,
+                {' '}{review.sealed.seal.words.reduce((a, b) => a + b, 0)} words in all.
+              </p>
+            </div>
+          )}
           <footer>
             Session {review.sessionId} · {review.records.length} entries witnessed by the server · verification:{' '}
             {verify?.ok ? 'all sentences match' : 'MISMATCH'} (checked {verify ? new Date(verify.checkedAt).toLocaleString() : '—'}).

@@ -256,6 +256,9 @@ class WitnessReceipt(Model):
     seq: int
     entry_hash: Hash
     received_at: str
+    #: Ed25519 over the receipt's canonical message (services/signing.py), base64url; None before Phase 6.
+    signature: str | None = None
+    key_id: str | None = None
 
 
 class WitnessRecord(Model):
@@ -587,6 +590,7 @@ class SessionReview(Model):
     records: list[WitnessRecord]
     audio: list[AudioInfo]
     voice_profile: VoiceProfile
+    sealed: "SealedSubmission | None" = None
 
 
 class SnapshotRequest(Model):
@@ -598,8 +602,57 @@ class SubmitRequest(Model):
     chain: list[LogEntry]
 
 
+class SubmissionSeal(Model):
+    """What a signed answer sheet says (TASKS 6.2): who, when, and hashes. Never answer text."""
+
+    type: Literal["lekhak.submission"]
+    v: int
+    key_id: str
+    session_id: str
+    exam: str
+    roll_number: str
+    submitted_at: str
+    #: SHA-256 of the canonical JSON of the submitted answer document.
+    document_hash: Hash
+    #: entryHash of the last witnessed log entry, and how many there were.
+    chain_head: Hash
+    entries: int
+    #: Words in each question's answer, in question order, to compare with the printed sheet.
+    words: list[int]
+
+
+class SealedSubmission(Model):
+    seal: SubmissionSeal
+    signature: str
+    #: What the QR code carries: base64url(canonical JSON of the seal) + "." + signature.
+    payload: str
+
+
 class SubmitResponse(Model):
     submitted_at: str | None
+    sealed: SealedSubmission | None = None
+
+
+class PublicKey(Model):
+    algorithm: Literal["Ed25519"]
+    key_id: str
+    #: The raw 32-byte public key, base64url.
+    public_key: str
+
+
+class SealCheckRequest(Model):
+    #: The QR code's text: the payload, or the whole /verify#payload link.
+    payload: Annotated[str, StringConstraints(min_length=1, max_length=4000)]
+
+
+class SealCheck(Model):
+    """The public verify page's answer (TASKS 6.4)."""
+
+    valid: bool
+    reason: str | None
+    seal: SubmissionSeal | None
+    #: Does this server's own record of the session have the same submitted answer?
+    on_record: Literal["match", "mismatch", "unknown"]
 
 
 class AudioReceipt(Model):

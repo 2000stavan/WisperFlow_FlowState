@@ -14,6 +14,7 @@ from .models import ExamRow, ExamSessionRow, StudentRow, TeacherRow
 from .services.ai import Ai
 from .services.live import LiveHub, RateLimiter
 from .services.sarvam import Sarvam
+from .services.signing import Signer
 from .services.store import Store
 
 TEACHER_COOKIE = "lekhak_teacher"
@@ -38,6 +39,7 @@ class AppState:
     sarvam: Sarvam
     ai: Ai
     ml: ModelManager
+    signer: Signer
     live: LiveHub = field(default_factory=LiveHub)
     ai_limiter: RateLimiter = field(default_factory=lambda: RateLimiter(60, 60))
     public_limiter: RateLimiter = field(default_factory=lambda: RateLimiter(30, 60))

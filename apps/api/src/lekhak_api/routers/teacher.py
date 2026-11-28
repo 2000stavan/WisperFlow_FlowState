@@ -28,6 +28,7 @@ from ..schemas import (
     ReviewExam,
     RulesProfile,
     RulesProfileInput,
+    SealedSubmission,
     SessionReview,
     StatusRequest,
     Student,
@@ -342,9 +343,10 @@ async def review_session(session_id: str, teacher: TeacherDep, store: StoreDep, 
         submitted_at=session.submitted_at,
         document=document,
         verify=verify,
-        records=[record_model(r) for r in await store.records(session.id)],
+        records=[record_model(r, state.signer) for r in await store.records(session.id)],
         audio=[AudioInfo(audio_hash=a.audio_hash, bytes=a.bytes) for a in await store.audio_list(session.id)],
         voice_profile=profile_of(student, await store.transcripts(session.id), Policy.of(state.settings)),
+        sealed=SealedSubmission.model_validate(session.sealed) if session.sealed else None,
     )
 
 

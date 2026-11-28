@@ -164,6 +164,70 @@
     }
    }
   },
+  "/api/public-key": {
+   "get": {
+    "tags": [
+     "public"
+    ],
+    "summary": "Public Key",
+    "description": "The key that signs receipts and answer sheets (TASKS 6.1); anyone may check signatures with it.",
+    "operationId": "public_key_api_public_key_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PublicKey"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/verify-seal": {
+   "post": {
+    "tags": [
+     "public"
+    ],
+    "summary": "Verify Seal",
+    "description": "The public verify page (TASKS 6.4): is a printed answer sheet's code genuine and on record?",
+    "operationId": "verify_seal_api_verify_seal_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SealCheckRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SealCheck"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/auth/signup": {
    "post": {
     "tags": [
@@ -3573,6 +3637,30 @@
     ],
     "title": "ParagraphRef"
    },
+   "PublicKey": {
+    "properties": {
+     "algorithm": {
+      "type": "string",
+      "const": "Ed25519",
+      "title": "Algorithm"
+     },
+     "keyId": {
+      "type": "string",
+      "title": "Keyid"
+     },
+     "publicKey": {
+      "type": "string",
+      "title": "Publickey"
+     }
+    },
+    "type": "object",
+    "required": [
+     "algorithm",
+     "keyId",
+     "publicKey"
+    ],
+    "title": "PublicKey"
+   },
    "Question": {
     "properties": {
      "id": {
@@ -3964,6 +4052,90 @@
     ],
     "title": "RulesProfileInput"
    },
+   "SealCheck": {
+    "properties": {
+     "valid": {
+      "type": "boolean",
+      "title": "Valid"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     },
+     "seal": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SubmissionSeal"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "onRecord": {
+      "type": "string",
+      "enum": [
+       "match",
+       "mismatch",
+       "unknown"
+      ],
+      "title": "Onrecord"
+     }
+    },
+    "type": "object",
+    "required": [
+     "valid",
+     "reason",
+     "seal",
+     "onRecord"
+    ],
+    "title": "SealCheck",
+    "description": "The public verify page's answer (TASKS 6.4)."
+   },
+   "SealCheckRequest": {
+    "properties": {
+     "payload": {
+      "type": "string",
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Payload"
+     }
+    },
+    "type": "object",
+    "required": [
+     "payload"
+    ],
+    "title": "SealCheckRequest"
+   },
+   "SealedSubmission": {
+    "properties": {
+     "seal": {
+      "$ref": "#/components/schemas/SubmissionSeal"
+     },
+     "signature": {
+      "type": "string",
+      "title": "Signature"
+     },
+     "payload": {
+      "type": "string",
+      "title": "Payload"
+     }
+    },
+    "type": "object",
+    "required": [
+     "seal",
+     "signature",
+     "payload"
+    ],
+    "title": "SealedSubmission"
+   },
    "SecondOpinion": {
     "properties": {
      "ready": {
@@ -4321,6 +4493,16 @@
      },
      "voiceProfile": {
       "$ref": "#/components/schemas/VoiceProfile"
+     },
+     "sealed": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SealedSubmission"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     },
     "type": "object",
@@ -4336,7 +4518,8 @@
      "verify",
      "records",
      "audio",
-     "voiceProfile"
+     "voiceProfile",
+     "sealed"
     ],
     "title": "SessionReview"
    },
@@ -4920,6 +5103,76 @@
     ],
     "title": "StudentInput"
    },
+   "SubmissionSeal": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "lekhak.submission",
+      "title": "Type"
+     },
+     "v": {
+      "type": "integer",
+      "title": "V"
+     },
+     "keyId": {
+      "type": "string",
+      "title": "Keyid"
+     },
+     "sessionId": {
+      "type": "string",
+      "title": "Sessionid"
+     },
+     "exam": {
+      "type": "string",
+      "title": "Exam"
+     },
+     "rollNumber": {
+      "type": "string",
+      "title": "Rollnumber"
+     },
+     "submittedAt": {
+      "type": "string",
+      "title": "Submittedat"
+     },
+     "documentHash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Documenthash"
+     },
+     "chainHead": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Chainhead"
+     },
+     "entries": {
+      "type": "integer",
+      "title": "Entries"
+     },
+     "words": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array",
+      "title": "Words"
+     }
+    },
+    "type": "object",
+    "required": [
+     "type",
+     "v",
+     "keyId",
+     "sessionId",
+     "exam",
+     "rollNumber",
+     "submittedAt",
+     "documentHash",
+     "chainHead",
+     "entries",
+     "words"
+    ],
+    "title": "SubmissionSeal",
+    "description": "What a signed answer sheet says (TASKS 6.2): who, when, and hashes. Never answer text."
+   },
    "SubmitRequest": {
     "properties": {
      "document": {
@@ -4952,11 +5205,22 @@
        }
       ],
       "title": "Submittedat"
+     },
+     "sealed": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SealedSubmission"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     },
     "type": "object",
     "required": [
-     "submittedAt"
+     "submittedAt",
+     "sealed"
     ],
     "title": "SubmitResponse"
    },
@@ -5393,6 +5657,28 @@
      "receivedAt": {
       "type": "string",
       "title": "Receivedat"
+     },
+     "signature": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Signature"
+     },
+     "keyId": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Keyid"
      }
     },
     "type": "object",
@@ -5400,7 +5686,9 @@
      "sessionId",
      "seq",
      "entryHash",
-     "receivedAt"
+     "receivedAt",
+     "signature",
+     "keyId"
     ],
     "title": "WitnessReceipt"
    },

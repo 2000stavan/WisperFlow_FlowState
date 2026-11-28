@@ -5,9 +5,20 @@ from typing import Literal
 from fastapi import APIRouter, Request, Response
 
 from ..deps import ApiError, State, StoreDep, client_ip, is_signed_in, rate_limit
-from ..schemas import LANGUAGES, CleanupRequest, CleanupResult, Health, SpeechRequest, SttResult
+from ..schemas import (
+    LANGUAGES,
+    CleanupRequest,
+    CleanupResult,
+    Health,
+    PublicKey,
+    SealCheck,
+    SealCheckRequest,
+    SpeechRequest,
+    SttResult,
+)
 from ..services.files import read_bytes, write_once
 from ..services.hashing import sha256_hex
+from ..services.seals import check_seal
 
 router = APIRouter(prefix="/api", tags=["public"])
 
@@ -52,3 +63,16 @@ async def study_stt(
 async def study_cleanup(body: CleanupRequest, request: Request, state: State) -> CleanupResult:
     rate_limit(state.public_limiter, f"study:{client_ip(request)}")
     return CleanupResult(text=await state.ai.cleanup(body.text, body.language))
+
+
+@router.get("/public-key")
+async def public_key(state: State) -> PublicKey:
+    """The key that signs receipts and answer sheets (TASKS 6.1); anyone may check signatures with it."""
+    return PublicKey(algorithm="Ed25519", key_id=state.signer.key_id, public_key=state.signer.public_key)
+
+
+@router.post("/verify-seal")
+async def verify_seal(body: SealCheckRequest, request: Request, state: State, store: StoreDep) -> SealCheck:
+    """The public verify page (TASKS 6.4): is a printed answer sheet's code genuine and on record?"""
+    rate_limit(state.public_limiter, f"seal:{client_ip(request)}")
+    return await check_seal(state.signer, store, body.payload)

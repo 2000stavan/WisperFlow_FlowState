@@ -29,6 +29,7 @@ from ..schemas import (
     JoinRequest,
     LogEntry,
     Ok,
+    SealedSubmission,
     SecondOpinion,
     SnapshotRequest,
     SpeechSettings,
@@ -46,6 +47,7 @@ from ..services import asr, attest, voice, witness
 from ..services.files import write_once
 from ..services.hashing import sha256_hex
 from ..services.sarvam import SarvamError
+from ..services.seals import seal_submission
 from ..services.sessions import candidate_session, document_stats, live_status, speech_settings
 from ..services.store import Store, exam_paper, exam_rules
 
@@ -159,7 +161,14 @@ async def append_log(entry: LogEntry, candidate: CandidateDep, store: StoreDep, 
         await store.commit()
         await _publish(state, store, candidate.session.id)
     assert result.receipt is not None
-    return JSONResponse(result.receipt.wire(), status_code=result.status)
+    r = result.receipt
+    signed = r.model_copy(
+        update={
+            "signature": state.signer.receipt_signature(r.session_id, r.seq, r.entry_hash, r.received_at),
+            "key_id": state.signer.key_id,
+        }
+    )
+    return JSONResponse(signed.wire(), status_code=result.status)
 
 
 async def _store_audio(state, store: Store, session_id: str, data: bytes) -> str:
@@ -200,7 +209,8 @@ async def save_snapshot(body: SnapshotRequest, candidate: CandidateDep, store: S
 async def submit(body: SubmitRequest, candidate: CandidateDep, store: StoreDep, state: State) -> SubmitResponse:
     session = candidate.session
     if session.submitted_at:
-        return SubmitResponse(submitted_at=session.submitted_at)
+        sealed = SealedSubmission.model_validate(session.sealed) if session.sealed else None
+        return SubmitResponse(submitted_at=session.submitted_at, sealed=sealed)
     if body.document.session_id != session.id:
         raise ApiError(400, "Document belongs to another session.")
     final = body.document.model_copy(update={"submitted": True})
@@ -216,9 +226,13 @@ async def submit(body: SubmitRequest, candidate: CandidateDep, store: StoreDep, 
     session.questions_answered, session.words = document_stats(final)
     session.submitted_at = now_iso()
     session.verify = verify.wire()
+    sealed = seal_submission(
+        state.signer, session, candidate.exam, candidate.student, final, await store.records(session.id)
+    )
+    session.sealed = sealed.wire()
     await store.commit()
     await _publish(state, store, session.id)
-    return SubmitResponse(submitted_at=session.submitted_at)
+    return SubmitResponse(submitted_at=session.submitted_at, sealed=sealed)
 
 
 @router.post("/stt")

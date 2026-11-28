@@ -42,6 +42,9 @@
 | 28 Nov 2026 | e5 matches only commands without content | Words and numbers need the language model's guards; a wrong "submit" or "delete" is worse than asking |
 | 28 Nov 2026 | Command hints come from the server's transcripts | The browser could send any words; the server's record is what the student said |
 | 28 Nov 2026 | Skip IndicConformer until there's an HF token | Gated model; same situation as pyannote |
+| 28 Nov 2026 | Ed25519 signatures from `cryptography`, checked in the browser with Web Crypto | Small keys and signatures (fit a QR code), deterministic (testable with shared vectors), no extra browser library |
+| 28 Nov 2026 | The printed seal holds hashes and counts, not answers | The QR code and the public page can be shown to anyone |
+| 28 Nov 2026 | The payload travels in the URL fragment (`/verify#…`) | Browsers don't send fragments to servers, so codes don't end up in access logs |
 
 ## Still to decide
 
@@ -74,6 +77,9 @@
 - **Check "no difference" rules live.** The spelling-variant rule hid "rebuilt"/"rebuild"; a live clip showed it.
 - **Feed real audio into the browser.** Replacing `getUserMedia` with a stream of real TTS exercised VAD, upload, transcription and the UI without a microphone.
 - **Check a vendor's current parameter list.** bulbul:v3 rejects the bulbul:v2 speaker names; probing the live API settled the list.
+- **A bare `python` can hang a Windows shell.** It may be the Store stub waiting for input; always call the venv's interpreter.
+- **Put a type and a key id inside everything you sign.** Otherwise a receipt signature could be presented as a submission, and a rotated key is invisible.
+- **Keep what anyone may see separate from what only the teacher sees.** The printed seal holds hashes and counts; the answers never leave the review page.
 
 ## Rules we follow
 

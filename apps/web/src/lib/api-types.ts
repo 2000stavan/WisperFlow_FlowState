@@ -75,6 +75,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/public-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public Key
+         * @description The key that signs receipts and answer sheets (TASKS 6.1); anyone may check signatures with it.
+         */
+        get: operations["public_key_api_public_key_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/verify-seal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify Seal
+         * @description The public verify page (TASKS 6.4): is a printed answer sheet's code genuine and on record?
+         */
+        post: operations["verify_seal_api_verify_seal_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/signup": {
         parameters: {
             query?: never;
@@ -1326,6 +1366,18 @@ export interface components {
             /** Ref */
             ref: string;
         };
+        /** PublicKey */
+        PublicKey: {
+            /**
+             * Algorithm
+             * @constant
+             */
+            algorithm: "Ed25519";
+            /** Keyid */
+            keyId: string;
+            /** Publickey */
+            publicKey: string;
+        };
         /** Question */
         Question: {
             /** Id */
@@ -1466,6 +1518,35 @@ export interface components {
             rules: components["schemas"]["ExamRules"];
         };
         /**
+         * SealCheck
+         * @description The public verify page's answer (TASKS 6.4).
+         */
+        SealCheck: {
+            /** Valid */
+            valid: boolean;
+            /** Reason */
+            reason: string | null;
+            seal: components["schemas"]["SubmissionSeal"] | null;
+            /**
+             * Onrecord
+             * @enum {string}
+             */
+            onRecord: "match" | "mismatch" | "unknown";
+        };
+        /** SealCheckRequest */
+        SealCheckRequest: {
+            /** Payload */
+            payload: string;
+        };
+        /** SealedSubmission */
+        SealedSubmission: {
+            seal: components["schemas"]["SubmissionSeal"];
+            /** Signature */
+            signature: string;
+            /** Payload */
+            payload: string;
+        };
+        /**
          * SecondOpinion
          * @description Words the main engine heard that the local engine heard differently (TASKS 5.3).
          */
@@ -1589,6 +1670,7 @@ export interface components {
             /** Audio */
             audio: components["schemas"]["AudioInfo"][];
             voiceProfile: components["schemas"]["VoiceProfile"];
+            sealed: components["schemas"]["SealedSubmission"] | null;
         };
         /** SetVoiceAction */
         SetVoiceAction: {
@@ -1773,6 +1855,37 @@ export interface components {
              */
             keyterms: string[];
         };
+        /**
+         * SubmissionSeal
+         * @description What a signed answer sheet says (TASKS 6.2): who, when, and hashes. Never answer text.
+         */
+        SubmissionSeal: {
+            /**
+             * Type
+             * @constant
+             */
+            type: "lekhak.submission";
+            /** V */
+            v: number;
+            /** Keyid */
+            keyId: string;
+            /** Sessionid */
+            sessionId: string;
+            /** Exam */
+            exam: string;
+            /** Rollnumber */
+            rollNumber: string;
+            /** Submittedat */
+            submittedAt: string;
+            /** Documenthash */
+            documentHash: string;
+            /** Chainhead */
+            chainHead: string;
+            /** Entries */
+            entries: number;
+            /** Words */
+            words: number[];
+        };
         /** SubmitRequest */
         SubmitRequest: {
             document: components["schemas"]["AnswerDocument-Input"];
@@ -1783,6 +1896,7 @@ export interface components {
         SubmitResponse: {
             /** Submittedat */
             submittedAt: string | null;
+            sealed: components["schemas"]["SealedSubmission"] | null;
         };
         /** Teacher */
         Teacher: {
@@ -1920,6 +2034,10 @@ export interface components {
             entryHash: string;
             /** Receivedat */
             receivedAt: string;
+            /** Signature */
+            signature: string | null;
+            /** Keyid */
+            keyId: string | null;
         };
         /** WitnessRecord */
         WitnessRecord: {
@@ -2040,6 +2158,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CleanupResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    public_key_api_public_key_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicKey"];
+                };
+            };
+        };
+    };
+    verify_seal_api_verify_seal_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SealCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SealCheck"];
                 };
             };
             /** @description Validation Error */
