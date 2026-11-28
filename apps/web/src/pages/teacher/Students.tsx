@@ -1,0 +1,150 @@
+import { useState, type FormEvent } from 'react';
+import { LANGUAGE_NAMES, Language, type Student, type StudentInput } from '@lekhak/contracts';
+import { ChipsInput } from '../../components/ui';
+import { api, errorMessage } from '../../lib/api';
+import { useLoad } from './Layout';
+
+const EMPTY: StudentInput = { name: '', rollNumber: '', language: 'en-IN', needs: '', keyterms: [] };
+
+export function Students() {
+  const { data: students, error, reload } = useLoad<Student[]>('/api/teacher/students');
+  const [editing, setEditing] = useState<{ id: string | null; input: StudentInput } | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!editing) return;
+    setBusy(true);
+    setFormError(null);
+    try {
+      if (editing.id) await api.put(`/api/teacher/students/${editing.id}`, editing.input);
+      else await api.post('/api/teacher/students', editing.input);
+      setEditing(null);
+      await reload();
+    } catch (err) {
+      setFormError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async (s: Student) => {
+    if (!window.confirm(`Remove ${s.name} (${s.rollNumber})? Their exam records are removed too.`)) return;
+    await api.del(`/api/teacher/students/${s.id}`);
+    await reload();
+  };
+
+  const input = editing?.input;
+  const set = (patch: Partial<StudentInput>) => editing && setEditing({ ...editing, input: { ...editing.input, ...patch } });
+
+  return (
+    <main className="page stack">
+      <header className="page-header">
+        <div>
+          <h1>Students</h1>
+          <p>Students join exams with their roll number. Their voice profile helps speech recognition.</p>
+        </div>
+        {!editing && (
+          <button className="btn btn-primary" onClick={() => setEditing({ id: null, input: EMPTY })}>
+            Add student
+          </button>
+        )}
+      </header>
+
+      {editing && input && (
+        <form className="card stack" onSubmit={save}>
+          <h2>{editing.id ? 'Edit student' : 'New student'}</h2>
+          <div className="form-grid">
+            <label className="field">
+              <span>Name</span>
+              <input className="input" value={input.name} onChange={(e) => set({ name: e.target.value })} required />
+            </label>
+            <label className="field">
+              <span>Roll number</span>
+              <input className="input" value={input.rollNumber} onChange={(e) => set({ rollNumber: e.target.value })} required />
+            </label>
+            <label className="field">
+              <span>Main language</span>
+              <select className="select" value={input.language} onChange={(e) => set({ language: e.target.value as Language })}>
+                {Language.options.map((l) => (
+                  <option key={l} value={l}>
+                    {LANGUAGE_NAMES[l]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <label className="field">
+            <span>Access needs</span>
+            <input className="input" value={input.needs} onChange={(e) => set({ needs: e.target.value })} placeholder="e.g. blind, uses NVDA; 20 minutes extra time" />
+          </label>
+          <ChipsInput
+            label="Voice profile"
+            value={input.keyterms}
+            onChange={(keyterms) => set({ keyterms })}
+            hint="Names and words this student says often (their own name, their village, favourite subjects). Recognition favours them in every exam."
+          />
+          {formError && (
+            <p className="error-text" role="alert">
+              {formError}
+            </p>
+          )}
+          <div className="row">
+            <button className="btn btn-primary" disabled={busy}>
+              {busy ? 'Saving…' : 'Save student'}
+            </button>
+            <button type="button" className="btn" onClick={() => setEditing(null)}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+
+      <section className="card">
+        {error && <p className="error-text">{error}</p>}
+        {students?.length ? (
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Roll</th>
+                  <th>Name</th>
+                  <th>Language</th>
+                  <th>Needs</th>
+                  <th>Voice profile</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {students.map((s) => (
+                  <tr key={s.id}>
+                    <td className="mono">{s.rollNumber}</td>
+                    <td>
+                      <strong>{s.name}</strong>
+                    </td>
+                    <td>{LANGUAGE_NAMES[s.language]}</td>
+                    <td className="small">{s.needs || <span className="muted">—</span>}</td>
+                    <td className="small">{s.keyterms.length ? `${s.keyterms.length} words` : <span className="muted">—</span>}</td>
+                    <td>
+                      <div className="row" style={{ justifyContent: 'flex-end' }}>
+                        <button className="btn btn-sm" onClick={() => setEditing({ id: s.id, input: { name: s.name, rollNumber: s.rollNumber, language: s.language, needs: s.needs, keyterms: s.keyterms } })}>
+                          Edit
+                        </button>
+                        <button className="btn btn-sm btn-danger" onClick={() => void remove(s)}>
+                          Remove
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          students && <p className="empty">No students yet. Add your class to let them join exams.</p>
+        )}
+      </section>
+    </main>
+  );
+}

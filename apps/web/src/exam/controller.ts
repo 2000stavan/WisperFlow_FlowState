@@ -1,0 +1,633 @@
+import { del, get, set } from 'idb-keyval';
+import {
+  allSentences,
+  hashText,
+  sealEntry,
+  sha256Hex,
+  type CandidateSession,
+  type EditAction,
+  type FormulaResult,
+  type LogEntry,
+  type SttResult,
+  type UnsureWord,
+  type WitnessReceipt,
+} from '@lekhak/contracts';
+import { ApiError, api, errorMessage } from '../lib/api';
+import { SAMPLE_RATE, VoiceCapture, type CapturedSegment } from '../lib/audio/capture';
+import { encodeWav } from '../lib/audio/wav';
+import { IntegrityLog, type LogItem } from '../lib/integrity';
+import { earcon, speak, stopSpeaking } from '../lib/speech';
+import {
+  appendFormula,
+  appendText,
+  applyEdit,
+  countersFor,
+  createEditorState,
+  currentAnswer,
+  currentQuestion,
+  diffSentences,
+  questionIntro,
+  strictTranscript,
+  type EditorAction,
+  type EditorState,
+  type SentenceMeta,
+} from './model';
+import { HELP_TEXT, parseCommand } from './parser';
+
+export type InputState = 'off' | 'listening' | 'command' | 'processing';
+
+type Pending =
+  | { kind: 'submit' }
+  | { kind: 'formula'; result: FormulaResult; audioHash: string | null; audioId: string | null }
+  | null;
+
+export interface ExamView {
+  phase: 'loading' | 'ready' | 'error' | 'submitted';
+  error: string | null;
+  session: CandidateSession | null;
+  editor: EditorState | null;
+  log: LogItem[];
+  input: InputState;
+  speaking: boolean;
+  /** Microphone level, 0–1. */
+  level: number;
+  message: string;
+  heard: string;
+  pending: Pending;
+  unsure: UnsureWord[];
+  remainingMs: number;
+  recentIds: string[];
+  saveState: 'saved' | 'saving' | 'offline';
+  integrityEvents: number;
+}
+
+interface LocalCopy {
+  version: 2;
+  editor: EditorState;
+  log: LogItem[];
+}
+
+const localKey = (sessionId: string) => `lekhak:exam:${sessionId}`;
+
+/** Runs one exam sitting against the real server. React only renders `getState()`. */
+export class ExamController {
+  private state: ExamView = {
+    phase: 'loading',
+    error: null,
+    session: null,
+    editor: null,
+    log: [],
+    input: 'off',
+    speaking: false,
+    level: 0,
+    message: 'Loading your exam…',
+    heard: '',
+    pending: null,
+    unsure: [],
+    remainingMs: 0,
+    recentIds: [],
+    saveState: 'saved',
+    integrityEvents: 0,
+  };
+  private readonly listeners = new Set<() => void>();
+  private history: EditorState[] = [];
+  private log?: IntegrityLog;
+  private capture?: VoiceCapture;
+  private work: Promise<unknown> = Promise.resolve();
+  private clockOffset = 0;
+  private timer?: ReturnType<typeof setInterval>;
+  private snapshotTimer?: ReturnType<typeof setTimeout>;
+  private warned = new Set<number>();
+  private segments = 0;
+  private lastEventAt = 0;
+  private disposed = false;
+  readonly demo = new URLSearchParams(window.location.search).has('demo');
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  getState = (): ExamView => this.state;
+
+  private set(patch: Partial<ExamView>): void {
+    this.state = { ...this.state, ...patch };
+    this.listeners.forEach((l) => l());
+  }
+
+  private syncLog = (): void => {
+    const items = this.log?.items ?? [];
+    this.set({ log: [...items], integrityEvents: items.filter((i) => i.entry.op === 'event').length });
+  };
+
+  private enqueue(task: () => Promise<void>): Promise<void> {
+    const run = this.work.then(task, task);
+    this.work = run.catch((err) => this.report(err));
+    return run;
+  }
+
+  // ── Start-up and recovery ──────────────────────────────
+
+  async init(): Promise<void> {
+    let session: CandidateSession;
+    try {
+      session = await api.get<CandidateSession>('/api/candidate/session');
+    } catch (err) {
+      this.set({ phase: 'error', error: err instanceof ApiError && err.status === 401 ? 'not_joined' : errorMessage(err) });
+      return;
+    }
+    if (this.disposed) return;
+    this.clockOffset = Date.parse(session.serverTime) - Date.now();
+    const send = (entry: LogEntry) => api.post<WitnessReceipt>('/api/candidate/log', entry);
+
+    const serverChain = session.chain;
+    const local = await get<LocalCopy>(localKey(session.sessionId)).catch(() => undefined);
+    if (this.disposed) return;
+    const localMatches =
+      local?.version === 2 &&
+      local.log.length >= serverChain.length &&
+      serverChain.every((r, i) => local.log[i]?.entry.entryHash === r.entry.entryHash);
+
+    let editor: EditorState;
+    let items: LogItem[];
+    if (local && localMatches) {
+      editor = local.editor;
+      items = local.log.map((item, i) => ({ ...item, receipt: serverChain[i]?.receipt ?? item.receipt }));
+    } else {
+      items = serverChain.map((r) => ({ entry: r.entry, receipt: r.receipt, error: null }));
+      const witnessedIds = serverChain.flatMap((r) => (r.entry.sentenceId ? [r.entry.sentenceId] : []));
+      editor = session.document
+        ? { doc: session.document, counters: countersFor(session.document, session.paper, witnessedIds) }
+        : (() => {
+            const fresh = createEditorState(session.sessionId, session.paper);
+            return { doc: fresh.doc, counters: countersFor(fresh.doc, session.paper, witnessedIds) };
+          })();
+    }
+
+    this.log = new IntegrityLog(session.sessionId, send, this.syncLog, items);
+    const submitted = Boolean(session.submittedAt);
+    this.set({
+      phase: submitted ? 'submitted' : 'ready',
+      session,
+      editor: submitted ? { ...editor, doc: { ...editor.doc, submitted: true } } : editor,
+      message: submitted
+        ? 'This exam is submitted.'
+        : allSentences(editor.doc).length
+          ? `Welcome back. Your work is restored: ${allSentences(editor.doc).length} sentences.`
+          : 'Press Start when you are ready.',
+    });
+    this.syncLog();
+    if (submitted) return;
+
+    if (items.length === 0) {
+      await this.log.append({ op: 'session_start', sentenceId: null, textHash: null, audioHash: null, source: 'system', detail: null });
+    }
+    void this.log.flush();
+    await this.saveLocal();
+    this.startClock();
+    this.watchFocus();
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    this.capture?.stop();
+    this.log?.stop();
+    stopSpeaking();
+    if (this.timer) clearInterval(this.timer);
+    document.removeEventListener('visibilitychange', this.onVisibility);
+    window.removeEventListener('blur', this.onBlur);
+    document.removeEventListener('fullscreenchange', this.onFullscreen);
+  }
+
+  // ── Clock ──────────────────────────────────────────────
+
+  private startClock(): void {
+    const tick = () => {
+      const session = this.state.session;
+      if (!session || this.state.phase !== 'ready') return;
+      const remainingMs = Date.parse(session.deadline) - (Date.now() + this.clockOffset);
+      this.set({ remainingMs: Math.max(0, remainingMs) });
+      for (const minutes of [10, 5, 1]) {
+        if (remainingMs <= minutes * 60_000 && remainingMs > (minutes - 1) * 60_000 && !this.warned.has(minutes)) {
+          this.warned.add(minutes);
+          earcon('warning');
+          void this.say(`${minutes} ${minutes === 1 ? 'minute' : 'minutes'} left.`);
+        }
+      }
+      if (remainingMs <= 0) void this.enqueue(() => this.doSubmit(true));
+    };
+    tick();
+    this.timer = setInterval(tick, 1000);
+  }
+
+  private formatRemaining(): string {
+    const minutes = Math.ceil(this.state.remainingMs / 60_000);
+    return minutes > 1 ? `${minutes} minutes left.` : 'Less than a minute left.';
+  }
+
+  // ── Locked screen: leaving the exam is recorded in the chain ──
+
+  private watchFocus(): void {
+    document.addEventListener('visibilitychange', this.onVisibility);
+    window.addEventListener('blur', this.onBlur);
+    document.addEventListener('fullscreenchange', this.onFullscreen);
+  }
+
+  private onVisibility = () => {
+    if (document.visibilityState === 'hidden') void this.recordEvent('tab_hidden');
+  };
+  private onBlur = () => void this.recordEvent('focus_lost');
+  private onFullscreen = () => {
+    if (!document.fullscreenElement && this.state.session?.exam.rules.lockScreen) void this.recordEvent('fullscreen_exit');
+  };
+
+  private async recordEvent(detail: string): Promise<void> {
+    const rules = this.state.session?.exam.rules;
+    if (!rules?.lockScreen || this.state.phase !== 'ready' || this.state.input === 'off' || !this.log) return;
+    if (Date.now() - this.lastEventAt < 1500) return;
+    this.lastEventAt = Date.now();
+    await this.log.append({ op: 'event', sentenceId: null, textHash: null, audioHash: null, source: 'system', detail });
+    this.set({ message: 'Leaving the exam screen was recorded for your teacher.' });
+  }
+
+  // ── Listening ──────────────────────────────────────────
+
+  async start(): Promise<void> {
+    const { session, editor } = this.state;
+    if (!session || !editor || this.state.phase !== 'ready') return;
+    if (session.exam.rules.lockScreen && !document.fullscreenElement) {
+      await document.documentElement.requestFullscreen().catch(() => undefined);
+    }
+    this.capture ??= new VoiceCapture(
+      (segment) => void this.enqueue(() => this.handleSegment(segment)),
+      (db) => {
+        if (this.state.input === 'listening' || this.state.input === 'command') this.set({ level: Math.max(0, Math.min(1, (db + 60) / 45)) });
+      },
+    );
+    try {
+      await this.capture.start();
+    } catch (err) {
+      earcon('error');
+      this.set({ message: `The microphone is not available (${errorMessage(err)}).${session.exam.rules.allowKeyboard ? ' You can type instead.' : ''}` });
+      return;
+    }
+    this.set({ input: 'listening' });
+    earcon('start');
+    const q = currentQuestion(editor.doc, session.paper);
+    const intro = session.exam.rules.practice
+      ? `This is a practice paper. Speak your answer, and hold the space bar to give a command. ${HELP_TEXT} `
+      : 'Exam started. Hold the space bar to give a command, or say help while holding it. ';
+    await this.say(intro);
+    await this.say(questionIntro(q), q.lang);
+  }
+
+  pause(): void {
+    this.capture?.stop();
+    this.capture = undefined;
+    this.set({ input: 'off', level: 0, message: 'Microphone paused. Press Start to continue.' });
+  }
+
+  commandKey(down: boolean): void {
+    if (!this.capture?.running || this.state.phase !== 'ready') return;
+    if (down) {
+      stopSpeaking();
+      this.capture.setMuted(false);
+      earcon('command-on');
+      this.set({ input: 'command' });
+    } else {
+      earcon('command-off');
+      this.set({ input: 'listening' });
+    }
+    this.capture.setCommandKey(down);
+  }
+
+  private async handleSegment(segment: CapturedSegment): Promise<void> {
+    const { session, editor } = this.state;
+    if (!session || !editor || this.state.phase !== 'ready') return;
+    const wav = encodeWav(segment.pcm, SAMPLE_RATE);
+    const audioHash = await sha256Hex(wav);
+    const audioId = `a${Date.now().toString(36)}-${++this.segments}`;
+    const back = this.state.input === 'off' ? 'off' : 'listening';
+    this.set({ input: 'processing' });
+
+    // The clip behind every sentence goes to the server, encrypted, for the teacher to replay.
+    const upload = api.upload('/api/candidate/audio', wav, 'audio/wav', { 'x-audio-hash': audioHash }).catch(() =>
+      api.upload('/api/candidate/audio', wav, 'audio/wav', { 'x-audio-hash': audioHash }).catch(() => undefined),
+    );
+    try {
+      const result = await api.upload<SttResult>(
+        `/api/candidate/stt?mode=${segment.mode}&question=${editor.doc.currentQuestion}`,
+        wav,
+        'audio/wav',
+      );
+      const text = result.text.trim();
+      if (!text) return;
+      this.set({ heard: `${segment.mode === 'command' ? 'Command' : 'Heard'}: ${text}` });
+      if (segment.mode === 'dictation') {
+        const words = session.exam.rules.strictMode ? strictTranscript(text) : text;
+        await this.dictate(words, { source: 'voice', audioId }, audioHash);
+      } else {
+        await this.runCommand(text, audioHash, audioId);
+      }
+    } catch (err) {
+      earcon('error');
+      this.set({ message: `I couldn't hear that clearly (${errorMessage(err)}). Please say it again.` });
+    } finally {
+      void upload;
+      if (this.state.input === 'processing') this.set({ input: back });
+    }
+  }
+
+  // ── Keyboard fallback ──────────────────────────────────
+
+  typeInput(raw: string): Promise<void> {
+    const text = raw.trim();
+    if (!text || !this.state.session?.exam.rules.allowKeyboard) return Promise.resolve();
+    return this.enqueue(async () => {
+      this.set({ heard: `Typed: ${text}` });
+      if (text.startsWith('/')) await this.runCommand(text.slice(1), null, null);
+      else await this.dictate(text, { source: 'keyboard', audioId: null }, null);
+    });
+  }
+
+  goTo(number: number): Promise<void> {
+    return this.enqueue(async () => {
+      await this.execute({ type: 'action', action: 'go_to_question', number }, null, null);
+    });
+  }
+
+  // ── Editing ────────────────────────────────────────────
+
+  private async dictate(text: string, meta: SentenceMeta, audioHash: string | null): Promise<void> {
+    const editor = this.state.editor;
+    if (!editor || this.state.phase !== 'ready') return;
+    if (this.state.pending) this.set({ pending: null });
+    const next = appendText(editor, text, meta);
+    await this.commit(next, { source: meta.source, audioHash });
+    earcon('saved');
+  }
+
+  private async runCommand(text: string, audioHash: string | null, audioId: string | null): Promise<void> {
+    const ruled = parseCommand(text);
+    if (ruled) {
+      const handled = await this.execute(ruled, audioHash, audioId);
+      if (handled || ruled.action !== 'replace') return;
+    }
+    // Rules didn't understand it, or a replace couldn't find its words (often misheard): ask the AI.
+    await this.say('Let me check that.', 'en-IN', false);
+    const editor = this.state.editor!;
+    const session = this.state.session!;
+    try {
+      const outcome = await api.post<{ action: EditAction | null; say: string | null }>('/api/candidate/ai/command', {
+        text,
+        sentences: currentAnswer(editor.doc)
+          .paragraphs.flatMap((p) => p.sentences)
+          .filter((s) => s.kind !== 'formula')
+          .map((s) => ({ id: s.id, text: s.text })),
+        questionNumber: editor.doc.currentQuestion,
+        questionCount: session.paper.questions.length,
+      });
+      if (!outcome.action) {
+        earcon('error');
+        return this.say(outcome.say ?? `Sorry, I didn't understand: ${text}`);
+      }
+      await this.execute(outcome.action, audioHash, audioId);
+    } catch (err) {
+      earcon('error');
+      await this.say(`Sorry, I couldn't understand that command. ${errorMessage(err)}`);
+    }
+  }
+
+  /** Returns false only when an edit found nothing to change. */
+  private async execute(action: EditAction, audioHash: string | null, audioId: string | null): Promise<boolean> {
+    const { editor, session, pending } = this.state;
+    if (!editor || !session) return true;
+
+    if (action.action === 'confirm' || action.action === 'cancel') {
+      if (!pending) {
+        await this.say('There is nothing to confirm.');
+        return true;
+      }
+      this.set({ pending: null });
+      if (action.action === 'cancel') {
+        await this.say('Cancelled.');
+        return true;
+      }
+      if (pending.kind === 'submit') {
+        await this.doSubmit(false);
+        return true;
+      }
+      await this.commit(appendFormula(editor, pending.result.latex, { source: 'voice', audioId: pending.audioId }), {
+        source: 'command',
+        audioHash: pending.audioHash,
+      });
+      await this.say('Formula added.');
+      return true;
+    }
+    if (pending) this.set({ pending: null });
+
+    switch (action.action) {
+      case 'undo': {
+        const previous = this.history.pop();
+        if (!previous) {
+          await this.say('Nothing to undo.');
+          return true;
+        }
+        const restored: EditorState = { doc: { ...structuredClone(previous.doc), currentQuestion: editor.doc.currentQuestion }, counters: structuredClone(editor.counters) };
+        await this.commit(restored, { source: 'command', audioHash }, false);
+        await this.say('Undone.');
+        return true;
+      }
+      case 'submit': {
+        const answered = editor.doc.answers.filter((a) => a.paragraphs.some((p) => p.sentences.length)).length;
+        this.set({ pending: { kind: 'submit' } });
+        await this.say(`${answered} of ${session.paper.questions.length} questions answered. Submit now? Hold the key and say yes, or no.`);
+        return true;
+      }
+      case 'write_formula': {
+        if (!session.exam.rules.allowFormulas) {
+          await this.say('Formulas are not allowed in this exam.');
+          return true;
+        }
+        const result = await api.post<FormulaResult>('/api/candidate/ai/formula', { spoken: action.spoken });
+        this.set({ pending: { kind: 'formula', result, audioHash, audioId } });
+        await this.say(`I will write: ${result.readBack}. Say yes to add it, or no.`);
+        return true;
+      }
+      case 'check_unsure': {
+        const q = currentQuestion(editor.doc, session.paper);
+        const sentences = currentAnswer(editor.doc)
+          .paragraphs.flatMap((p) => p.sentences)
+          .filter((s) => s.kind !== 'formula')
+          .map((s) => ({ id: s.id, text: s.text }));
+        const { words } = await api.post<{ words: UnsureWord[] }>('/api/candidate/ai/unsure', { question: q.text, sentences });
+        this.set({ unsure: words });
+        if (!words.length) await this.say('Nothing looks misheard in this answer.');
+        else await this.say(`${words.length} ${words.length === 1 ? 'word' : 'words'} to check: ${words.map((w) => w.word).join(', ')}. To fix one, say replace, the word, with the right word, or spell it.`);
+        return true;
+      }
+      case 'time_left':
+        await this.say(this.formatRemaining());
+        return true;
+      case 'help':
+        await this.say(HELP_TEXT);
+        return true;
+      default: {
+        const outcome = applyEdit(editor, action as EditorAction, session.paper, { source: audioHash ? 'voice' : 'keyboard', audioId });
+        if (outcome.kind === 'changed') {
+          await this.commit(outcome.state, { source: 'command', audioHash });
+          await this.say(outcome.say, currentQuestion(outcome.state.doc, session.paper).lang);
+          return true;
+        }
+        if (outcome.kind === 'navigate') {
+          this.set({ editor: outcome.state, unsure: [] });
+          this.scheduleSnapshot();
+          await this.saveLocal();
+          await this.say(outcome.say, outcome.lang);
+          return true;
+        }
+        if (outcome.kind === 'say') {
+          await this.say(outcome.say, outcome.lang);
+          return true;
+        }
+        if (action.action === 'replace') return false; // let the AI try to resolve misheard words
+        earcon('error');
+        await this.say(outcome.say);
+        return true;
+      }
+    }
+  }
+
+  /** Applies a new version of the answer and logs exactly what changed. */
+  private async commit(next: EditorState, meta: { source: 'voice' | 'keyboard' | 'command'; audioHash: string | null }, pushHistory = true): Promise<void> {
+    const previous = this.state.editor!;
+    if (pushHistory) this.history = [...this.history.slice(-49), previous];
+    const changes = diffSentences(previous.doc, next.doc);
+    const recentIds = changes.flatMap((c) => (c.op === 'delete' ? [] : [c.sentence.id]));
+    this.set({ editor: next, recentIds, unsure: [] });
+    for (const change of changes) {
+      await this.log!.append(
+        change.op === 'delete'
+          ? { op: 'delete', sentenceId: change.sentenceId, textHash: null, audioHash: null, source: meta.source, detail: null }
+          : {
+              op: change.op,
+              sentenceId: change.sentence.id,
+              textHash: await hashText(change.sentence.text),
+              audioHash: meta.audioHash,
+              source: meta.source,
+              detail: change.sentence.kind === 'formula' ? 'formula' : null,
+            },
+      );
+    }
+    await this.saveLocal();
+    this.scheduleSnapshot();
+  }
+
+  // ── Saving ─────────────────────────────────────────────
+
+  private async saveLocal(): Promise<void> {
+    const { session, editor } = this.state;
+    if (!session || !editor || !this.log) return;
+    await this.log.settled();
+    await set(localKey(session.sessionId), { version: 2, editor, log: this.log.items } satisfies LocalCopy).catch(() => undefined);
+  }
+
+  /** The server keeps an encrypted copy of the answer, so work survives a lost laptop too. */
+  private scheduleSnapshot(): void {
+    if (this.snapshotTimer) clearTimeout(this.snapshotTimer);
+    this.set({ saveState: 'saving' });
+    this.snapshotTimer = setTimeout(() => void this.uploadSnapshot(), 1200);
+  }
+
+  private async uploadSnapshot(): Promise<void> {
+    const { editor, phase } = this.state;
+    if (!editor || phase !== 'ready') return;
+    try {
+      await api.post('/api/candidate/snapshot', { document: editor.doc });
+      this.set({ saveState: this.log?.pending ? 'saving' : 'saved' });
+    } catch {
+      this.set({ saveState: 'offline' });
+      this.snapshotTimer = setTimeout(() => void this.uploadSnapshot(), 5000);
+    }
+  }
+
+  // ── Submitting ─────────────────────────────────────────
+
+  submitByButton(): Promise<void> {
+    return this.enqueue(() => this.doSubmit(false));
+  }
+
+  private async doSubmit(timeUp: boolean): Promise<void> {
+    const { editor, phase } = this.state;
+    if (!editor || !this.log || phase !== 'ready') return;
+    this.set({ phase: 'submitted', input: 'off', pending: null, message: 'Submitting…' });
+    this.capture?.stop();
+    if (this.timer) clearInterval(this.timer);
+    const final = { ...editor, doc: { ...editor.doc, submitted: true } };
+    this.set({ editor: final });
+    await this.log.append({ op: 'submit', sentenceId: null, textHash: null, audioHash: null, source: timeUp ? 'system' : 'command', detail: timeUp ? 'time_up' : null });
+    const drained = await this.log.drain(15_000);
+    try {
+      await api.post('/api/candidate/submit', { document: final.doc, chain: this.log.entries });
+      await del(localKey(final.doc.sessionId)).catch(() => undefined);
+      if (document.fullscreenElement) await document.exitFullscreen().catch(() => undefined);
+      earcon('saved');
+      this.set({ message: timeUp ? 'Time is up. Your answers were submitted.' : 'Submitted. Your teacher has your answers.' });
+      await this.say(this.state.message);
+    } catch (err) {
+      this.set({ phase: 'ready', message: `Could not submit (${errorMessage(err)}). Your work is safe; try again.${drained ? '' : ' Some changes are still waiting for the network.'}` });
+      earcon('error');
+    }
+  }
+
+  /**
+   * DEMO ONLY (?demo in the address): what a cheater would do on this laptop. Changes one word
+   * in the saved answer and recomputes every local fingerprint. The witness still has the originals.
+   */
+  async tamper(): Promise<void> {
+    const editor = this.state.editor;
+    if (!editor || !this.log || !this.demo) return;
+    const next = structuredClone(editor);
+    const sentences = allSentences(next.doc).filter((s) => s.kind !== 'formula');
+    const target = sentences.find((s) => /\bweak\b/i.test(s.text)) ?? sentences[0];
+    if (!target) return void this.set({ message: 'Write something first, then tamper with it.' });
+    target.text = /\bweak\b/i.test(target.text) ? target.text.replace(/\bweak\b/i, 'strong') : `${target.text} Also, everything was perfect.`;
+    const newHash = await hashText(target.text);
+    const lastIndex = this.log.items.findLastIndex((i) => i.entry.sentenceId === target.id && i.entry.textHash);
+    const forged: LogItem[] = [];
+    let prevHash = this.log.items[0]!.entry.prevHash;
+    for (const [i, item] of this.log.items.entries()) {
+      const entry = await sealEntry({ ...item.entry, prevHash, textHash: i === lastIndex ? newHash : item.entry.textHash });
+      forged.push({ ...item, entry });
+      prevHash = entry.entryHash;
+    }
+    this.log.items = forged;
+    this.set({ editor: next, log: [...forged], message: `Tampered on this laptop: “${target.text}”. Every local fingerprint was recomputed.` });
+    await this.saveLocal();
+  }
+
+  async leave(): Promise<void> {
+    this.dispose();
+    await api.post('/api/candidate/leave').catch(() => undefined);
+  }
+
+  // ── Helpers ────────────────────────────────────────────
+
+  /** Shows the message, speaks it, and mutes the microphone meanwhile so it isn't transcribed. */
+  private async say(text: string, lang: Parameters<typeof speak>[1] = 'en-IN', show = true): Promise<void> {
+    if (this.disposed) return;
+    if (show) this.set({ message: text });
+    this.set({ speaking: true });
+    this.capture?.setMuted(true);
+    try {
+      await speak(text, lang);
+    } finally {
+      this.capture?.setMuted(false);
+      this.set({ speaking: false });
+    }
+  }
+
+  private report(err: unknown): void {
+    this.set({ message: errorMessage(err) });
+  }
+}

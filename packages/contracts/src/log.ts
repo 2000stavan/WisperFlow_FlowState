@@ -1,0 +1,77 @@
+import { z } from 'zod';
+import { AnswerDocument } from './document';
+
+export const GENESIS_HASH = '0'.repeat(64);
+export const Hash = z.string().regex(/^[0-9a-f]{64}$/, 'expected a lowercase SHA-256 hex digest');
+
+/** `event` records exam-integrity events (focus lost, full screen left) inside the chain. */
+export const LogOp = z.enum(['session_start', 'insert', 'replace', 'delete', 'event', 'submit']);
+export type LogOp = z.infer<typeof LogOp>;
+
+/**
+ * Contract 4 — editor → integrity log → witness server.
+ * Every change to the answer becomes one entry. Each entry is sent to the
+ * witness server the moment it is made; verification trusts only the server's copy.
+ */
+export const LogEntryBody = z.object({
+  sessionId: z.string(),
+  seq: z.number().int().nonnegative(),
+  op: LogOp,
+  sentenceId: z.string().nullable(),
+  /** SHA-256 of the sentence text after this op (insert/replace); null otherwise. */
+  textHash: Hash.nullable(),
+  /** SHA-256 of the audio clip behind this change; null for keyboard input and deletes. */
+  audioHash: Hash.nullable(),
+  source: z.enum(['voice', 'keyboard', 'command', 'system']),
+  /** Short machine-readable note, e.g. "focus_lost" for an event. */
+  detail: z.string().max(200).nullable(),
+  clientTime: z.string(),
+  /** entryHash of entry seq-1, or GENESIS_HASH for seq 0. */
+  prevHash: Hash,
+});
+export type LogEntryBody = z.infer<typeof LogEntryBody>;
+
+export const LogEntry = LogEntryBody.extend({ entryHash: Hash });
+export type LogEntry = z.infer<typeof LogEntry>;
+
+/** What the witness server hands back for every entry it accepts. */
+export const WitnessReceipt = z.object({
+  sessionId: z.string(),
+  seq: z.number().int().nonnegative(),
+  entryHash: Hash,
+  /** Server clock, ISO 8601. The client cannot set this. */
+  receivedAt: z.string(),
+});
+export type WitnessReceipt = z.infer<typeof WitnessReceipt>;
+
+export const WitnessRecord = z.object({ entry: LogEntry, receipt: WitnessReceipt });
+export type WitnessRecord = z.infer<typeof WitnessRecord>;
+
+export const VerifyRequest = z.object({
+  document: AnswerDocument,
+  /** The client's own chain, optional: used only to report where it diverges from the server. */
+  chain: z.array(LogEntry).optional(),
+});
+export type VerifyRequest = z.infer<typeof VerifyRequest>;
+
+export const SentenceVerdict = z.object({
+  sentenceId: z.string(),
+  status: z.enum(['ok', 'modified', 'not_witnessed', 'missing']),
+  /** When the server received the latest version of this sentence. */
+  witnessedAt: z.string().nullable(),
+  /** The audio clip behind the witnessed version, for playback. */
+  audioHash: Hash.nullable(),
+});
+export type SentenceVerdict = z.infer<typeof SentenceVerdict>;
+
+export const VerifyResult = z.object({
+  sessionId: z.string(),
+  ok: z.boolean(),
+  serverChainIntact: z.boolean(),
+  entries: z.number().int().nonnegative(),
+  sentences: z.array(SentenceVerdict),
+  /** First seq where the client's chain differs from the server's; null if it matches or wasn't sent. */
+  chainDivergesAt: z.number().int().nonnegative().nullable(),
+  checkedAt: z.string(),
+});
+export type VerifyResult = z.infer<typeof VerifyResult>;
