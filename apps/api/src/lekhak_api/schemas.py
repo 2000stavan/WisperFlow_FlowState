@@ -55,6 +55,15 @@ class AttestedSttResult(SttResult):
     """The exam's speech result, plus the server's id for its own record of what it heard."""
 
     transcript_id: str
+    #: True when the local engine is still checking this clip: ask /stt/{id}/second-opinion for unsure words.
+    second_opinion: bool = False
+
+
+class SecondOpinion(Model):
+    """Words the main engine heard that the local engine heard differently (TASKS 5.3)."""
+
+    ready: bool
+    words: list[str]
 
 
 # ── Edit actions (contract 2) ─────────────────────────────

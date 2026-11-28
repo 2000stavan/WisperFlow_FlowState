@@ -15,6 +15,7 @@ A running log of what has been built in Lekhak, written so that anyone (includin
 | [03-phase-2-attested-transcription.md](03-phase-2-attested-transcription.md) | Phase 2: the server records what it heard; verification checks every sentence's words against it (commit `03c4da0`) |
 | [04-phase-3-ml-models.md](04-phase-3-ml-models.md) | Phase 3: voiceprints, anti-spoofing, browser VAD, consent; with the measurements behind each threshold |
 | [05-phase-4-voice-cursor.md](05-phase-4-voice-cursor.md) | Phase 4: a cursor, spoken landmarks and voice settings for students who can't see the screen; sentence order is now witnessed |
+| [06-phase-5-local-asr.md](06-phase-5-local-asr.md) | Phase 5: a local second speech engine that marks doubtful words, offline recognition, commands in any language, with measurements |
 | [decisions-and-lessons.md](decisions-and-lessons.md) | Design decisions with reasons, and bugs found with their fixes |
 
 ## Status at a glance (28 Nov 2026)
@@ -27,7 +28,7 @@ A running log of what has been built in Lekhak, written so that anyone (includin
 | 2. Server-attested transcription | ✅ Done |
 | 3. ML models (VAD, noise, voiceprint, diarization, anti-spoofing) | ⚠️ Mostly done: 3.3 failed its A/B, 3.6 needs a token, 3.7 needs a mic test |
 | 4. Cursor-based voice editing | ✅ Done (no live-mic test of spoken commands yet) |
-| 5. Local Whisper, offline mode, multilingual commands | Not started |
+| 5. Local Whisper, offline mode, multilingual commands | ✅ Done except 5.2 (IndicConformer needs an HF token) |
 | 6. Signed receipts and QR verification | Not started |
 | 7. Invigilator and teacher tools | Not started |
 | 8. Privacy and security hardening | Not started |

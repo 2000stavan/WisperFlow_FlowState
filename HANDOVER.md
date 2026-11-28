@@ -62,6 +62,8 @@ npm run gen:api    # regenerate web types after changing API schemas
   - **Moving around (Phase 4):** go to sentence 3, go to paragraph 2, go to the start / end, next / previous sentence, read from here, read sentence 2, read paragraph 1, insert after this, move this sentence up / down, delete sentence 3 / paragraph 2. After every move Lekhak says where you are: "Paragraph 2, sentence 3 of 4." Dictation goes in at the cursor.
   - **Voice settings:** speak faster / slower / normal speed, change voice, be brief / normal / detailed. Saved for the student's next exam.
 - If a command isn't recognised or a word was misheard, the **AI fallback** resolves it against the actual answer ("replace **Agba** with Aurangzeb" fixes "Akbar"). Code checks the result, so the AI can never add words the student didn't say.
+- **Two speech engines (Phase 5).** A local Whisper model double-checks English dictation; words it heard differently from Sarvam are underlined automatically. If Sarvam can't be reached, the local model takes over ("Offline recognition") and the answer still verifies.
+- Commands in **Marathi and other Indian languages** are understood by meaning (no per-language rules); numbers and negatives are read back with emphasis ("can NOT", "15, one five").
 - **Hindi answers** (and mixed Hindi–English), and **formulas** rendered properly.
 - Autosave and recovery on any device; server-side timer.
 - Study mode (`/study`): notes and homework dictation with AI tidying (never during exams), read-aloud, Braille download.
@@ -82,8 +84,8 @@ npm run gen:api    # regenerate web types after changing API schemas
 | --- | --- |
 | Backend | **FastAPI** (Python 3.12, uv), SQLAlchemy and Alembic (SQLite by default, works with Postgres) |
 | Frontend | React and TypeScript (Vite) |
-| AI | All on **Sarvam**: speech-to-text (saaras:v4), voices (bulbul), language model (sarvam-105b), Vision |
-| Tests | 130: API 98, contracts 10, web 22 |
+| AI | **Sarvam**: speech-to-text (saaras:v4), voices (bulbul), language model (sarvam-105b), Vision. **Local**: faster-whisper small (second opinion, offline), multilingual-e5-small (commands by meaning) |
+| Tests | 143: API 108, contracts 10, web 25 |
 | Safety nets | Browser and server fingerprints are checked against shared test cases (`packages/contracts/test-vectors.json`); a type check fails if the API and frontend drift apart |
 
 ### Repo layout
@@ -100,8 +102,8 @@ npm run gen:api    # regenerate web types after changing API schemas
 | Phase | Work | Why it matters |
 | --- | --- | --- |
 | 3 (rest) | Second-voice detection (needs a Hugging Face token); test anti-spoofing with TTS played into a mic; noise removal failed its A/B and is off | Catches whispered help; confirms the recording check in a real room |
-| **5** | Local Whisper alongside Sarvam: automatic unsure-word flags, **offline mode**, commands in Marathi and other languages | Works without internet; flags likely misheard words automatically |
-| 6 | Signed receipts plus a QR code on the answer sheet | A printed sheet can be verified by phone |
+| 5 (rest) | IndicConformer for Hindi and Marathi offline (needs a Hugging Face token) | Offline recognition is only good in English today |
+| **6** | Signed receipts plus a QR code on the answer sheet | A printed sheet can be verified by phone |
 | 7 | Invigilator tools: pause one student, announcements, roster import from a spreadsheet, results export, auto-submit, AI marking assistant | Makes it usable by a real school |
 | 8 | Privacy and security: auto-delete audio, per-session encryption keys, password reset, security headers | Required before storing voiceprints |
 | 9 | Guided practice exercises, voice-built diagrams, desktop kiosk app, NVDA test, **live-microphone test** | Remaining plan items |

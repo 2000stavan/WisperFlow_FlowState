@@ -651,6 +651,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/candidate/stt/{transcript_id}/second-opinion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Second Opinion
+         * @description Words of this clip the local engine heard differently; waits for it to finish (TASKS 5.3).
+         */
+        get: operations["second_opinion_api_candidate_stt__transcript_id__second_opinion_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/candidate/ai/command": {
         parameters: {
             query?: never;
@@ -755,6 +775,11 @@ export interface components {
             provider: string;
             /** Transcriptid */
             transcriptId: string;
+            /**
+             * Secondopinion
+             * @default false
+             */
+            secondOpinion: boolean;
         };
         /** AudioInfo */
         AudioInfo: {
@@ -1439,6 +1464,16 @@ export interface components {
             /** Name */
             name: string;
             rules: components["schemas"]["ExamRules"];
+        };
+        /**
+         * SecondOpinion
+         * @description Words the main engine heard that the local engine heard differently (TASKS 5.3).
+         */
+        SecondOpinion: {
+            /** Ready */
+            ready: boolean;
+            /** Words */
+            words: string[];
         };
         /** Sentence */
         "Sentence-Input": {
@@ -3174,6 +3209,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AttestedSttResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    second_opinion_api_candidate_stt__transcript_id__second_opinion_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transcript_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecondOpinion"];
                 };
             };
             /** @description Validation Error */

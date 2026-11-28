@@ -37,6 +37,8 @@ function edit(state: EditorState, command: string): EditorState {
 test('commands parse to the EditAction contract, in English and Hindi', () => {
   assert.deepEqual(parseCommand('Delete that.'), { type: 'action', action: 'delete', target: { kind: 'sentence', ref: 'this' } });
   assert.deepEqual(parseCommand('Replace Akbar with Aurangzeb.'), { type: 'action', action: 'replace', find: 'Akbar', replaceWith: 'Aurangzeb' });
+  // Speech recognition sometimes writes the command in the past tense (seen live with answer hints).
+  assert.deepEqual(parseCommand('Replaced Todar Mal with Birbal.'), { type: 'action', action: 'replace', find: 'Todar Mal', replaceWith: 'Birbal' });
   assert.deepEqual(parseCommand('spell A K B A R'), { type: 'action', action: 'spell', letters: 'AKBAR' });
   assert.deepEqual(parseCommand('Formula x squared plus two x equals zero'), { type: 'action', action: 'write_formula', spoken: 'x squared plus two x equals zero' });
   assert.deepEqual(parseCommand('How much time is left?'), { type: 'action', action: 'time_left' });

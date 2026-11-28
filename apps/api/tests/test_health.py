@@ -19,6 +19,8 @@ async def test_health_reports_backend_and_sarvam(client: httpx.AsyncClient):
         "voiceprint": "disabled",
         "spoof": "disabled",
         "denoise": "disabled",
+        "whisper": "disabled",
+        "commands": "disabled",
     }
 
 

@@ -35,6 +35,13 @@
 | 28 Nov 2026 | Spoken landmarks in English only, for now | Hindi wording needs a native speaker to check; commands are already parsed in both |
 | 28 Nov 2026 | "Change voice" cycles six voices; the API accepts all 37 | A spoken list of 37 is unusable; six clear voices covers male and female choices |
 | 28 Nov 2026 | Speech settings saved on the student, not the session | The same student needs the same voice in every exam |
+| 28 Nov 2026 | Whisper `small` by default, not `large-v3-turbo` | Turbo took 8.5 s per 4 s clip on a laptop CPU; small 2.2 s with the same English accuracy on our clips |
+| 28 Nov 2026 | The second opinion arrives after the reply | Even small is slower than Sarvam (0.3 s); waiting would slow every sentence |
+| 28 Nov 2026 | Second opinion in English only | Whisper heard Hindi with 25–54% word errors; it would underline correct words |
+| 28 Nov 2026 | Fall back to the local engine on any Sarvam failure | A student mid-exam needs words, whatever the reason (network, key, quota) |
+| 28 Nov 2026 | e5 matches only commands without content | Words and numbers need the language model's guards; a wrong "submit" or "delete" is worse than asking |
+| 28 Nov 2026 | Command hints come from the server's transcripts | The browser could send any words; the server's record is what the student said |
+| 28 Nov 2026 | Skip IndicConformer until there's an HF token | Gated model; same situation as pyannote |
 
 ## Still to decide
 
@@ -63,6 +70,9 @@
 - **Words are not the whole answer.** Fingerprinting each sentence's text missed its position; a reorder of genuine sentences verified. Ask what the attacker can change that the hash doesn't cover.
 - **Windows needs its own checks.** `chmod 600` does nothing there (use an ACL), SpeechBrain's symlinks need Developer Mode (copy instead), some packages have no wheel (platform marker), and `uvicorn --reload` must not watch `.venv`.
 - **Cache keys must include every input.** The TTS cache keyed on text alone would have replayed normal-speed audio after "speak faster".
+- **A threshold on similarity scores isn't enough.** e5's scores bunch up near 1; the gap to the next different answer, and examples of what *not* to match, decided it.
+- **Check "no difference" rules live.** The spelling-variant rule hid "rebuilt"/"rebuild"; a live clip showed it.
+- **Feed real audio into the browser.** Replacing `getUserMedia` with a stream of real TTS exercised VAD, upload, transcription and the UI without a microphone.
 - **Check a vendor's current parameter list.** bulbul:v3 rejects the bulbul:v2 speaker names; probing the live API settled the list.
 
 ## Rules we follow

@@ -55,7 +55,7 @@ class Settings(BaseSettings):
 
     # ── Pretrained models (Phase 3) ──
     #: Which models to load at start-up, comma-separated: vad, voiceprint, spoof (and denoise, see below). Empty = none.
-    ml_models: str = "vad,voiceprint,spoof"
+    ml_models: str = "vad,voiceprint,spoof,whisper,commands"
     #: Where model weights are kept. Defaults to data/models.
     models_dir: Path | None = None
     #: DeepFilterNet before speech-to-text. Off by default: in our A/B test it made Sarvam's results worse.
@@ -68,6 +68,22 @@ class Settings(BaseSettings):
     enrol_min_speech_seconds: float = 15.0
     #: Clips shorter than this are too short to compare with a voiceprint.
     voice_check_min_seconds: float = 1.0
+
+    # ── Second speech engine and offline mode (Phase 5) ──
+    #: faster-whisper model size: tiny, base, small, medium, large-v3, large-v3-turbo. "small" keeps up on a
+    #: laptop CPU (about 0.5x real time on 4 threads); large-v3-turbo was 2x slower than real time there.
+    whisper_model: str = "small"
+    #: CPU threads for Whisper (0 = CTranslate2's default).
+    whisper_threads: int = 4
+    #: Languages where the two engines are compared to mark unsure words. Whisper is much weaker than
+    #: Sarvam in Hindi (25-54% word errors against 3%), so comparing there would flag correct words.
+    second_opinion_languages: str = "en"
+    #: How long the unsure-words request may wait for the local engine to finish.
+    second_opinion_wait_seconds: float = 30.0
+
+    @property
+    def second_opinion_langs(self) -> set[str]:
+        return {code.strip().split("-")[0].lower() for code in self.second_opinion_languages.split(",") if code.strip()}
 
     @property
     def enabled_models(self) -> set[str]:

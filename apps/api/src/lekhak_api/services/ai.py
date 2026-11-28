@@ -6,7 +6,7 @@ The AI may interpret what the student said, but it can never add words they didn
 import math
 import re
 import unicodedata
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, TypeAdapter
 
@@ -23,7 +23,10 @@ from ..schemas import (
     UnsureWord,
 )
 from .hashing import normalize_text
-from .sarvam import Sarvam
+from .sarvam import Sarvam, SarvamError
+
+if TYPE_CHECKING:
+    from ..ml.manager import ModelManager
 
 ACTIONS = (
     "delete", "replace", "spell", "write_formula", "new_paragraph", "undo", "read", "read_question",
@@ -236,12 +239,30 @@ def _position(number: int | None) -> str:
     return str(number) if number and number > 0 else "this"
 
 
+OFFLINE_COMMANDS = "I can't reach the language service, so I only understand the usual commands. Say help to hear them."
+
+
 class Ai:
-    def __init__(self, sarvam: Sarvam):
+    def __init__(self, sarvam: Sarvam, ml: "ModelManager | None" = None):
         self.sarvam = sarvam
+        self.ml = ml
 
     async def interpret_command(self, req: CommandRequest) -> CommandOutcome:
-        """Fallback when fixed rules don't understand a command, or a replace can't find its (misheard) words."""
+        """Fallback when fixed rules don't understand a command: first by meaning (any language, offline,
+        TASKS 5.5), then the language model, which also resolves misheard words in a replace."""
+        matcher = self.ml.get("commands") if self.ml else None
+        if matcher is not None:
+            fields = await self.ml.run(matcher.understand, req.text)
+            if fields is not None:
+                return CommandOutcome(action=_EDIT_ACTION.validate_python({"type": "action", **fields}), say=None)
+        try:
+            return await self._interpret_with_llm(req)
+        except SarvamError as err:
+            if err.code in ("unreachable", "not_configured", "timeout") or err.status >= 500:
+                return CommandOutcome(action=None, say=OFFLINE_COMMANDS)
+            raise
+
+    async def _interpret_with_llm(self, req: CommandRequest) -> CommandOutcome:
         answer = "\n".join(f"[{s.id}] {s.text}" for s in req.sentences) or "(empty)"
         system = " ".join(
             [

@@ -1700,6 +1700,49 @@
     }
    }
   },
+  "/api/candidate/stt/{transcript_id}/second-opinion": {
+   "get": {
+    "tags": [
+     "candidate"
+    ],
+    "summary": "Second Opinion",
+    "description": "Words of this clip the local engine heard differently; waits for it to finish (TASKS 5.3).",
+    "operationId": "second_opinion_api_candidate_stt__transcript_id__second_opinion_get",
+    "parameters": [
+     {
+      "name": "transcript_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Transcript Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SecondOpinion"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/candidate/ai/command": {
    "post": {
     "tags": [
@@ -1945,6 +1988,11 @@
      "transcriptId": {
       "type": "string",
       "title": "Transcriptid"
+     },
+     "secondOpinion": {
+      "type": "boolean",
+      "title": "Secondopinion",
+      "default": false
      }
     },
     "type": "object",
@@ -1953,7 +2001,8 @@
      "words",
      "languageCode",
      "provider",
-     "transcriptId"
+     "transcriptId",
+     "secondOpinion"
     ],
     "title": "AttestedSttResult",
     "description": "The exam's speech result, plus the server's id for its own record of what it heard."
@@ -3914,6 +3963,28 @@
      "rules"
     ],
     "title": "RulesProfileInput"
+   },
+   "SecondOpinion": {
+    "properties": {
+     "ready": {
+      "type": "boolean",
+      "title": "Ready"
+     },
+     "words": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Words"
+     }
+    },
+    "type": "object",
+    "required": [
+     "ready",
+     "words"
+    ],
+    "title": "SecondOpinion",
+    "description": "Words the main engine heard that the local engine heard differently (TASKS 5.3)."
    },
    "Sentence-Input": {
     "properties": {

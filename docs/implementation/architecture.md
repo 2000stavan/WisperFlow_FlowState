@@ -1,4 +1,4 @@
-# Architecture (as of Phase 4, 28 Nov 2026)
+# Architecture (as of Phase 5, 28 Nov 2026)
 
 ## What the product is
 
@@ -8,7 +8,7 @@ Lekhak ("Every word, yours") is a voice scribe for exams. Students who can't use
 
 | Part | Path | Stack |
 | --- | --- | --- |
-| API | `apps/api` | FastAPI on Python 3.12 (uv), SQLAlchemy 2 async, Alembic, pydantic v2, httpx, cryptography, sse-starlette; ML: PyTorch, SpeechBrain, Silero VAD, AASIST, DeepFilterNet |
+| API | `apps/api` | FastAPI on Python 3.12 (uv), SQLAlchemy 2 async, Alembic, pydantic v2, httpx, cryptography, sse-starlette; ML: PyTorch, SpeechBrain, Silero VAD, AASIST, DeepFilterNet, faster-whisper, transformers (multilingual-e5-small) |
 | Web app | `apps/web` | React 18, TypeScript, Vite 5, react-router-dom, KaTeX, idb-keyval, onnxruntime-web (Silero VAD) |
 | Contracts | `packages/contracts` | TypeScript zod contracts, browser-side hashing, Braille, cross-language test vectors |
 
@@ -26,9 +26,9 @@ Monorepo with npm workspaces. `npm run dev` runs the API on `:8787` and Vite on 
 | `deps.py` | App state, auth dependencies, `ApiError`, rate limits, cookie names |
 | `main.py` | `create_app(settings, sarvam=None)`, lifespan, error handlers, routers, SPA fallback |
 | `routers/` | `auth`, `teacher`, `candidate`, `public` |
-| `services/` | `witness`, `attest` (were the words heard?), `voice` (consent, voiceprints, voice flags), `hashing`, `ai`, `sarvam`, `braille`, `store`, `sessions`, `live`, `files` |
-| `migrations/` | Alembic; `0001_initial_schema`, `0002_transcripts`, `0003_voice_checks`, `0004_speech_settings` |
-| `ml/` | `manager` (background loading, status, thread pool), `vad`, `voiceprint` (ECAPA), `spoof` + `aasist_net` (AASIST), `denoise` (DeepFilterNet), `audio` |
+| `services/` | `witness`, `attest` (were the words heard?), `asr` (two engines: disagreements, hints, offline), `voice` (consent, voiceprints, voice flags), `hashing`, `ai`, `sarvam`, `braille`, `store`, `sessions`, `live`, `files` |
+| `migrations/` | Alembic; `0001_initial_schema`, `0002_transcripts`, `0003_voice_checks`, `0004_speech_settings`, `0005_local_recognition` |
+| `ml/` | `manager` (background loading, status, thread pool), `vad`, `voiceprint` (ECAPA), `spoof` + `aasist_net` (AASIST), `denoise` (DeepFilterNet), `whisper` (local speech-to-text), `commands` (e5 command matching), `audio` |
 
 ### Web source layout (`apps/web/src`)
 
@@ -58,7 +58,7 @@ Monorepo with npm workspaces. `npm run dev` runs the API on `:8787` and Vite on 
 - Exams: `GET /exams`, `POST /exams`, `GET /exams/{id}`, `POST /exams/{id}/status`, `DELETE /exams/{id}`, `GET /exams/{id}/candidates`, `GET /exams/{id}/live` (SSE)
 - Review: `GET /sessions/{id}`, `GET /sessions/{id}/audio/{audioHash}`, `GET /sessions/{id}/braille`
 
-**Candidate** (`/api/candidate`, candidate cookie): `POST /join`, `GET /session`, `POST /leave`, `POST /log`, `POST /audio`, `POST /snapshot`, `POST /submit`, `POST /stt` (stores the clip and transcript, returns `transcriptId`), `POST /ai/command`, `POST /ai/formula` (takes `transcriptId`), `POST /ai/unsure`, `POST /voice/consent`, `POST /voice/enrol`, `POST /voice/settings` (pace, speaker, verbosity)
+**Candidate** (`/api/candidate`, candidate cookie): `POST /join`, `GET /session`, `POST /leave`, `POST /log`, `POST /audio`, `POST /snapshot`, `POST /submit`, `POST /stt` (stores the clip and transcript, returns `transcriptId`; falls back to the local engine when Sarvam fails), `GET /stt/{id}/second-opinion` (words the local engine heard differently), `POST /ai/command`, `POST /ai/formula` (takes `transcriptId`), `POST /ai/unsure`, `POST /voice/consent`, `POST /voice/enrol`, `POST /voice/settings` (pace, speaker, verbosity)
 
 **Public** (`/api`): `GET /health` (includes each model's status), `POST /speech` (TTS with pace and speaker; disk cache keyed by model, speaker, pace, language and text), `POST /study/stt`, `POST /study/cleanup`
 
@@ -66,7 +66,7 @@ Errors are always `{ "error": "..." }`. Validation errors are 400 with `field: m
 
 ## Database tables
 
-`teachers`, `auth_tokens`, `students` (unique roll number per teacher via `roll_number_key`), `papers`, `paper_imports`, `rule_profiles`, `exams` (holds `paper_snapshot`, a copy of the paper at creation), `exam_sessions`, `log_entries` (primary key `session_id + seq`), `audio_clips`, `transcripts` (what the server heard: kind, audio fingerprint, encrypted text, source transcript for formulas, clip seconds, voice similarity, spoof score). Students also hold voice consent (answer, time, wording version), an encrypted voiceprint, and speech settings (`tts_pace`, `tts_speaker`, `verbosity`).
+`teachers`, `auth_tokens`, `students` (unique roll number per teacher via `roll_number_key`), `papers`, `paper_imports`, `rule_profiles`, `exams` (holds `paper_snapshot`, a copy of the paper at creation), `exam_sessions`, `log_entries` (primary key `session_id + seq`), `audio_clips`, `transcripts` (what the server heard: kind, audio fingerprint, encrypted text, source transcript for formulas, clip seconds, voice similarity, spoof score, the engine that heard it, and the local engine's encrypted second opinion). Students also hold voice consent (answer, time, wording version), an encrypted voiceprint, and speech settings (`tts_pace`, `tts_speaker`, `verbosity`).
 
 SQLite by default; Postgres via `DATABASE_URL` (migration verified on Postgres 18.3).
 
@@ -87,6 +87,8 @@ SQLite by default; Postgres via `DATABASE_URL` (migration verified on Postgres 1
 
 - **Order witnessing (Phase 4).** Every `insert`, `replace`, `delete` and the new `move` op carries `layoutHash`: the hash of the answer's structure after the change (per question, its non-empty paragraphs as lists of sentence ids). `move` logs a change of order with no change of words (no `textHash`, no attestation needed). The witness refuses structural entries without a layout. Verification compares the submitted document's layout with the latest witnessed one: `layout` is `ok`, `modified` (verification fails) or `unchecked` (chains from before Phase 4, which still verify). Details: [05-phase-4-voice-cursor.md](05-phase-4-voice-cursor.md).
 
+- **Two speech engines (Phase 5).** The local Whisper engine hears English dictation alongside Sarvam; words it heard differently are underlined after the reply, never delaying it. When Sarvam fails, the local engine's words are the transcript (`provider = local:…`), recorded and attested like any other. Commands are matched by meaning (e5) before the language model. Details: [06-phase-5-local-asr.md](06-phase-5-local-asr.md).
+
 ## AI (all Sarvam, one key)
 
 | Use | Model / endpoint |
@@ -95,6 +97,7 @@ SQLite by default; Postgres via `DATABASE_URL` (migration verified on Postgres 1
 | Text-to-speech | `bulbul:v3`, speaker `shubh` by default (37 voices, student's choice), pace 0.5–2.0, mp3 |
 | Language model | `sarvam-105b` via `/v2/chat/completions`, strict `json_schema`, `reasoning_effort: low` |
 | Document reading | `/doc-ai/v1/job/parse`, then poll status, then results |
+| Local (no network) | faster-whisper `small` (second opinion on English dictation; all speech-to-text when Sarvam fails), multilingual-e5-small (commands by meaning) |
 
 AI is used for: command interpretation fallback, formula to LaTeX, unsure-word checks, per-question vocabulary, paper structuring after import, study-mode cleanup (never in exams).
 
@@ -120,7 +123,7 @@ Accounts; roster with roll number, language, access needs and voice profile; pap
 
 | Command | What |
 | --- | --- |
-| `npm test` | 130 tests: API pytest 98, contracts 10, web 22 |
+| `npm test` | 143 tests: API pytest 108, contracts 10, web 25 |
 | `npm run typecheck` | TypeScript including `api-compat.ts` |
 | `npm run lint:api` | ruff |
 | `npm run gen:api` | Regenerate web types from OpenAPI |

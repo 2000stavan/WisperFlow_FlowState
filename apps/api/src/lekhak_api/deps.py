@@ -42,6 +42,8 @@ class AppState:
     ai_limiter: RateLimiter = field(default_factory=lambda: RateLimiter(60, 60))
     public_limiter: RateLimiter = field(default_factory=lambda: RateLimiter(30, 60))
     background: set[asyncio.Task] = field(default_factory=set)
+    #: transcript id -> the local engine's check of that clip, while it runs (TASKS 5.3)
+    second_opinions: dict[str, asyncio.Task] = field(default_factory=dict)
 
     def spawn(self, coroutine) -> None:
         """Run work after the response, keeping a reference so it isn't garbage-collected."""

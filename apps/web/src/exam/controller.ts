@@ -14,10 +14,12 @@ import {
   type EditAction,
   type FormulaResult,
   type LogEntry,
+  type SecondOpinion,
   type SpeechSettings,
   type UnsureWord,
   type VoiceChange,
   type WitnessReceipt,
+  isLocalProvider,
 } from '@lekhak/contracts';
 import { ApiError, api, errorMessage } from '../lib/api';
 import { SAMPLE_RATE, VoiceCapture, type CapturedSegment } from '../lib/audio/capture';
@@ -41,6 +43,7 @@ import {
   type EditorState,
   type SentenceMeta,
 } from './model';
+import { emphasise } from './emphasis';
 import { HELP_TEXT, parseCommand } from './parser';
 
 export type InputState = 'off' | 'listening' | 'command' | 'processing';
@@ -68,6 +71,8 @@ export interface ExamView {
   recentIds: string[];
   saveState: 'saved' | 'saving' | 'offline';
   integrityEvents: number;
+  /** The last clip was transcribed on the server's own machine because Sarvam couldn't be reached (TASKS 5.4). */
+  offlineRecognition: boolean;
 }
 
 interface LocalCopy {
@@ -77,6 +82,8 @@ interface LocalCopy {
 }
 
 const localKey = (sessionId: string) => `lekhak:exam:${sessionId}`;
+
+const TWO_ENGINES = 'The two speech engines heard this differently.';
 
 /** Runs one exam sitting against the real server. React only renders `getState()`. */
 export class ExamController {
@@ -97,6 +104,7 @@ export class ExamController {
     recentIds: [],
     saveState: 'saved',
     integrityEvents: 0,
+    offlineRecognition: false,
   };
   private readonly listeners = new Set<() => void>();
   private history: EditorState[] = [];
@@ -334,11 +342,15 @@ export class ExamController {
         'audio/wav',
       );
       const text = result.text.trim();
+      const offline = isLocalProvider(result.provider);
+      if (offline !== this.state.offlineRecognition) this.set({ offlineRecognition: offline });
       if (!text) return;
-      this.set({ heard: `${segment.mode === 'command' ? 'Command' : 'Heard'}: ${text}` });
+      this.set({ heard: `${segment.mode === 'command' ? 'Command' : 'Heard'}${offline ? ' (offline)' : ''}: ${text}` });
       if (segment.mode === 'dictation') {
         const words = session.exam.rules.strictMode ? strictTranscript(text) : text;
         await this.dictate(words, { source: 'voice', audioId }, audioHash, result.transcriptId);
+        // The second engine finishes after this; its doubts arrive without the student asking (TASKS 5.3).
+        if (result.secondOpinion) void this.checkSecondOpinion(result.transcriptId, [...this.state.recentIds]);
       } else {
         await this.runCommand(text, audioHash, audioId, result.transcriptId);
       }
@@ -348,6 +360,28 @@ export class ExamController {
     } finally {
       if (this.state.input === 'processing') this.set({ input: back });
     }
+  }
+
+  /** Marks the words the local engine heard differently in the sentences this clip wrote. */
+  private async checkSecondOpinion(transcriptId: string, sentenceIds: string[]): Promise<void> {
+    let opinion: SecondOpinion;
+    try {
+      opinion = await api.get<SecondOpinion>(`/api/candidate/stt/${encodeURIComponent(transcriptId)}/second-opinion`);
+    } catch {
+      return; // a second opinion is a bonus; never an error for the student
+    }
+    const editor = this.state.editor;
+    if (!opinion.ready || !opinion.words.length || !editor) return;
+    const sentences = editor.doc.answers.flatMap((a) => a.paragraphs.flatMap((p) => p.sentences)).filter((s) => sentenceIds.includes(s.id) && s.kind !== 'formula');
+    const found: UnsureWord[] = [];
+    for (const word of opinion.words) {
+      const at = new RegExp(`(^|[^\p{L}\p{M}\p{N}])${escapeRegExp(word)}($|[^\p{L}\p{M}\p{N}])`, 'iu');
+      const sentence = sentences.find((s) => at.test(s.text));
+      if (sentence) found.push({ sentenceId: sentence.id, word, reason: TWO_ENGINES });
+    }
+    if (!found.length) return;
+    const known = (u: UnsureWord) => found.some((f) => f.sentenceId === u.sentenceId && f.word === u.word);
+    this.set({ unsure: [...this.state.unsure.filter((u) => !known(u)), ...found] });
   }
 
   // ── Keyboard fallback ──────────────────────────────────
@@ -380,7 +414,7 @@ export class ExamController {
     earcon('saved');
     // Writing in the middle of an answer: say where the words went, so the student isn't lost (TASKS 4.4).
     const verbosity = this.speech.verbosity;
-    if (verbosity === 'detailed') await this.say(`Written: ${text}. ${landmark(next)}`, currentQuestion(next.doc, this.state.session!.paper).lang);
+    if (verbosity === 'detailed') await this.say(`Written: ${emphasise(text)}. ${landmark(next)}`, currentQuestion(next.doc, this.state.session!.paper).lang);
     else if (middle && verbosity === 'normal') await this.say(landmark(next));
   }
 
@@ -529,7 +563,15 @@ export class ExamController {
           .paragraphs.flatMap((p) => p.sentences)
           .filter((s) => s.kind !== 'formula')
           .map((s) => ({ id: s.id, text: s.text }));
-        const { words } = await api.post<{ words: UnsureWord[] }>('/api/candidate/ai/unsure', { question: q.text, sentences });
+        const ids = new Set(sentences.map((s) => s.id));
+        const heardDifferently = this.state.unsure.filter((u) => u.reason === TWO_ENGINES && ids.has(u.sentenceId));
+        let words: UnsureWord[] = heardDifferently;
+        try {
+          const ai = await api.post<{ words: UnsureWord[] }>('/api/candidate/ai/unsure', { question: q.text, sentences });
+          words = [...heardDifferently, ...ai.words.filter((w) => !heardDifferently.some((h) => h.sentenceId === w.sentenceId && h.word === w.word))];
+        } catch (err) {
+          if (!heardDifferently.length) throw err; // offline: the two engines' doubts are still worth reading out
+        }
         this.set({ unsure: words });
         if (!words.length) await this.say('Nothing looks misheard in this answer.');
         else await this.say(`${words.length} ${words.length === 1 ? 'word' : 'words'} to check: ${words.map((w) => w.word).join(', ')}. To fix one, say replace, the word, with the right word, or spell it.`);
@@ -564,7 +606,7 @@ export class ExamController {
           return true;
         }
         if (outcome.kind === 'navigate') {
-          this.set({ editor: outcome.state, unsure: [] });
+          this.set({ editor: outcome.state });
           this.scheduleSnapshot();
           await this.saveLocal();
           await this.say(outcome.say, outcome.lang);
@@ -603,7 +645,9 @@ export class ExamController {
     const layoutHash = await hashLayout(next.doc);
     const reordered = changes.length === 0 && layoutHash !== (await hashLayout(previous.doc));
     const recentIds = reordered && meta.movedId ? [meta.movedId] : changes.flatMap((c) => (c.op === 'delete' ? [] : [c.sentence.id]));
-    this.set({ editor: next, recentIds, unsure: [] });
+    // A changed sentence's doubts no longer apply; the others' still do.
+    const touched = new Set(changes.map((c) => (c.op === 'delete' ? c.sentenceId : c.sentence.id)));
+    this.set({ editor: next, recentIds, unsure: this.state.unsure.filter((u) => !touched.has(u.sentenceId)) });
     for (const change of changes) {
       await this.log!.append(
         change.op === 'delete'
@@ -746,4 +790,8 @@ export class ExamController {
   private report(err: unknown): void {
     this.set({ message: errorMessage(err) });
   }
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }

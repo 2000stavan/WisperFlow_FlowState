@@ -167,3 +167,7 @@ class TranscriptRow(Base):
     voice_similarity: Mapped[float | None] = mapped_column(Float)
     #: AASIST probability that the clip is recorded or synthetic (None: model not ready).
     spoof_score: Mapped[float | None] = mapped_column(Float)
+    #: The engine that heard it, e.g. "sarvam:saaras:v4", or "local:faster-whisper:small" offline (None: before Phase 5).
+    provider: Mapped[str | None] = mapped_column(String(48))
+    #: What the local engine heard in the same clip, encrypted: its second opinion (TASKS 5.3).
+    second_text_enc: Mapped[bytes | None] = mapped_column(LargeBinary)

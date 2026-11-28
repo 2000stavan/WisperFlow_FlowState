@@ -1,3 +1,4 @@
+import { emphasise } from './emphasis';
 import {
   allSentences,
   normalizeText,
@@ -160,8 +161,9 @@ export function landmark(state: EditorState): string {
   return cursor.at === 'end' ? `End of the answer. ${where}` : where;
 }
 
+/** How a sentence is read back: formulas announced, numbers and negatives emphasised (TASKS 5.6). */
 function spoken(sentence: Sentence): string {
-  return sentence.kind === 'formula' ? 'A formula.' : sentence.text;
+  return sentence.kind === 'formula' ? 'A formula.' : emphasise(sentence.text);
 }
 
 /** The landmark, plus the sentence the cursor is on unless the student asked for brief speech. */
@@ -391,11 +393,11 @@ export function applyEdit(
     case 'read': {
       const answer = currentAnswer(state.doc);
       if (action.target.kind === 'answer') {
-        return { kind: 'say', say: answerText(answer) || 'Your answer to this question is empty.', lang: q.lang };
+        return { kind: 'say', say: answer.paragraphs.flatMap((p) => p.sentences.map((s) => spoken(s))).join(' ') || 'Your answer to this question is empty.', lang: q.lang };
       }
       if (action.target.kind === 'paragraph') {
         const p = findParagraph(answer, cursor, action.target.ref);
-        const text = p >= 0 ? answer.paragraphs[p]!.sentences.map(spoken).join(' ') : '';
+        const text = p >= 0 ? answer.paragraphs[p]!.sentences.map((s) => spoken(s)).join(' ') : '';
         const n = position(action.target.ref);
         return { kind: 'say', say: text || (n ? `There is no paragraph ${n}.` : 'There is no paragraph yet.'), lang: q.lang };
       }
