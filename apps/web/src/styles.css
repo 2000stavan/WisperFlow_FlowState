@@ -896,6 +896,11 @@ code,
   color: var(--ink-soft);
 }
 
+.origin-tag-warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
 .sentence-playable {
   cursor: pointer;
 }

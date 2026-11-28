@@ -9,6 +9,7 @@ from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from .config import Settings
+from .ml.manager import ModelManager
 from .models import ExamRow, ExamSessionRow, StudentRow, TeacherRow
 from .services.ai import Ai
 from .services.live import LiveHub, RateLimiter
@@ -36,6 +37,7 @@ class AppState:
     sessions: async_sessionmaker[AsyncSession]
     sarvam: Sarvam
     ai: Ai
+    ml: ModelManager
     live: LiveHub = field(default_factory=LiveHub)
     ai_limiter: RateLimiter = field(default_factory=lambda: RateLimiter(60, 60))
     public_limiter: RateLimiter = field(default_factory=lambda: RateLimiter(30, 60))

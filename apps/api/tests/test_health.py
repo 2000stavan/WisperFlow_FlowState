@@ -8,7 +8,14 @@ from tests.conftest import make_client, running
 async def test_health_reports_backend_and_sarvam(client: httpx.AsyncClient):
     response = await client.get("/api/health")
     assert response.status_code == 200
-    assert response.json() == {"ok": True, "sarvam": True, "backend": "fastapi"}
+    body = response.json()
+    assert {k: body[k] for k in ("ok", "sarvam", "backend")} == {"ok": True, "sarvam": True, "backend": "fastapi"}
+    assert {name: m["status"] for name, m in body["models"].items()} == {
+        "vad": "disabled",
+        "voiceprint": "disabled",
+        "spoof": "disabled",
+        "denoise": "disabled",
+    }
 
 
 async def test_health_without_a_sarvam_key(settings: Settings):

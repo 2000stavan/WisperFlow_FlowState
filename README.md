@@ -20,10 +20,12 @@ Open http://localhost:5173. API docs: http://localhost:8787/api/docs.
 
 **Production:** run `npm run build -w @lekhak/web`, then `uv --directory apps/api run uvicorn lekhak_api.main:app --host 0.0.0.0 --port 8787`. The API then serves the built app too. Set `SECURE_COOKIES=true` behind HTTPS and `DATABASE_URL=postgresql://…` for Postgres; SQLite is the default.
 
+**Voice models.** `npm run setup` installs PyTorch, SpeechBrain, Silero VAD and DeepFilterNet. On first start the API downloads about 90 MB of weights into `apps/api/data/models` in the background; `/api/health` shows each model's status. Set `ML_MODELS=` (empty) to run without them.
+
 **Local test account** (exists only in your local `apps/api/data/lekhak.db`): `demo.teacher@lekhak.test` / `lekhak-demo-2026`. Delete `apps/api/data/` to start fresh.
 
 ```bash
-npm test             # contracts + web (node:test) and API (pytest): 80 tests
+npm test             # contracts + web (node:test) and API (pytest): 85 tests
 npm run typecheck    # TypeScript, including the server-type compatibility check
 npm run lint:api     # ruff
 npm run gen:api      # regenerate apps/web/src/lib/api-types.ts from FastAPI's OpenAPI schema
@@ -59,6 +61,7 @@ If a command isn't recognised, or a word was misheard ("replace **Agba** with Au
 - The browser (TypeScript) and the server (Python) fingerprint identically. `packages/contracts/test-vectors.json` is checked by both test suites, including Hindi, combining accents, invisible spaces and Braille.
 - Verification replays the **server's** copy and hashes the submitted text. Editing the answer on the laptop and recomputing every local fingerprint still fails. Try it with the **Tamper (demo)** button on `/exam?demo`.
 - **The server records what it heard.** `/api/candidate/stt` keeps each clip and its transcript. Every spoken change in the log carries the server's `transcriptId`, and verification checks each sentence's words against the server's transcripts. Each sentence is labelled spoken, voice edit or typed; words the server never heard are flagged.
+- **Voice checks (Phase 3).** With the student's consent (a screen shown and read aloud), a 30-second recording gives an encrypted voiceprint; the recording itself isn't kept. Each spoken clip is scored against it (SpeechBrain ECAPA) and for signs of a recording or computer voice (AASIST). Flags appear per sentence in the review and live for the invigilator. They never block the student or fail verification.
 - Audio clips and transcripts are **encrypted at rest** (AES-256-GCM), as are the answers. Only the owning teacher can play the audio.
 - With a locked screen, leaving full screen or switching tabs is written into the chain.
 - The AI only ever returns an `EditAction`. Server code checks that replacement words come from the student's own speech, and resolves misheard words by sound against the real answer.
@@ -76,4 +79,4 @@ If a command isn't recognised, or a word was misheard ("replace **Agba** with Au
 
 ## Status
 
-See [`TASKS.md`](TASKS.md). Phases 0–2 are done: the FastAPI backend replaces the old Node server, and the server now attests every transcript. The implementation record is in [`docs/implementation/`](docs/implementation/README.md).
+See [`TASKS.md`](TASKS.md). Phases 0–2 are done and Phase 3 mostly: the FastAPI backend replaces the old Node server, the server attests every transcript, and voice checks (voiceprint, anti-spoofing, browser VAD) are in. The implementation record is in [`docs/implementation/`](docs/implementation/README.md).

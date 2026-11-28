@@ -62,12 +62,18 @@ export function Review() {
     const v = verdicts.get(s.id);
     const hasAudio = Boolean(v?.audioHash && review.audio.some((a) => a.audioHash === v.audioHash));
     const tag = v?.origin ? ORIGIN_TAG[v.origin] : undefined;
+    const voiceTags = [
+      v?.voice?.speaker === 'check' ? 'check voice' : null,
+      v?.voice?.recording === 'suspected' ? 'possible recording' : null,
+    ].filter((t): t is string => Boolean(t));
     return {
       className: v?.status === 'ok' ? 'sentence-ok' : v ? 'sentence-bad' : '',
       title: [
         v ? STATUS_TEXT[v.status] : 'Not checked',
         v?.origin ? ORIGIN_TEXT[v.origin] : null,
         v?.witnessedAt ? `witnessed ${new Date(v.witnessedAt).toLocaleTimeString()}` : null,
+        v?.voice?.similarity != null ? `voice similarity ${v.voice.similarity.toFixed(2)} (flag below ${review.voiceProfile.matchThreshold})` : null,
+        v?.voice?.spoofScore != null ? `recording score ${v.voice.spoofScore.toFixed(2)} (flag at ${review.voiceProfile.spoofThreshold})` : null,
         hasAudio ? 'click to hear the student' : null,
       ]
         .filter(Boolean)
@@ -76,6 +82,11 @@ export function Review() {
       after: (
         <>
           {tag && <span className="origin-tag">{tag}</span>}
+          {voiceTags.map((t) => (
+            <span key={t} className="origin-tag origin-tag-warn">
+              {t}
+            </span>
+          ))}
           {playing === s.id && <span className="pill pill-accent">▶ playing</span>}
         </>
       ),
@@ -86,6 +97,14 @@ export function Review() {
   const problems = verify?.sentences.filter((s) => s.status !== 'ok') ?? [];
   const changed = problems.filter((p) => p.status !== 'unattested');
   const unheard = problems.filter((p) => p.status === 'unattested');
+  const voiceFlagged = verify?.sentences.filter((s) => s.voice?.speaker === 'check' || s.voice?.recording === 'suspected') ?? [];
+  const vp = review.voiceProfile;
+  const voiceLine =
+    vp.consent === 'declined'
+      ? 'The student chose not to have voice checks.'
+      : vp.enrolledAt
+        ? `Voiceprint made ${new Date(vp.enrolledAt).toLocaleString()} from ${vp.enrolSeconds ?? '?'} s of speech${vp.enrolSpoofScore != null && vp.enrolSpoofScore >= vp.spoofThreshold ? ' (the enrolment itself sounded like a recording)' : ''}.`
+        : 'No voiceprint: voice checks were not set up for this student, so only recordings are checked.';
   const origins = (['spoken', 'voice_edit', 'typed'] as const)
     .map((o) => [o, verify?.sentences.filter((s) => s.origin === o && s.status !== 'missing').length ?? 0] as const)
     .filter(([, n]) => n > 0);
@@ -137,6 +156,14 @@ export function Review() {
           {!verify?.serverChainIntact && ' The server log itself failed its check.'}
         </div>
       )}
+
+      {voiceFlagged.length > 0 && (
+        <div className="banner banner-warn no-print" role="status">
+          <strong>Voice warnings on {voiceFlagged.length} {voiceFlagged.length === 1 ? 'sentence' : 'sentences'}.</strong> Listen to them before
+          deciding anything: a warning is a reason to check, not proof. It never changes the verification above.
+        </div>
+      )}
+      <p className="small muted no-print">Voice checks: {voiceLine}</p>
 
       {origins.length > 0 && (
         <p className="small muted no-print" aria-label="Where the sentences came from">

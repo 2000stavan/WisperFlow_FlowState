@@ -47,3 +47,16 @@ dev = [
     "pytest-asyncio>=0.24",
     "ruff>=0.7",
 ]
+ml = [
+    "deepfilternet>=0.5.6",
+    "numpy",
+    "silero-vad>=6.3",
+    "soundfile>=0.14.0",
+    "speechbrain>=1.1.2",
+    "torch>=2.15.0",
+    "torchaudio>=2.11.1",
+]
+
+[tool.uv]
+# The ML models (Phase 3) install by default; the app still runs without them (models report "unavailable").
+default-groups = ["dev", "ml"]

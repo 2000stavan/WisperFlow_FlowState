@@ -125,6 +125,35 @@ export const JoinRequest = z.object({
 });
 export type JoinRequest = z.infer<typeof JoinRequest>;
 
+export const VoiceConsent = z.enum(['accepted', 'declined']);
+export type VoiceConsent = z.infer<typeof VoiceConsent>;
+
+/** What the exam page needs for the consent screen and the voiceprint recording. */
+export const VoiceSetup = z.object({
+  /** False while the voiceprint model is off or still loading: the exam then skips voice set-up. */
+  available: z.boolean(),
+  consent: VoiceConsent.nullable(),
+  enrolled: z.boolean(),
+  consentVersion: z.string(),
+});
+export type VoiceSetup = z.infer<typeof VoiceSetup>;
+
+export const VoiceEnrolment = z.object({ speechSeconds: z.number(), enrolled: z.boolean() });
+export type VoiceEnrolment = z.infer<typeof VoiceEnrolment>;
+
+export const VoiceProfile = z.object({
+  consent: VoiceConsent.nullable(),
+  consentAt: z.string().nullable(),
+  enrolledAt: z.string().nullable(),
+  enrolSeconds: z.number().nullable(),
+  enrolSpoofScore: z.number().nullable(),
+  /** Clips flagged "check voice" or "possible recording". */
+  warnings: z.number().int().nonnegative(),
+  matchThreshold: z.number(),
+  spoofThreshold: z.number(),
+});
+export type VoiceProfile = z.infer<typeof VoiceProfile>;
+
 export const CandidateSession = z.object({
   sessionId: z.string(),
   exam: z.object({ id: z.string(), title: z.string(), rules: ExamRules, status: ExamStatus }),
@@ -139,6 +168,7 @@ export const CandidateSession = z.object({
   document: AnswerDocument.nullable(),
   /** The server's copy of the chain, so a recovering client continues it exactly. */
   chain: z.array(WitnessRecord),
+  voice: VoiceSetup,
 });
 export type CandidateSession = z.infer<typeof CandidateSession>;
 
@@ -155,6 +185,8 @@ export const CandidateStatus = z.object({
   startedAt: z.string(),
   deadline: z.string(),
   verified: z.boolean().nullable(),
+  /** Clips flagged "check voice" or "possible recording" so far. */
+  voiceWarnings: z.number().int().nonnegative(),
 });
 export type CandidateStatus = z.infer<typeof CandidateStatus>;
 
@@ -176,6 +208,7 @@ export const SessionReview = z.object({
   verify: VerifyResult.nullable(),
   records: z.array(WitnessRecord),
   audio: z.array(z.object({ audioHash: z.string(), bytes: z.number() })),
+  voiceProfile: VoiceProfile,
 });
 export type SessionReview = z.infer<typeof SessionReview>;
 

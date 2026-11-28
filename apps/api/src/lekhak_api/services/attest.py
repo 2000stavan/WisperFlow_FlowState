@@ -106,11 +106,21 @@ class Transcript:
     audio_hash: str | None
     text: str
     source_transcript_id: str | None
+    voice_similarity: float | None = None
+    spoof_score: float | None = None
 
 
 def load(key: bytes, rows: Iterable[TranscriptRow]) -> dict[str, Transcript]:
     return {
-        r.id: Transcript(r.id, r.kind, r.audio_hash, decrypt(key, r.text_enc).decode("utf-8"), r.source_transcript_id)
+        r.id: Transcript(
+            r.id,
+            r.kind,
+            r.audio_hash,
+            decrypt(key, r.text_enc).decode("utf-8"),
+            r.source_transcript_id,
+            r.voice_similarity,
+            r.spoof_score,
+        )
         for r in rows
     }
 
@@ -137,6 +147,11 @@ def entry_kind(entry: dict, transcripts: dict[str, Transcript]) -> str:
     if entry.get("source") == "keyboard" or (entry.get("source") == "command" and not entry.get("audioHash")):
         return "typed"
     return "unattested"
+
+
+def heard_transcripts(history: list[dict], transcripts: dict[str, Transcript]) -> list[Transcript]:
+    """The server transcripts (dictation and commands) behind a sentence's history."""
+    return [transcripts[e["transcriptId"]] for e in history if entry_kind(e, transcripts) == "voice"]
 
 
 def sentence_origin(

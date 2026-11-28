@@ -15,7 +15,7 @@ The working checklist for moving the backend to **FastAPI (Python)** and adding 
 
 ## Decisions needed before Phase 3 (answer in chat)
 
-- [ ] **Hugging Face token:** pyannote speaker diarization (second-voice detection) is a gated model. Someone must accept its terms on huggingface.co and add `HF_TOKEN` to `.env`. Without it, task 3.6 is skipped.
+- [ ] **Hugging Face token:** pyannote speaker diarization (second-voice detection) is a gated model. Someone must accept its terms on huggingface.co and add `HF_TOKEN` to `.env`. Without it, task 3.6 is skipped (it was skipped in Phase 3; can be done later).
 - [ ] **Password reset email:** which email service (e.g. Resend, SendGrid, Gmail SMTP)? Without one, task 8.4 uses admin-issued reset links instead.
 - [ ] **Model sizes:** default is CPU-friendly sizes for the M4 Mac (`large-v3-turbo` for Whisper). Confirm, or choose smaller models for older school laptops.
 
@@ -129,20 +129,30 @@ Notes from Phase 2:
 
 ## Phase 3 — ML models (inside the FastAPI app)
 
-- [ ] **3.1 Model manager.** Lazy download and load at startup, a `ml/` folder per model, health shows which models are loaded; heavy inference runs in a thread pool so requests don't block.
-- [ ] **3.2 Silero VAD in the browser** (`@ricky0123/vad-web`) replaces the volume-based filter, with the same segment interface.
+- [x] **3.1 Model manager.** Lazy download and load at startup, a `ml/` folder per model, health shows which models are loaded; heavy inference runs in a thread pool so requests don't block.
+- [x] **3.2 Silero VAD in the browser** (Silero v5 ONNX from `@ricky0123/vad-web`, run with `onnxruntime-web`) replaces the volume-based filter, with the same segment interface.
   Done when: a fan or keyboard noise produces no segments; speech still does.
 - [ ] **3.3 Noise removal** (DeepFilterNet) applied to audio before STT, behind a setting.
   Done when: a noisy clip transcribes better than without it (manual A/B on 5 clips).
-- [ ] **3.4 Consent screen** (required before any voiceprint): the student hears and accepts what is recorded, why, and when it is deleted; consent stored with a timestamp.
-- [ ] **3.5 Voiceprint enrolment and checks** (SpeechBrain ECAPA `speechbrain/spkrec-ecapa-voxceleb`): a 30-second read-aloud enrolment at the first exam; each sentence's audio scored against it.
+- [x] **3.4 Consent screen** (required before any voiceprint): the student hears and accepts what is recorded, why, and when it is deleted; consent stored with a timestamp.
+- [x] **3.5 Voiceprint enrolment and checks** (SpeechBrain ECAPA `speechbrain/spkrec-ecapa-voxceleb`): a 30-second enrolment at the first exam; each sentence's audio scored against it.
   Done when: the review page shows "voice matches" or "check voice" per sentence. A mismatch only flags, never blocks.
 - [ ] **3.6 Second-voice detection** (pyannote speaker diarization; needs `HF_TOKEN`): flags clips where two speakers are present.
 - [ ] **3.7 Anti-spoofing** (AASIST, pretrained on ASVspoof 2019): flags recorded or AI-generated audio.
   Done when: playing a TTS clip into the mic is flagged in review.
-- [ ] **3.8 Invigilator view** shows voice warnings live (the count per candidate).
+- [x] **3.8 Invigilator view** shows voice warnings live (the count per candidate).
 
-**Phase check:** a demo run where an honest student is green, and a replayed or TTS clip is flagged.
+**Phase check:** a demo run where an honest student is green, and a replayed or TTS clip is flagged. ⚠️ Partly passed 28 Nov 2026: live run with real Sarvam STT and the real models, using real recordings (Mini LibriSpeech) and TTS: the enrolled student matched (0.65, 0.40), another person was "check voice" (0.01), Sarvam and macOS TTS clips were "check voice" and "possible recording" (0.999, 1.0); the invigilator view showed 3 voice warnings; verification stayed green. Not yet done with a live microphone or a TTS clip played through a speaker.
+
+Notes from Phase 3:
+- 3.1: `ml/manager.py` loads models in the background at start-up and reports `disabled / unavailable / loading / ready / failed` per model in `/api/health`; inference runs in a two-thread pool. Weights live in `data/models/<name>` (ECAPA from Hugging Face, AASIST from GitHub with a SHA-256 check, Silero inside its pip package). The `ml` dependency group installs by default; with `ML_MODELS=` empty the app runs without them. `numpy` is held at 1.26 because DeepFilterNet requires numpy < 2.
+- 3.2: tested in the browser on generated sounds. Old volume filter: a fan switching on sent a 10.4 s segment and chair scrapes sent 2; Silero sent nothing for fan, chair or fast typing, and passed speech alone and over a fan. The speech segment transcribed exactly like the whole clip (no clipped words). Falls back to the volume filter if the model can't load. Not yet tried with a live microphone.
+- 3.3: built (`NOISE_REMOVAL=true`, off by default) but **the Done-when failed**. A/B on 5 real recordings with Sarvam: fan at 0 dB 3.7% → 3.7% word errors, babble at 5 dB 5.3% → 7.9%, fan at −10 dB 5.1% → 5.8%, babble at 0 dB 21.6% → 49.7% (one clip improved 42% → 21%, others got worse). Sarvam already copes with noise; keep it off. DeepFilterNet 0.5.6 needs a small shim for a torchaudio module newer versions removed.
+- 3.4: shown and read aloud before the exam; Enter agrees, Tab then Enter declines; declining deletes any voiceprint and the exam goes on normally. Stored on the student with time and wording version. The exam clock (which starts at join) keeps running during set-up, about a minute.
+- 3.5: the student talks freely for 30 s (a passage is offered for sighted students), because a blind student can't read a passage aloud. Needs at least 15 s of speech (Silero VAD on the server), else asks again; only the voiceprint is kept, encrypted, never the recording. Each clip is scored during transcription (no extra waiting). Threshold 0.30 chosen on 26 real speakers: own clips flagged 0–0.8% (1.5–5 s clips), other speakers passing 2–4%.
+- 3.6: skipped, no `HF_TOKEN` yet (see decisions above).
+- 3.7: built and working on TTS sent as audio files; **not yet verified by playing TTS through a speaker into a mic**, which is what the Done-when asks. On 130 real human clips 1.5% scored ≥ 0.90 (the threshold); 58% of 24 synthetic voices were caught (all 4 macOS voices, 10 of 20 Sarvam voices). AASIST was trained on 2019-era voices, so newer TTS often passes: treat it as one signal, alongside the voiceprint (which flagged every TTS clip).
+- 3.8: per-candidate "N voice" pill and a total in the live view; a warning is published to the live feed as soon as the clip is transcribed.
 
 ---
 

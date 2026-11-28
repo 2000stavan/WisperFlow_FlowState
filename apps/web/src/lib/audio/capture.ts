@@ -1,5 +1,6 @@
 import type { InputMode } from '@lekhak/contracts';
 import { SpeechSegmenter } from './segmenter';
+import { SileroSegmenter } from './silero';
 import { Downsampler, concatFloat32 } from './wav';
 
 export const SAMPLE_RATE = 16_000;
@@ -7,6 +8,15 @@ export const SAMPLE_RATE = 16_000;
 export interface CapturedSegment {
   pcm: Float32Array;
   mode: InputMode;
+}
+
+/** The silence filter: Silero VAD when it loads, else the energy detector. */
+interface Segmenter {
+  readonly level: number;
+  readonly isSpeaking: boolean;
+  push(samples: Float32Array): void;
+  flush(): void;
+  reset(): void;
 }
 
 /**
@@ -18,7 +28,9 @@ export class VoiceCapture {
   private stream?: MediaStream;
   private node?: AudioWorkletNode;
   private downsampler?: Downsampler;
-  private readonly segmenter: SpeechSegmenter;
+  private segmenter: Segmenter;
+  /** Which silence filter is in use, for the status line and tests. */
+  filter: 'silero' | 'energy' = 'energy';
   private commandHeld = false;
   private commandChunks: Float32Array[] = [];
   private releaseTimer?: ReturnType<typeof setTimeout>;
@@ -28,8 +40,10 @@ export class VoiceCapture {
     private readonly onSegment: (segment: CapturedSegment) => void,
     private readonly onLevel: (db: number, speaking: boolean) => void = () => {},
   ) {
-    this.segmenter = new SpeechSegmenter((pcm) => this.onSegment({ pcm, mode: 'dictation' }));
+    this.segmenter = new SpeechSegmenter(this.emitDictation);
   }
+
+  private readonly emitDictation = (pcm: Float32Array) => this.onSegment({ pcm, mode: 'dictation' });
 
   get running(): boolean {
     return Boolean(this.context);
@@ -37,6 +51,14 @@ export class VoiceCapture {
 
   async start(): Promise<void> {
     if (this.context) return;
+    if (this.filter === 'energy') {
+      try {
+        this.segmenter = await SileroSegmenter.create(this.emitDictation);
+        this.filter = 'silero';
+      } catch (err) {
+        console.warn('Silero VAD did not load; using the volume-based silence filter.', err);
+      }
+    }
     this.stream = await navigator.mediaDevices.getUserMedia({
       audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
     });
@@ -107,4 +129,37 @@ function levelOf(samples: Float32Array): number {
   let energy = 0;
   for (let i = 0; i < samples.length; i++) energy += samples[i]! * samples[i]!;
   return 10 * Math.log10(energy / Math.max(1, samples.length) + 1e-12);
+}
+
+/**
+ * Records one fixed-length clip (the voiceprint enrolment). Same microphone path as the exam,
+ * without the silence filter. `onTick` gets the level (dB) and the seconds recorded so far.
+ */
+export async function recordClip(seconds: number, onTick: (db: number, elapsed: number) => void): Promise<Float32Array> {
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+  });
+  const context = new AudioContext();
+  try {
+    await context.audioWorklet.addModule('/recorder-worklet.js');
+    const downsampler = new Downsampler(context.sampleRate, SAMPLE_RATE);
+    const node = new AudioWorkletNode(context, 'recorder-processor');
+    const chunks: Float32Array[] = [];
+    let total = 0;
+    await new Promise<void>((resolve) => {
+      node.port.onmessage = (event: MessageEvent<Float32Array>) => {
+        const samples = downsampler.process(event.data);
+        chunks.push(samples);
+        total += samples.length;
+        onTick(levelOf(samples), total / SAMPLE_RATE);
+        if (total >= seconds * SAMPLE_RATE) resolve();
+      };
+      context.createMediaStreamSource(stream).connect(node);
+    });
+    node.disconnect();
+    return concatFloat32(chunks).slice(0, seconds * SAMPLE_RATE);
+  } finally {
+    stream.getTracks().forEach((t) => t.stop());
+    void context.close();
+  }
 }

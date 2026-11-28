@@ -188,6 +188,11 @@ export class ExamController {
     this.watchFocus();
   }
 
+  /** After the consent screen or the voiceprint recording. */
+  setVoice(voice: CandidateSession['voice']): void {
+    if (this.state.session) this.set({ session: { ...this.state.session, voice } });
+  }
+
   dispose(): void {
     this.disposed = true;
     this.capture?.stop();

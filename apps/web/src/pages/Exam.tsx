@@ -5,6 +5,7 @@ import { AnswerView, Brand, CommandIcon, Formula, MicIcon, SpeakerIcon, formatDu
 import { ExamController, type InputState } from '../exam/controller';
 import { currentQuestion } from '../exam/model';
 import { DisplayControls } from '../lib/prefs';
+import { VoiceSetupScreen } from './VoiceSetup';
 
 const COMMAND_KEYS = new Set(['Space', 'F13']);
 
@@ -37,6 +38,7 @@ function ExamView({ controller }: { controller: ExamController }) {
   const navigate = useNavigate();
   const [typed, setTyped] = useState('');
   const [showTyping, setShowTyping] = useState(false);
+  const [voiceSetupDone, setVoiceSetupDone] = useState(false);
   const typer = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -81,6 +83,13 @@ function ExamView({ controller }: { controller: ExamController }) {
         </main>
       </div>
     );
+  }
+
+  const voice = session.voice;
+  const needsVoiceSetup =
+    !voiceSetupDone && state.phase === 'ready' && state.input === 'off' && voice.available && (voice.consent === null || (voice.consent === 'accepted' && !voice.enrolled));
+  if (needsVoiceSetup) {
+    return <VoiceSetupScreen setup={voice} onChange={(v) => controller.setVoice(v)} onFinish={() => setVoiceSetupDone(true)} />;
   }
 
   const rules = session.exam.rules;

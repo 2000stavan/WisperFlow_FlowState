@@ -1,5 +1,6 @@
 """Students taking an exam: join, write (log, audio, snapshots), submit, speech and AI help."""
 
+import asyncio
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query, Request, Response
@@ -33,9 +34,12 @@ from ..schemas import (
     UnsureRequest,
     UnsureResult,
     VerifyRequest,
+    VoiceConsentRequest,
+    VoiceEnrolment,
+    VoiceSetup,
 )
 from ..security import decrypt, encrypt, encrypt_json, now_iso
-from ..services import attest, witness
+from ..services import attest, voice, witness
 from ..services.files import write_once
 from ..services.hashing import sha256_hex
 from ..services.sessions import candidate_session, document_stats, live_status
@@ -45,7 +49,7 @@ router = APIRouter(prefix="/api/candidate", tags=["candidate"])
 
 
 async def _publish(state, store: Store, session_id: str) -> None:
-    message = await live_status(store, session_id)
+    message = await live_status(store, session_id, voice.Policy.of(state.settings))
     if message:
         state.live.publish(*message)
 
@@ -70,14 +74,45 @@ async def join(
     token = await store.create_token("candidate", session.id, CANDIDATE_TTL_HOURS)
     response.set_cookie(CANDIDATE_COOKIE, token, **cookie_options(state.settings, CANDIDATE_TTL_HOURS))
     await _publish(state, store, session.id)
-    return await candidate_session(state.settings.secret_key, store, session, exam, student)
+    return await candidate_session(state.settings.secret_key, store, session, exam, student, state.ml)
 
 
 @router.get("/session")
 async def get_session(candidate: CandidateDep, store: StoreDep, state: State) -> CandidateSession:
     return await candidate_session(
-        state.settings.secret_key, store, candidate.session, candidate.exam, candidate.student
+        state.settings.secret_key, store, candidate.session, candidate.exam, candidate.student, state.ml
     )
+
+
+# ── Voice checks: consent and voiceprint enrolment (TASKS 3.4, 3.5) ──
+
+
+@router.post("/voice/consent")
+async def voice_consent(
+    body: VoiceConsentRequest, candidate: CandidateDep, store: StoreDep, state: State
+) -> VoiceSetup:
+    """The student's answer on the consent screen. Declining deletes any voiceprint and turns voice checks off."""
+    voice.set_consent(candidate.student, body.accepted, body.version)
+    await store.commit()
+    return voice.setup_for(state.ml, candidate.student)
+
+
+@router.post("/voice/enrol")
+async def voice_enrol(request: Request, candidate: CandidateDep, store: StoreDep, state: State) -> VoiceEnrolment:
+    """About 30 seconds of the student talking → a voiceprint. The recording itself is not kept."""
+    if candidate.student.voice_consent != "accepted":
+        raise ApiError(403, "Voice checks need the student's consent first.")
+    data = await request.body()
+    if not data:
+        raise ApiError(400, "Send the recording as an audio/wav body.")
+    rate_limit(state.ai_limiter, f"enrol:{candidate.session.id}")
+    try:
+        result = await state.ml.run(voice.enrol, state.ml, state.settings, data)
+    except voice.EnrolmentError as err:
+        raise ApiError(422, str(err)) from err
+    voice.save_enrolment(state.settings.secret_key, candidate.student, result)
+    await store.commit()
+    return VoiceEnrolment(speech_seconds=result.speech_seconds, enrolled=True)
 
 
 @router.post("/leave")
@@ -158,6 +193,7 @@ async def submit(body: SubmitRequest, candidate: CandidateDep, store: StoreDep, 
         VerifyRequest(document=final, chain=body.chain),
         key=state.settings.secret_key,
         allow_keyboard=exam_rules(candidate.exam).allow_keyboard,
+        policy=voice.Policy.of(state.settings),
     )
     session.snapshot_enc = encrypt_json(state.settings.secret_key, final.wire())
     session.questions_answered, session.words = document_stats(final)
@@ -185,21 +221,31 @@ async def speech_to_text(
         raise ApiError(409, "Already submitted.")
     paper = exam_paper(candidate.exam)
     q = next((x for x in paper.questions if x.number == question), paper.questions[0])
+    # Voice checks run on the model threads while Sarvam transcribes, so they add no waiting.
+    voiceprint = voice.voiceprint_of(state.settings.secret_key, candidate.student)
+    analysis_task = asyncio.ensure_future(state.ml.run(voice.analyse_clip, state.ml, state.settings, voiceprint, data))
+    analysis = await analysis_task if state.settings.noise_removal else None
     # Vocabulary comes from the paper (AI-generated per question) plus the student's own voice profile.
     result = await state.sarvam.stt(
-        data,
+        analysis.cleaned_wav if analysis and analysis.cleaned_wav else data,
         mode=mode,
         language_code="unknown" if mode == "command" else q.lang,
         keyterms=[*q.terms, *(candidate.student.keyterms or [])],
         strict=exam_rules(candidate.exam).strict_mode,
     )
-    audio_hash = await _store_audio(state, store, candidate.session.id, data)
+    analysis = analysis or await analysis_task
+    audio_hash = await _store_audio(state, store, candidate.session.id, data)  # the original, not the cleaned copy
     transcript = await store.add_transcript(
         candidate.session.id,
         kind=mode,
         audio_hash=audio_hash,
         text_enc=encrypt(state.settings.secret_key, result.text),
+        seconds=analysis.seconds,
+        voice_similarity=analysis.similarity,
+        spoof_score=analysis.spoof,
     )
+    if voice.Policy.of(state.settings).is_warning(analysis.similarity, analysis.spoof):
+        await _publish(state, store, candidate.session.id)  # the invigilator sees the warning at once
     return AttestedSttResult(**result.model_dump(), transcript_id=transcript.id)
 
 

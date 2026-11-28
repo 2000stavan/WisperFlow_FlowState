@@ -214,10 +214,25 @@ class VerifyRequest(Model):
 SentenceOrigin = Literal["spoken", "voice_edit", "typed"]
 
 
+class SentenceVoice(Model):
+    """Voice checks on the clips behind a sentence. Flags only: they never change `status`."""
+
+    #: match / check (below the voiceprint threshold) / unchecked (not enrolled, too short, model off).
+    speaker: Literal["match", "check", "unchecked"]
+    #: Lowest similarity to the student's voiceprint among the sentence's clips.
+    similarity: float | None
+    #: ok / suspected (anti-spoofing score at or above its threshold) / unchecked.
+    recording: Literal["ok", "suspected", "unchecked"]
+    #: Highest anti-spoofing score among the sentence's clips.
+    spoof_score: float | None
+
+
 class SentenceVerdict(Model):
     sentence_id: str
     status: Literal["ok", "modified", "not_witnessed", "missing", "unattested"]
     origin: SentenceOrigin | None
+    #: Null for typed sentences and sentences nothing was witnessed for.
+    voice: SentenceVoice | None = None
     witnessed_at: str | None
     audio_hash: Hash | None
 
@@ -391,6 +406,29 @@ class CandidateStudent(Model):
     keyterms: list[str]
 
 
+VoiceConsent = Literal["accepted", "declined"]
+
+
+class VoiceSetup(Model):
+    """What the exam page needs to run the consent screen and the enrolment recording."""
+
+    #: False while the voiceprint model is off or still loading: the exam then skips voice set-up.
+    available: bool
+    consent: VoiceConsent | None
+    enrolled: bool
+    consent_version: str
+
+
+class VoiceConsentRequest(Model):
+    accepted: bool
+    version: Annotated[str, StringConstraints(max_length=32)]
+
+
+class VoiceEnrolment(Model):
+    speech_seconds: float
+    enrolled: bool
+
+
 class CandidateSession(Model):
     session_id: str
     exam: CandidateExam
@@ -402,6 +440,7 @@ class CandidateSession(Model):
     submitted_at: str | None
     document: AnswerDocument | None
     chain: list[WitnessRecord]
+    voice: VoiceSetup
 
 
 class CandidateStatus(Model):
@@ -417,6 +456,8 @@ class CandidateStatus(Model):
     started_at: str
     deadline: str
     verified: bool | None
+    #: Clips flagged "check voice" or "possible recording" so far.
+    voice_warnings: int
 
 
 class LiveSnapshot(Model):
@@ -440,6 +481,19 @@ class ReviewExam(Model):
     rules: ExamRules
 
 
+class VoiceProfile(Model):
+    consent: VoiceConsent | None
+    consent_at: str | None
+    enrolled_at: str | None
+    #: Seconds of speech in the enrolment recording.
+    enrol_seconds: float | None
+    #: Anti-spoofing score of the enrolment recording itself.
+    enrol_spoof_score: float | None
+    warnings: int
+    match_threshold: float
+    spoof_threshold: float
+
+
 class SessionReview(Model):
     session_id: str
     exam: ReviewExam
@@ -452,6 +506,7 @@ class SessionReview(Model):
     verify: VerifyResult | None
     records: list[WitnessRecord]
     audio: list[AudioInfo]
+    voice_profile: VoiceProfile
 
 
 class SnapshotRequest(Model):
@@ -535,7 +590,14 @@ class Ok(Model):
     ok: bool = True
 
 
+class ModelInfo(Model):
+    status: Literal["disabled", "unavailable", "loading", "ready", "failed"]
+    error: str | None
+    description: str
+
+
 class Health(Model):
     ok: bool
     sarvam: bool
     backend: str
+    models: dict[str, ModelInfo]

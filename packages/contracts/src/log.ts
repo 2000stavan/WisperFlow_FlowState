@@ -64,6 +64,18 @@ export type VerifyRequest = z.infer<typeof VerifyRequest>;
 export const SentenceOrigin = z.enum(['spoken', 'voice_edit', 'typed']);
 export type SentenceOrigin = z.infer<typeof SentenceOrigin>;
 
+/** Voice checks on the clips behind a sentence. They only flag: they never change `status`. */
+export const SentenceVoice = z.object({
+  /** check: below the voiceprint threshold; unchecked: not enrolled, clip too short, or model off. */
+  speaker: z.enum(['match', 'check', 'unchecked']),
+  /** Lowest similarity to the student's voiceprint among the sentence's clips. */
+  similarity: z.number().nullable(),
+  /** suspected: the anti-spoofing score is at or above its threshold. */
+  recording: z.enum(['ok', 'suspected', 'unchecked']),
+  spoofScore: z.number().nullable(),
+});
+export type SentenceVoice = z.infer<typeof SentenceVoice>;
+
 export const SentenceVerdict = z.object({
   sentenceId: z.string(),
   /**
@@ -73,6 +85,8 @@ export const SentenceVerdict = z.object({
   status: z.enum(['ok', 'modified', 'not_witnessed', 'missing', 'unattested']),
   /** Where the witnessed version came from; null when nothing was witnessed. */
   origin: SentenceOrigin.nullable(),
+  /** Null for typed sentences and sentences nothing was witnessed for. */
+  voice: SentenceVoice.nullable().default(null),
   /** When the server received the latest version of this sentence. */
   witnessedAt: z.string().nullable(),
   /** The audio clip behind the witnessed version, for playback. */

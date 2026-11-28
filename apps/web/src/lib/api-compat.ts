@@ -30,6 +30,9 @@ export const apiCompat: {
   unsureWord: Fits<S['UnsureWord'], C.UnsureWord>;
   commandAction: Fits<NonNullable<S['CommandOutcome']['action']>, C.EditAction>;
   answerDocument: Fits<S['AnswerDocument-Output'], C.AnswerDocument>;
+  voiceSetup: Fits<S['VoiceSetup'], C.VoiceSetup>;
+  voiceEnrolment: Fits<S['VoiceEnrolment'], C.VoiceEnrolment>;
+  candidateStatus: Fits<S['CandidateStatus'], C.CandidateStatus>;
 } = {
   teacher: true,
   student: true,
@@ -48,4 +51,7 @@ export const apiCompat: {
   unsureWord: true,
   commandAction: true,
   answerDocument: true,
+  voiceSetup: true,
+  voiceEnrolment: true,
+  candidateStatus: true,
 };

@@ -13,6 +13,8 @@ from . import __version__
 from .config import Settings, get_settings
 from .db import create_engine, session_factory, upgrade_database
 from .deps import ApiError, AppState
+from .ml import default_manager
+from .ml.manager import ModelManager
 from .routers import auth, candidate, public, teacher
 from .services.ai import Ai
 from .services.sarvam import Sarvam, SarvamClient, SarvamError
@@ -20,7 +22,9 @@ from .services.sarvam import Sarvam, SarvamClient, SarvamError
 log = logging.getLogger("lekhak")
 
 
-def create_app(settings: Settings | None = None, sarvam: Sarvam | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None, sarvam: Sarvam | None = None, ml: ModelManager | None = None
+) -> FastAPI:
     settings = settings or get_settings()
     settings.ensure_dirs()
 
@@ -36,7 +40,11 @@ def create_app(settings: Settings | None = None, sarvam: Sarvam | None = None) -
             tts_speaker=settings.sarvam_tts_speaker,
             dictation_mode=settings.sarvam_dictation_mode,
         )
-        app.state.lekhak = AppState(settings=settings, sessions=session_factory(engine), sarvam=client, ai=Ai(client))
+        models = ml or default_manager(settings.resolved_models_dir, settings.enabled_models)
+        models.start()  # loads in the background; the API is usable at once
+        app.state.lekhak = AppState(
+            settings=settings, sessions=session_factory(engine), sarvam=client, ai=Ai(client), ml=models
+        )
         _ = settings.secret_key  # create the encryption key at start-up, not on the first request
         if not client.configured:
             log.warning("SARVAM_API_KEY is not set: speech and AI are off; typing still works.")
@@ -45,6 +53,7 @@ def create_app(settings: Settings | None = None, sarvam: Sarvam | None = None) -
         finally:
             for task in list(app.state.lekhak.background):
                 task.cancel()
+            models.shutdown()
             if isinstance(client, SarvamClient):
                 await client.aclose()
             await engine.dispose()
