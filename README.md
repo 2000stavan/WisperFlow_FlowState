@@ -23,7 +23,7 @@ Open http://localhost:5173. API docs: http://localhost:8787/api/docs.
 **Local test account** (exists only in your local `apps/api/data/lekhak.db`): `demo.teacher@lekhak.test` / `lekhak-demo-2026`. Delete `apps/api/data/` to start fresh.
 
 ```bash
-npm test             # contracts + web (node:test) and API (pytest): 68 tests
+npm test             # contracts + web (node:test) and API (pytest): 80 tests
 npm run typecheck    # TypeScript, including the server-type compatibility check
 npm run lint:api     # ruff
 npm run gen:api      # regenerate apps/web/src/lib/api-types.ts from FastAPI's OpenAPI schema
@@ -58,7 +58,8 @@ If a command isn't recognised, or a word was misheard ("replace **Agba** with Au
 - Every change becomes a chained, fingerprinted log entry, sent at once to the **witness**. The server stores only fingerprints and stamps each one with its own clock.
 - The browser (TypeScript) and the server (Python) fingerprint identically. `packages/contracts/test-vectors.json` is checked by both test suites, including Hindi, combining accents, invisible spaces and Braille.
 - Verification replays the **server's** copy and hashes the submitted text. Editing the answer on the laptop and recomputing every local fingerprint still fails. Try it with the **Tamper (demo)** button on `/exam?demo`.
-- Audio clips are fingerprint-checked on upload and **encrypted at rest** (AES-256-GCM), as are the answers. Only the owning teacher can play them.
+- **The server records what it heard.** `/api/candidate/stt` keeps each clip and its transcript. Every spoken change in the log carries the server's `transcriptId`, and verification checks each sentence's words against the server's transcripts. Each sentence is labelled spoken, voice edit or typed; words the server never heard are flagged.
+- Audio clips and transcripts are **encrypted at rest** (AES-256-GCM), as are the answers. Only the owning teacher can play the audio.
 - With a locked screen, leaving full screen or switching tabs is written into the chain.
 - The AI only ever returns an `EditAction`. Server code checks that replacement words come from the student's own speech, and resolves misheard words by sound against the real answer.
 
@@ -75,4 +76,4 @@ If a command isn't recognised, or a word was misheard ("replace **Agba** with Au
 
 ## Status
 
-See [`TASKS.md`](TASKS.md). Phases 0–1 are done: the FastAPI backend replaces the old Node server with the same API.
+See [`TASKS.md`](TASKS.md). Phases 0–2 are done: the FastAPI backend replaces the old Node server, and the server now attests every transcript. The implementation record is in [`docs/implementation/`](docs/implementation/README.md).

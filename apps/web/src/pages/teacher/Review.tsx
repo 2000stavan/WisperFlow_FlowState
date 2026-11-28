@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { LANGUAGE_NAMES, type Sentence, type SentenceVerdict, type SessionReview } from '@lekhak/contracts';
+import { LANGUAGE_NAMES, type Sentence, type SentenceOrigin, type SentenceVerdict, type SessionReview } from '@lekhak/contracts';
 import { AnswerView } from '../../components/ui';
 import { useLoad } from './Layout';
 
@@ -9,6 +9,20 @@ const STATUS_TEXT: Record<SentenceVerdict['status'], string> = {
   modified: 'CHANGED after it was spoken',
   not_witnessed: 'Never received by the server',
   missing: 'Removed from the submitted answer',
+  unattested: 'Words NOT heard by the server',
+};
+
+/** Where each sentence came from, as the server recorded it (not as the device claims). */
+const ORIGIN_TEXT: Record<SentenceOrigin, string> = {
+  spoken: 'Spoken',
+  voice_edit: 'Edited by voice command',
+  typed: 'Typed',
+};
+
+/** Only the less common origins get a visible tag; spoken is the default. */
+const ORIGIN_TAG: Partial<Record<SentenceOrigin, string>> = {
+  voice_edit: 'voice edit',
+  typed: 'typed',
 };
 
 const EVENT_TEXT: Record<string, string> = {
@@ -47,16 +61,34 @@ export function Review() {
   const decorate = (s: Sentence) => {
     const v = verdicts.get(s.id);
     const hasAudio = Boolean(v?.audioHash && review.audio.some((a) => a.audioHash === v.audioHash));
+    const tag = v?.origin ? ORIGIN_TAG[v.origin] : undefined;
     return {
       className: v?.status === 'ok' ? 'sentence-ok' : v ? 'sentence-bad' : '',
-      title: `${v ? STATUS_TEXT[v.status] : 'Not checked'}${v?.witnessedAt ? ` · witnessed ${new Date(v.witnessedAt).toLocaleTimeString()}` : ''}${hasAudio ? ' · click to hear the student' : s.source === 'keyboard' ? ' · typed' : ''}`,
+      title: [
+        v ? STATUS_TEXT[v.status] : 'Not checked',
+        v?.origin ? ORIGIN_TEXT[v.origin] : null,
+        v?.witnessedAt ? `witnessed ${new Date(v.witnessedAt).toLocaleTimeString()}` : null,
+        hasAudio ? 'click to hear the student' : null,
+      ]
+        .filter(Boolean)
+        .join(' · '),
       onClick: hasAudio ? () => play(v!.audioHash, s.id) : undefined,
-      after: playing === s.id ? <span className="pill pill-accent">▶ playing</span> : null,
+      after: (
+        <>
+          {tag && <span className="origin-tag">{tag}</span>}
+          {playing === s.id && <span className="pill pill-accent">▶ playing</span>}
+        </>
+      ),
     };
   };
 
   const verify = review.verify;
   const problems = verify?.sentences.filter((s) => s.status !== 'ok') ?? [];
+  const changed = problems.filter((p) => p.status !== 'unattested');
+  const unheard = problems.filter((p) => p.status === 'unattested');
+  const origins = (['spoken', 'voice_edit', 'typed'] as const)
+    .map((o) => [o, verify?.sentences.filter((s) => s.origin === o && s.status !== 'missing').length ?? 0] as const)
+    .filter(([, n]) => n > 0);
   const events = review.records.filter((r) => r.entry.op === 'event');
 
   return (
@@ -91,14 +123,25 @@ export function Review() {
         <p className="banner">Nothing saved yet.</p>
       ) : verify?.ok ? (
         <div className="banner banner-ok" role="status">
-          <strong>Verified.</strong> All {verify.sentences.length} sentences match what the server witnessed while the student spoke. Click any sentence to hear it.
+          <strong>Verified.</strong> All {verify.sentences.length} sentences match what the server witnessed, and every spoken word is in a transcript the
+          server made itself. Click any sentence to hear it.
         </div>
       ) : (
         <div className="banner banner-bad" role="alert">
-          <strong>Does not match the server copy.</strong> {problems.length} {problems.length === 1 ? 'sentence differs' : 'sentences differ'} from what was
-          witnessed{verify?.chainDivergesAt != null ? `; the device’s log differs from entry ${verify.chainDivergesAt}` : ''}. Highlighted in red below.
+          <strong>{changed.length ? 'Does not match the server copy.' : 'Has words the server never heard.'}</strong>{' '}
+          {changed.length > 0 &&
+            `${changed.length} ${changed.length === 1 ? 'sentence differs' : 'sentences differ'} from what was witnessed${verify?.chainDivergesAt != null ? `; the device’s log differs from entry ${verify.chainDivergesAt}` : ''}. `}
+          {unheard.length > 0 &&
+            `${unheard.length} ${unheard.length === 1 ? 'sentence has' : 'sentences have'} words that are not in anything the server transcribed from the student's audio${unheard.some((u) => u.origin === 'typed') ? ' (or were typed where typing is not allowed)' : ''}. `}
+          Highlighted in red below.
           {!verify?.serverChainIntact && ' The server log itself failed its check.'}
         </div>
+      )}
+
+      {origins.length > 0 && (
+        <p className="small muted no-print" aria-label="Where the sentences came from">
+          {origins.map(([o, n]) => `${n} ${ORIGIN_TEXT[o].toLowerCase()}`).join(' · ')}
+        </p>
       )}
 
       {review.document &&
@@ -158,7 +201,10 @@ export function Review() {
                     )}
                   </td>
                   <td className="mono small">{r.entry.sentenceId ?? ''}</td>
-                  <td className="small">{r.entry.source}</td>
+                  <td className="small">
+                    {r.entry.source}
+                    {r.entry.transcriptId && <span className="muted" title="Backed by the server's own transcript of the audio"> · heard</span>}
+                  </td>
                   <td className="mono small muted">{r.entry.entryHash.slice(0, 12)}…</td>
                 </tr>
               ))}

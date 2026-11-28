@@ -4,11 +4,11 @@ import {
   hashText,
   sealEntry,
   sha256Hex,
+  type AttestedSttResult,
   type CandidateSession,
   type EditAction,
   type FormulaResult,
   type LogEntry,
-  type SttResult,
   type UnsureWord,
   type WitnessReceipt,
 } from '@lekhak/contracts';
@@ -38,7 +38,7 @@ export type InputState = 'off' | 'listening' | 'command' | 'processing';
 
 type Pending =
   | { kind: 'submit' }
-  | { kind: 'formula'; result: FormulaResult; audioHash: string | null; audioId: string | null }
+  | { kind: 'formula'; result: FormulaResult; audioHash: string | null; audioId: string | null; transcriptId: string | null }
   | null;
 
 export interface ExamView {
@@ -310,12 +310,10 @@ export class ExamController {
     const back = this.state.input === 'off' ? 'off' : 'listening';
     this.set({ input: 'processing' });
 
-    // The clip behind every sentence goes to the server, encrypted, for the teacher to replay.
-    const upload = api.upload('/api/candidate/audio', wav, 'audio/wav', { 'x-audio-hash': audioHash }).catch(() =>
-      api.upload('/api/candidate/audio', wav, 'audio/wav', { 'x-audio-hash': audioHash }).catch(() => undefined),
-    );
+    // The server transcribes the clip, keeps it (encrypted, for the teacher to replay) and records
+    // what it heard. The log then points at that record, so it can't claim words that weren't said.
     try {
-      const result = await api.upload<SttResult>(
+      const result = await api.upload<AttestedSttResult>(
         `/api/candidate/stt?mode=${segment.mode}&question=${editor.doc.currentQuestion}`,
         wav,
         'audio/wav',
@@ -325,15 +323,14 @@ export class ExamController {
       this.set({ heard: `${segment.mode === 'command' ? 'Command' : 'Heard'}: ${text}` });
       if (segment.mode === 'dictation') {
         const words = session.exam.rules.strictMode ? strictTranscript(text) : text;
-        await this.dictate(words, { source: 'voice', audioId }, audioHash);
+        await this.dictate(words, { source: 'voice', audioId }, audioHash, result.transcriptId);
       } else {
-        await this.runCommand(text, audioHash, audioId);
+        await this.runCommand(text, audioHash, audioId, result.transcriptId);
       }
     } catch (err) {
       earcon('error');
       this.set({ message: `I couldn't hear that clearly (${errorMessage(err)}). Please say it again.` });
     } finally {
-      void upload;
       if (this.state.input === 'processing') this.set({ input: back });
     }
   }
@@ -345,32 +342,32 @@ export class ExamController {
     if (!text || !this.state.session?.exam.rules.allowKeyboard) return Promise.resolve();
     return this.enqueue(async () => {
       this.set({ heard: `Typed: ${text}` });
-      if (text.startsWith('/')) await this.runCommand(text.slice(1), null, null);
-      else await this.dictate(text, { source: 'keyboard', audioId: null }, null);
+      if (text.startsWith('/')) await this.runCommand(text.slice(1), null, null, null);
+      else await this.dictate(text, { source: 'keyboard', audioId: null }, null, null);
     });
   }
 
   goTo(number: number): Promise<void> {
     return this.enqueue(async () => {
-      await this.execute({ type: 'action', action: 'go_to_question', number }, null, null);
+      await this.execute({ type: 'action', action: 'go_to_question', number }, null, null, null);
     });
   }
 
   // ── Editing ────────────────────────────────────────────
 
-  private async dictate(text: string, meta: SentenceMeta, audioHash: string | null): Promise<void> {
+  private async dictate(text: string, meta: SentenceMeta, audioHash: string | null, transcriptId: string | null): Promise<void> {
     const editor = this.state.editor;
     if (!editor || this.state.phase !== 'ready') return;
     if (this.state.pending) this.set({ pending: null });
     const next = appendText(editor, text, meta);
-    await this.commit(next, { source: meta.source, audioHash });
+    await this.commit(next, { source: meta.source, audioHash, transcriptId });
     earcon('saved');
   }
 
-  private async runCommand(text: string, audioHash: string | null, audioId: string | null): Promise<void> {
+  private async runCommand(text: string, audioHash: string | null, audioId: string | null, transcriptId: string | null): Promise<void> {
     const ruled = parseCommand(text);
     if (ruled) {
-      const handled = await this.execute(ruled, audioHash, audioId);
+      const handled = await this.execute(ruled, audioHash, audioId, transcriptId);
       if (handled || ruled.action !== 'replace') return;
     }
     // Rules didn't understand it, or a replace couldn't find its words (often misheard): ask the AI.
@@ -391,7 +388,7 @@ export class ExamController {
         earcon('error');
         return this.say(outcome.say ?? `Sorry, I didn't understand: ${text}`);
       }
-      await this.execute(outcome.action, audioHash, audioId);
+      await this.execute(outcome.action, audioHash, audioId, transcriptId);
     } catch (err) {
       earcon('error');
       await this.say(`Sorry, I couldn't understand that command. ${errorMessage(err)}`);
@@ -399,7 +396,7 @@ export class ExamController {
   }
 
   /** Returns false only when an edit found nothing to change. */
-  private async execute(action: EditAction, audioHash: string | null, audioId: string | null): Promise<boolean> {
+  private async execute(action: EditAction, audioHash: string | null, audioId: string | null, transcriptId: string | null): Promise<boolean> {
     const { editor, session, pending } = this.state;
     if (!editor || !session) return true;
 
@@ -420,6 +417,7 @@ export class ExamController {
       await this.commit(appendFormula(editor, pending.result.latex, { source: 'voice', audioId: pending.audioId }), {
         source: 'command',
         audioHash: pending.audioHash,
+        transcriptId: pending.transcriptId,
       });
       await this.say('Formula added.');
       return true;
@@ -434,7 +432,7 @@ export class ExamController {
           return true;
         }
         const restored: EditorState = { doc: { ...structuredClone(previous.doc), currentQuestion: editor.doc.currentQuestion }, counters: structuredClone(editor.counters) };
-        await this.commit(restored, { source: 'command', audioHash }, false);
+        await this.commit(restored, { source: 'command', audioHash, transcriptId }, false);
         await this.say('Undone.');
         return true;
       }
@@ -449,8 +447,8 @@ export class ExamController {
           await this.say('Formulas are not allowed in this exam.');
           return true;
         }
-        const result = await api.post<FormulaResult>('/api/candidate/ai/formula', { spoken: action.spoken });
-        this.set({ pending: { kind: 'formula', result, audioHash, audioId } });
+        const result = await api.post<FormulaResult>('/api/candidate/ai/formula', { spoken: action.spoken, transcriptId });
+        this.set({ pending: { kind: 'formula', result, audioHash, audioId, transcriptId } });
         await this.say(`I will write: ${result.readBack}. Say yes to add it, or no.`);
         return true;
       }
@@ -475,7 +473,7 @@ export class ExamController {
       default: {
         const outcome = applyEdit(editor, action as EditorAction, session.paper, { source: audioHash ? 'voice' : 'keyboard', audioId });
         if (outcome.kind === 'changed') {
-          await this.commit(outcome.state, { source: 'command', audioHash });
+          await this.commit(outcome.state, { source: 'command', audioHash, transcriptId });
           await this.say(outcome.say, currentQuestion(outcome.state.doc, session.paper).lang);
           return true;
         }
@@ -499,7 +497,11 @@ export class ExamController {
   }
 
   /** Applies a new version of the answer and logs exactly what changed. */
-  private async commit(next: EditorState, meta: { source: 'voice' | 'keyboard' | 'command'; audioHash: string | null }, pushHistory = true): Promise<void> {
+  private async commit(
+    next: EditorState,
+    meta: { source: 'voice' | 'keyboard' | 'command'; audioHash: string | null; transcriptId: string | null },
+    pushHistory = true,
+  ): Promise<void> {
     const previous = this.state.editor!;
     if (pushHistory) this.history = [...this.history.slice(-49), previous];
     const changes = diffSentences(previous.doc, next.doc);
@@ -516,6 +518,8 @@ export class ExamController {
               audioHash: meta.audioHash,
               source: meta.source,
               detail: change.sentence.kind === 'formula' ? 'formula' : null,
+              // The server's record of the words behind this change (absent when typed).
+              ...(meta.transcriptId ? { transcriptId: meta.transcriptId } : {}),
             },
       );
     }

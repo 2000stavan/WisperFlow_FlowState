@@ -25,6 +25,12 @@ export const LogEntryBody = z.object({
   source: z.enum(['voice', 'keyboard', 'command', 'system']),
   /** Short machine-readable note, e.g. "focus_lost" for an event. */
   detail: z.string().max(200).nullable(),
+  /**
+   * The server's id for the transcript behind this change (from /api/candidate/stt). The server,
+   * not the browser, recorded which words were heard in which audio. Absent for typed edits.
+   * Left out of the fingerprint when absent, so entries written before it existed still verify.
+   */
+  transcriptId: z.string().max(64).nullish(),
   clientTime: z.string(),
   /** entryHash of entry seq-1, or GENESIS_HASH for seq 0. */
   prevHash: Hash,
@@ -54,9 +60,19 @@ export const VerifyRequest = z.object({
 });
 export type VerifyRequest = z.infer<typeof VerifyRequest>;
 
+/** spoken: dictated; voice_edit: changed by a spoken command; typed: keyboard. */
+export const SentenceOrigin = z.enum(['spoken', 'voice_edit', 'typed']);
+export type SentenceOrigin = z.infer<typeof SentenceOrigin>;
+
 export const SentenceVerdict = z.object({
   sentenceId: z.string(),
-  status: z.enum(['ok', 'modified', 'not_witnessed', 'missing']),
+  /**
+   * ok: matches the server's copy and its words were heard (or typed, where typing is allowed).
+   * unattested: matches the server's copy, but its words are not in any transcript the server recorded.
+   */
+  status: z.enum(['ok', 'modified', 'not_witnessed', 'missing', 'unattested']),
+  /** Where the witnessed version came from; null when nothing was witnessed. */
+  origin: SentenceOrigin.nullable(),
   /** When the server received the latest version of this sentence. */
   witnessedAt: z.string().nullable(),
   /** The audio clip behind the witnessed version, for playback. */

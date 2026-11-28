@@ -1,4 +1,4 @@
-# Architecture (as of Phase 1, 28 Nov 2026)
+# Architecture (as of Phase 2, 28 Nov 2026)
 
 ## What the product is
 
@@ -26,8 +26,8 @@ Monorepo with npm workspaces. `npm run dev` runs the API on `:8787` and Vite on 
 | `deps.py` | App state, auth dependencies, `ApiError`, rate limits, cookie names |
 | `main.py` | `create_app(settings, sarvam=None)`, lifespan, error handlers, routers, SPA fallback |
 | `routers/` | `auth`, `teacher`, `candidate`, `public` |
-| `services/` | `witness`, `hashing`, `ai`, `sarvam`, `braille`, `store`, `sessions`, `live`, `files` |
-| `migrations/` | Alembic; `0001_initial_schema` |
+| `services/` | `witness`, `attest` (were the words heard?), `hashing`, `ai`, `sarvam`, `braille`, `store`, `sessions`, `live`, `files` |
+| `migrations/` | Alembic; `0001_initial_schema`, `0002_transcripts` |
 | `ml/` | Empty, reserved for Phase 3 models |
 
 ### Web source layout (`apps/web/src`)
@@ -58,7 +58,7 @@ Monorepo with npm workspaces. `npm run dev` runs the API on `:8787` and Vite on 
 - Exams: `GET /exams`, `POST /exams`, `GET /exams/{id}`, `POST /exams/{id}/status`, `DELETE /exams/{id}`, `GET /exams/{id}/candidates`, `GET /exams/{id}/live` (SSE)
 - Review: `GET /sessions/{id}`, `GET /sessions/{id}/audio/{audioHash}`, `GET /sessions/{id}/braille`
 
-**Candidate** (`/api/candidate`, candidate cookie): `POST /join`, `GET /session`, `POST /leave`, `POST /log`, `POST /audio`, `POST /snapshot`, `POST /submit`, `POST /stt`, `POST /ai/command`, `POST /ai/formula`, `POST /ai/unsure`
+**Candidate** (`/api/candidate`, candidate cookie): `POST /join`, `GET /session`, `POST /leave`, `POST /log`, `POST /audio`, `POST /snapshot`, `POST /submit`, `POST /stt` (stores the clip and transcript, returns `transcriptId`), `POST /ai/command`, `POST /ai/formula` (takes `transcriptId`), `POST /ai/unsure`
 
 **Public** (`/api`): `GET /health`, `POST /speech` (TTS with disk cache), `POST /study/stt`, `POST /study/cleanup`
 
@@ -66,13 +66,13 @@ Errors are always `{ "error": "..." }`. Validation errors are 400 with `field: m
 
 ## Database tables
 
-`teachers`, `auth_tokens`, `students` (unique roll number per teacher via `roll_number_key`), `papers`, `paper_imports`, `rule_profiles`, `exams` (holds `paper_snapshot`, a copy of the paper at creation), `exam_sessions`, `log_entries` (primary key `session_id + seq`), `audio_clips`.
+`teachers`, `auth_tokens`, `students` (unique roll number per teacher via `roll_number_key`), `papers`, `paper_imports`, `rule_profiles`, `exams` (holds `paper_snapshot`, a copy of the paper at creation), `exam_sessions`, `log_entries` (primary key `session_id + seq`), `audio_clips`, `transcripts` (what the server heard: kind, audio fingerprint, encrypted text, source transcript for formulas).
 
 SQLite by default; Postgres via `DATABASE_URL` (migration verified on Postgres 18.3).
 
 ## Integrity design
 
-- Every change in the editor becomes a **LogEntry**: `sessionId, seq, op, sentenceId, textHash, audioHash, source, detail, clientTime, prevHash, entryHash`.
+- Every change in the editor becomes a **LogEntry**: `sessionId, seq, op, sentenceId, textHash, audioHash, source, detail, clientTime, prevHash, entryHash`, plus `transcriptId` for spoken changes (hashed only when present).
 - `entryHash = sha256(canonicalJson(entry without entryHash))`, and `prevHash` links to the previous entry, forming a chain.
 - Text is normalised (NFC, single spaces, trimmed) before hashing. Canonical JSON uses sorted keys and the same number/escape formatting as JS `JSON.stringify`.
 - TypeScript and Python must hash identically. `packages/contracts/test-vectors.json` (English, Hindi, combining accents, NBSP/ideographic/BOM spaces, control characters, U+2028/9, Braille) is checked by both test suites.
@@ -81,7 +81,9 @@ SQLite by default; Postgres via `DATABASE_URL` (migration verified on Postgres 1
 - Audio clips are fingerprint-checked on upload. Audio and answers are encrypted at rest with AES-256-GCM. Only the owning teacher can play audio.
 - With a locked screen, leaving full screen or switching tabs is written into the chain.
 
-**Known hole (Phase 2):** the browser still decides which text belongs to which audio, so a modified browser could log words that were never spoken.
+- **Server-attested transcription (Phase 2).** `/stt` records what the server heard. Spoken log entries must carry a `transcriptId` for this session and this audio, or the witness refuses them. Verification gives each sentence an **origin** (spoken / voice edit / typed) and marks it `unattested` if its words aren't in the server's transcripts of its own history, or if it was typed where the keyboard isn't allowed. Formulas must be exactly the LaTeX the server produced. Details: [03-phase-2-attested-transcription.md](03-phase-2-attested-transcription.md).
+
+**Still open (Phase 3):** the server knows which words were heard, not who said them (replayed or synthetic audio).
 
 ## AI (all Sarvam, one key)
 
@@ -116,7 +118,7 @@ Accounts; roster with roll number, language, access needs and voice profile; pap
 
 | Command | What |
 | --- | --- |
-| `npm test` | 68 tests: API pytest 52, contracts 9, web 7 |
+| `npm test` | 80 tests: API pytest 64, contracts 9, web 7 |
 | `npm run typecheck` | TypeScript including `api-compat.ts` |
 | `npm run lint:api` | ruff |
 | `npm run gen:api` | Regenerate web types from OpenAPI |

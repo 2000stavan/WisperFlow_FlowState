@@ -1401,7 +1401,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/LogEntry"
+        "$ref": "#/components/schemas/LogEntry-Input"
        }
       }
      },
@@ -1435,7 +1435,7 @@
      "candidate"
     ],
     "summary": "Upload Audio",
-    "description": "Stores the audio clip behind a sentence, encrypted, after checking its fingerprint.",
+    "description": "Stores an audio clip, encrypted, after checking its fingerprint. (/stt stores its own clips.)",
     "operationId": "upload_audio_api_candidate_audio_post",
     "responses": {
      "201": {
@@ -1539,6 +1539,7 @@
      "candidate"
     ],
     "summary": "Speech To Text",
+    "description": "Transcribes a clip and records what was heard, with the clip, so the log can't claim other words.",
     "operationId": "speech_to_text_api_candidate_stt_post",
     "parameters": [
      {
@@ -1573,7 +1574,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/SttResult"
+         "$ref": "#/components/schemas/AttestedSttResult"
         }
        }
       }
@@ -1804,6 +1805,50 @@
      "kind"
     ],
     "title": "AnswerRef"
+   },
+   "AttestedSttResult": {
+    "properties": {
+     "text": {
+      "type": "string",
+      "title": "Text"
+     },
+     "words": {
+      "items": {
+       "$ref": "#/components/schemas/TranscriptWord"
+      },
+      "type": "array",
+      "title": "Words"
+     },
+     "languageCode": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Languagecode"
+     },
+     "provider": {
+      "type": "string",
+      "title": "Provider"
+     },
+     "transcriptId": {
+      "type": "string",
+      "title": "Transcriptid"
+     }
+    },
+    "type": "object",
+    "required": [
+     "text",
+     "words",
+     "languageCode",
+     "provider",
+     "transcriptId"
+    ],
+    "title": "AttestedSttResult",
+    "description": "The exam's speech result, plus the server's id for its own record of what it heard."
    },
    "AudioInfo": {
     "properties": {
@@ -2415,6 +2460,18 @@
       "maxLength": 500,
       "minLength": 1,
       "title": "Spoken"
+     },
+     "transcriptId": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 64
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Transcriptid"
      }
     },
     "type": "object",
@@ -2526,7 +2583,7 @@
     ],
     "title": "JoinRequest"
    },
-   "LogEntry": {
+   "LogEntry-Input": {
     "properties": {
      "sessionId": {
       "type": "string",
@@ -2619,6 +2676,18 @@
       "type": "string",
       "pattern": "^[0-9a-f]{64}$",
       "title": "Entryhash"
+     },
+     "transcriptId": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 64
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Transcriptid"
      }
     },
     "type": "object",
@@ -2637,11 +2706,134 @@
     ],
     "title": "LogEntry"
    },
+   "LogEntry-Output": {
+    "properties": {
+     "sessionId": {
+      "type": "string",
+      "title": "Sessionid"
+     },
+     "seq": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Seq"
+     },
+     "op": {
+      "type": "string",
+      "enum": [
+       "session_start",
+       "insert",
+       "replace",
+       "delete",
+       "event",
+       "submit"
+      ],
+      "title": "Op"
+     },
+     "sentenceId": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sentenceid"
+     },
+     "textHash": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Texthash"
+     },
+     "audioHash": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Audiohash"
+     },
+     "source": {
+      "type": "string",
+      "enum": [
+       "voice",
+       "keyboard",
+       "command",
+       "system"
+      ],
+      "title": "Source"
+     },
+     "detail": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Detail"
+     },
+     "clientTime": {
+      "type": "string",
+      "title": "Clienttime"
+     },
+     "prevHash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Prevhash"
+     },
+     "entryHash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Entryhash"
+     },
+     "transcriptId": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 64
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Transcriptid"
+     }
+    },
+    "type": "object",
+    "required": [
+     "sessionId",
+     "seq",
+     "op",
+     "sentenceId",
+     "textHash",
+     "audioHash",
+     "source",
+     "detail",
+     "clientTime",
+     "prevHash",
+     "entryHash",
+     "transcriptId"
+    ],
+    "title": "LogEntry"
+   },
    "LoginRequest": {
     "properties": {
      "email": {
       "type": "string",
-      "format": "email",
       "title": "Email"
      },
      "password": {
@@ -3437,9 +3629,26 @@
        "ok",
        "modified",
        "not_witnessed",
-       "missing"
+       "missing",
+       "unattested"
       ],
       "title": "Status"
+     },
+     "origin": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "spoken",
+         "voice_edit",
+         "typed"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Origin"
      },
      "witnessedAt": {
       "anyOf": [
@@ -3469,6 +3678,7 @@
     "required": [
      "sentenceId",
      "status",
+     "origin",
      "witnessedAt",
      "audioHash"
     ],
@@ -3569,7 +3779,6 @@
      },
      "email": {
       "type": "string",
-      "format": "email",
       "title": "Email"
      },
      "password": {
@@ -3894,7 +4103,7 @@
      },
      "chain": {
       "items": {
-       "$ref": "#/components/schemas/LogEntry"
+       "$ref": "#/components/schemas/LogEntry-Input"
       },
       "type": "array",
       "title": "Chain"
@@ -4199,7 +4408,7 @@
    "WitnessRecord": {
     "properties": {
      "entry": {
-      "$ref": "#/components/schemas/LogEntry"
+      "$ref": "#/components/schemas/LogEntry-Output"
      },
      "receipt": {
       "$ref": "#/components/schemas/WitnessReceipt"

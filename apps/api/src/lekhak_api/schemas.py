@@ -51,6 +51,12 @@ class SttResult(Model):
     provider: str
 
 
+class AttestedSttResult(SttResult):
+    """The exam's speech result, plus the server's id for its own record of what it heard."""
+
+    transcript_id: str
+
+
 # ── Edit actions (contract 2) ─────────────────────────────
 
 
@@ -184,6 +190,8 @@ class LogEntry(Model):
     client_time: str
     prev_hash: Hash
     entry_hash: Hash
+    #: The server's transcript behind this change (TASKS 2.2); absent for typed edits.
+    transcript_id: Annotated[str, StringConstraints(max_length=64)] | None = None
 
 
 class WitnessReceipt(Model):
@@ -203,9 +211,13 @@ class VerifyRequest(Model):
     chain: list[LogEntry] | None = None
 
 
+SentenceOrigin = Literal["spoken", "voice_edit", "typed"]
+
+
 class SentenceVerdict(Model):
     sentence_id: str
-    status: Literal["ok", "modified", "not_witnessed", "missing"]
+    status: Literal["ok", "modified", "not_witnessed", "missing", "unattested"]
+    origin: SentenceOrigin | None
     witnessed_at: str | None
     audio_hash: Hash | None
 
@@ -481,6 +493,8 @@ class CommandOutcome(Model):
 
 class FormulaRequest(Model):
     spoken: Annotated[str, StringConstraints(min_length=1, max_length=500)]
+    #: The spoken command the formula came from; its words must contain the maths words.
+    transcript_id: Annotated[str, StringConstraints(max_length=64)] | None = None
 
 
 class FormulaResult(Model):

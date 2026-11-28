@@ -23,6 +23,10 @@ export const SttResult = z.object({
 });
 export type SttResult = z.infer<typeof SttResult>;
 
+/** What the exam's speech endpoint returns: the transcript plus the server's id for its record of it. */
+export const AttestedSttResult = SttResult.extend({ transcriptId: z.string() });
+export type AttestedSttResult = z.infer<typeof AttestedSttResult>;
+
 /**
  * Contract 1 — voice pipeline → editor.
  * One event per speech segment (dictation) or per held command key (command).

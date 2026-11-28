@@ -203,6 +203,34 @@
       "entryHash": "e8b0e6c37ce7b7808e2beeb57b7f5b1d34218ed8aa87fbeced84094442828e00"
     },
     {
+      "op": "insert",
+      "sentenceId": "q2-s2",
+      "textHash": "ef32136bf37282313d47441f0733a076a4121cf158a8e148185290e078ad239e",
+      "audioHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "source": "voice",
+      "detail": null,
+      "clientTime": "2026-11-28T10:03:30.000Z",
+      "transcriptId": "t-3f9c2a7b1e",
+      "sessionId": "6dc6ffe8-9757-40b3-b628-cd9f100fa81e",
+      "seq": 6,
+      "prevHash": "e8b0e6c37ce7b7808e2beeb57b7f5b1d34218ed8aa87fbeced84094442828e00",
+      "entryHash": "024d11a1a77d0f5bc566574500877e0038edb02bcf8d1c78f51965043878a3d2"
+    },
+    {
+      "op": "insert",
+      "sentenceId": "q2-s3",
+      "textHash": "23684d4c673dbf0c0ecd2c37f18a0ebcd6dfc46cbc3f38e7fb05d71051445f80",
+      "audioHash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "source": "command",
+      "detail": "formula",
+      "clientTime": "2026-11-28T10:03:40.000Z",
+      "transcriptId": "भोजन-\"id\"",
+      "sessionId": "6dc6ffe8-9757-40b3-b628-cd9f100fa81e",
+      "seq": 7,
+      "prevHash": "024d11a1a77d0f5bc566574500877e0038edb02bcf8d1c78f51965043878a3d2",
+      "entryHash": "bce596a870f4af13068ddb8576ae2e5322e03fb4cf9977664c5874d67117f1bd"
+    },
+    {
       "op": "submit",
       "sentenceId": null,
       "textHash": null,
@@ -211,9 +239,9 @@
       "detail": "time_up",
       "clientTime": "2026-11-28T10:04:00.000Z",
       "sessionId": "6dc6ffe8-9757-40b3-b628-cd9f100fa81e",
-      "seq": 6,
-      "prevHash": "e8b0e6c37ce7b7808e2beeb57b7f5b1d34218ed8aa87fbeced84094442828e00",
-      "entryHash": "7e29c9ae5e26e78f8a8bb5464a963fc8846ea57c8efb1c680e2bcab3928016bf"
+      "seq": 8,
+      "prevHash": "bce596a870f4af13068ddb8576ae2e5322e03fb4cf9977664c5874d67117f1bd",
+      "entryHash": "03eb5c2ee2959a021cfda7e347547f10fa17fc759f4e655a6900c3f06ebe2e4b"
     }
   ],
   "bodyHashes": [
@@ -223,7 +251,9 @@
     "a24a75496e757c3bf8c11350f214e547be65532a788682534b5b6f4bf7d898be",
     "0e2165897db9db024bcd07aaafbbdf550317409299a8afd1fdb58a545a094030",
     "e8b0e6c37ce7b7808e2beeb57b7f5b1d34218ed8aa87fbeced84094442828e00",
-    "7e29c9ae5e26e78f8a8bb5464a963fc8846ea57c8efb1c680e2bcab3928016bf"
+    "024d11a1a77d0f5bc566574500877e0038edb02bcf8d1c78f51965043878a3d2",
+    "bce596a870f4af13068ddb8576ae2e5322e03fb4cf9977664c5874d67117f1bd",
+    "03eb5c2ee2959a021cfda7e347547f10fa17fc759f4e655a6900c3f06ebe2e4b"
   ],
   "braille": [
     {

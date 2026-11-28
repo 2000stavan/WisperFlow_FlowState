@@ -528,7 +528,7 @@ export interface paths {
         put?: never;
         /**
          * Upload Audio
-         * @description Stores the audio clip behind a sentence, encrypted, after checking its fingerprint.
+         * @description Stores an audio clip, encrypted, after checking its fingerprint. (/stt stores its own clips.)
          */
         post: operations["upload_audio_api_candidate_audio_post"];
         delete?: never;
@@ -580,7 +580,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Speech To Text */
+        /**
+         * Speech To Text
+         * @description Transcribes a clip and records what was heard, with the clip, so the log can't claim other words.
+         */
         post: operations["speech_to_text_api_candidate_stt_post"];
         delete?: never;
         options?: never;
@@ -676,6 +679,22 @@ export interface components {
              * @enum {string}
              */
             kind: "answer";
+        };
+        /**
+         * AttestedSttResult
+         * @description The exam's speech result, plus the server's id for its own record of what it heard.
+         */
+        AttestedSttResult: {
+            /** Text */
+            text: string;
+            /** Words */
+            words: components["schemas"]["TranscriptWord"][];
+            /** Languagecode */
+            languageCode: string | null;
+            /** Provider */
+            provider: string;
+            /** Transcriptid */
+            transcriptId: string;
         };
         /** AudioInfo */
         AudioInfo: {
@@ -880,6 +899,8 @@ export interface components {
         FormulaRequest: {
             /** Spoken */
             spoken: string;
+            /** Transcriptid */
+            transcriptId?: string | null;
         };
         /** FormulaResult */
         FormulaResult: {
@@ -926,7 +947,7 @@ export interface components {
             rollNumber: string;
         };
         /** LogEntry */
-        LogEntry: {
+        "LogEntry-Input": {
             /** Sessionid */
             sessionId: string;
             /** Seq */
@@ -955,13 +976,45 @@ export interface components {
             prevHash: string;
             /** Entryhash */
             entryHash: string;
+            /** Transcriptid */
+            transcriptId?: string | null;
+        };
+        /** LogEntry */
+        "LogEntry-Output": {
+            /** Sessionid */
+            sessionId: string;
+            /** Seq */
+            seq: number;
+            /**
+             * Op
+             * @enum {string}
+             */
+            op: "session_start" | "insert" | "replace" | "delete" | "event" | "submit";
+            /** Sentenceid */
+            sentenceId: string | null;
+            /** Texthash */
+            textHash: string | null;
+            /** Audiohash */
+            audioHash: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "voice" | "keyboard" | "command" | "system";
+            /** Detail */
+            detail: string | null;
+            /** Clienttime */
+            clientTime: string;
+            /** Prevhash */
+            prevHash: string;
+            /** Entryhash */
+            entryHash: string;
+            /** Transcriptid */
+            transcriptId: string | null;
         };
         /** LoginRequest */
         LoginRequest: {
-            /**
-             * Email
-             * Format: email
-             */
+            /** Email */
             email: string;
             /** Password */
             password: string;
@@ -1263,7 +1316,9 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "ok" | "modified" | "not_witnessed" | "missing";
+            status: "ok" | "modified" | "not_witnessed" | "missing" | "unattested";
+            /** Origin */
+            origin: ("spoken" | "voice_edit" | "typed") | null;
             /** Witnessedat */
             witnessedAt: string | null;
             /** Audiohash */
@@ -1293,10 +1348,7 @@ export interface components {
         SignupRequest: {
             /** Name */
             name: string;
-            /**
-             * Email
-             * Format: email
-             */
+            /** Email */
             email: string;
             /** Password */
             password: string;
@@ -1418,7 +1470,7 @@ export interface components {
         SubmitRequest: {
             document: components["schemas"]["AnswerDocument-Input"];
             /** Chain */
-            chain: components["schemas"]["LogEntry"][];
+            chain: components["schemas"]["LogEntry-Input"][];
         };
         /** SubmitResponse */
         SubmitResponse: {
@@ -1511,7 +1563,7 @@ export interface components {
         };
         /** WitnessRecord */
         WitnessRecord: {
-            entry: components["schemas"]["LogEntry"];
+            entry: components["schemas"]["LogEntry-Output"];
             receipt: components["schemas"]["WitnessReceipt"];
         };
     };
@@ -2582,7 +2634,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["LogEntry"];
+                "application/json": components["schemas"]["LogEntry-Input"];
             };
         };
         responses: {
@@ -2710,7 +2762,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SttResult"];
+                    "application/json": components["schemas"]["AttestedSttResult"];
                 };
             };
             /** @description Validation Error */

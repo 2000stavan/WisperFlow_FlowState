@@ -74,8 +74,14 @@ def hash_text(text: str) -> str:
 
 
 def compute_entry_hash(entry: dict[str, Any]) -> str:
-    """Hash of a log entry's body fields only (camelCase keys, as sent over the wire)."""
-    return sha256_hex(canonical_json({field: entry.get(field) for field in ENTRY_FIELDS}))
+    """Hash of a log entry's body fields only (camelCase keys, as sent over the wire).
+
+    transcriptId is included only when present, so entries written before Phase 2 still verify.
+    """
+    body = {field: entry.get(field) for field in ENTRY_FIELDS}
+    if entry.get("transcriptId") is not None:
+        body["transcriptId"] = entry["transcriptId"]
+    return sha256_hex(canonical_json(body))
 
 
 def check_chain(entries: Iterable[dict[str, Any]]) -> tuple[bool, int | None]:

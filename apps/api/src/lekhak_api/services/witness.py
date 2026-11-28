@@ -13,6 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from ..models import LogEntryRow
 from ..schemas import AnswerDocument, LogEntry, SentenceVerdict, VerifyRequest, VerifyResult, WitnessReceipt
 from ..security import now_iso, parse_iso
+from . import attest
 from .hashing import GENESIS_HASH, check_chain, compute_entry_hash, hash_text, replay_text_hashes
 from .store import Store
 
@@ -47,6 +48,9 @@ async def append(store: Store, session_id: str, entry: LogEntry, *, deadline: st
         return AppendResult(ok=False, status=400, error="entry belongs to another session")
     if entry.entry_hash != compute_entry_hash(wire):
         return AppendResult(ok=False, status=400, error="entryHash does not match the entry")
+    problem = await _transcript_problem(store, session_id, entry)
+    if problem:
+        return AppendResult(ok=False, status=400, error=problem)
 
     async with _locks[session_id]:
         existing = await store.record_at(session_id, entry.seq)
@@ -98,11 +102,38 @@ async def append(store: Store, session_id: str, entry: LogEntry, *, deadline: st
         return AppendResult(ok=True, status=201, receipt=receipt)
 
 
-async def verify(store: Store, session_id: str, request: VerifyRequest) -> VerifyResult:
+async def _transcript_problem(store: Store, session_id: str, entry: LogEntry) -> str | None:
+    """Spoken changes must point at a transcript the server itself made from the same audio (TASKS 2.2)."""
+    if entry.transcript_id is None:
+        spoken = entry.source == "voice" or (entry.source == "command" and entry.audio_hash)
+        if entry.op in ("insert", "replace") and spoken:
+            return "spoken changes must carry the server's transcriptId"
+        return None
+    transcript = await store.transcript(session_id, entry.transcript_id)
+    if not transcript or transcript.kind not in ("dictation", "command"):
+        return "unknown transcriptId for this session"
+    if transcript.audio_hash != entry.audio_hash:
+        return "transcriptId belongs to different audio"
+    if (entry.source, transcript.kind) not in (("voice", "dictation"), ("command", "command")):
+        return f"a {entry.source} entry cannot use a {transcript.kind} transcript"
+    return None
+
+
+async def verify(
+    store: Store, session_id: str, request: VerifyRequest, *, key: bytes, allow_keyboard: bool
+) -> VerifyResult:
     rows = await store.records(session_id)
     server_entries = [r.entry for r in rows]
     intact, _ = check_chain(server_entries)
     witnessed = replay_text_hashes(rows, entry_of=lambda r: r.entry)
+    transcripts = attest.load(key, await store.transcripts(session_id))
+    histories: dict[str, list[dict]] = {}
+    for e in server_entries:
+        if e.get("sentenceId") and e.get("op") in ("insert", "replace") and e.get("textHash"):
+            histories.setdefault(e["sentenceId"], []).append(e)
+
+    def origin_of(sentence_id: str, text: str | None) -> attest.Origin:
+        return attest.sentence_origin(histories[sentence_id], text, transcripts, allow_keyboard=allow_keyboard)
 
     document: AnswerDocument = request.document
     sentences: list[SentenceVerdict] = []
@@ -110,14 +141,20 @@ async def verify(store: Store, session_id: str, request: VerifyRequest) -> Verif
     for sentence in document.sentences():
         seen.add(sentence.id)
         w = witnessed.get(sentence.id)
+        origin: attest.Origin | None = None
         if not w:
             status = "not_witnessed"
+        elif w[0] == hash_text(sentence.text):
+            origin = origin_of(sentence.id, sentence.text)
+            status = "ok" if origin.attested else "unattested"
         else:
-            status = "ok" if w[0] == hash_text(sentence.text) else "modified"
+            origin = origin_of(sentence.id, None)
+            status = "modified"
         sentences.append(
             SentenceVerdict(
                 sentence_id=sentence.id,
                 status=status,
+                origin=origin.origin if origin else None,
                 witnessed_at=w[1].received_at if w else None,
                 audio_hash=w[1].entry.get("audioHash") if w else None,
             )
@@ -128,6 +165,7 @@ async def verify(store: Store, session_id: str, request: VerifyRequest) -> Verif
                 SentenceVerdict(
                     sentence_id=sentence_id,
                     status="missing",
+                    origin=origin_of(sentence_id, None).origin,
                     witnessed_at=row.received_at,
                     audio_hash=row.entry.get("audioHash"),
                 )

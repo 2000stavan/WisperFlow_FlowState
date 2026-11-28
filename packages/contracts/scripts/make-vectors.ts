@@ -64,6 +64,9 @@ async function main() {
     { op: 'event', sentenceId: null, textHash: null, audioHash: null, source: 'system', detail: 'focus_lost "quoted" भोजन', clientTime: '2026-11-28T10:01:00.000Z' },
     { op: 'insert', sentenceId: 'q2-s1', textHash: texts[3]!.hash, audioHash: null, source: 'keyboard', detail: 'formula', clientTime: '2026-11-28T10:02:00.000Z' },
     { op: 'delete', sentenceId: 'q1-s1', textHash: null, audioHash: null, source: 'command', detail: null, clientTime: '2026-11-28T10:03:00.000Z' },
+    // From Phase 2: entries that carry the server's transcript id (included in the fingerprint).
+    { op: 'insert', sentenceId: 'q2-s2', textHash: texts[12]!.hash, audioHash: 'c'.repeat(64), source: 'voice', detail: null, clientTime: '2026-11-28T10:03:30.000Z', transcriptId: 't-3f9c2a7b1e' },
+    { op: 'insert', sentenceId: 'q2-s3', textHash: texts[11]!.hash, audioHash: 'd'.repeat(64), source: 'command', detail: 'formula', clientTime: '2026-11-28T10:03:40.000Z', transcriptId: 'भोजन-"id"' },
     { op: 'submit', sentenceId: null, textHash: null, audioHash: null, source: 'system', detail: 'time_up', clientTime: '2026-11-28T10:04:00.000Z' },
   ];
   const chain: LogEntry[] = [];
