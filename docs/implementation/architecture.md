@@ -1,0 +1,125 @@
+# Architecture (as of Phase 1, 28 Nov 2026)
+
+## What the product is
+
+Lekhak ("Every word, yours") is a voice scribe for exams. Students who can't use a pen speak their answers, edit by voice and submit without a human scribe. Every change is fingerprinted and sent to a witness server as it happens, so a teacher can prove the submitted answer is exactly what the student said.
+
+## Components
+
+| Part | Path | Stack |
+| --- | --- | --- |
+| API | `apps/api` | FastAPI on Python 3.12 (uv), SQLAlchemy 2 async, Alembic, pydantic v2, httpx, cryptography, sse-starlette |
+| Web app | `apps/web` | React 18, TypeScript, Vite 5, react-router-dom, KaTeX, idb-keyval |
+| Contracts | `packages/contracts` | TypeScript zod contracts, browser-side hashing, Braille, cross-language test vectors |
+
+Monorepo with npm workspaces. `npm run dev` runs the API on `:8787` and Vite on `:5173` (Vite proxies `/api`). In production the API also serves the built web app with an SPA fallback.
+
+### API source layout (`apps/api/src/lekhak_api`)
+
+| File / folder | Role |
+| --- | --- |
+| `config.py` | Settings (pydantic-settings, `apps/api/.env`). Secret key from `APP_SECRET` or generated once into `data/secret.key` (mode 600). Database defaults to `sqlite:///data/lekhak.db`. |
+| `db.py` | Async engine (SQLite pragmas), session factory, Alembic upgrade at start-up |
+| `models.py` | SQLAlchemy tables (below) |
+| `schemas.py` | Pydantic versions of every contract, camelCase aliases |
+| `security.py` | AES-256-GCM, scrypt passwords, tokens stored as SHA-256, join codes |
+| `deps.py` | App state, auth dependencies, `ApiError`, rate limits, cookie names |
+| `main.py` | `create_app(settings, sarvam=None)`, lifespan, error handlers, routers, SPA fallback |
+| `routers/` | `auth`, `teacher`, `candidate`, `public` |
+| `services/` | `witness`, `hashing`, `ai`, `sarvam`, `braille`, `store`, `sessions`, `live`, `files` |
+| `migrations/` | Alembic; `0001_initial_schema` |
+| `ml/` | Empty, reserved for Phase 3 models |
+
+### Web source layout (`apps/web/src`)
+
+| Path | Role |
+| --- | --- |
+| `pages/Landing.tsx`, `Join.tsx`, `Exam.tsx`, `Study.tsx` | Student-facing pages |
+| `pages/teacher/` | Auth, Dashboard, Students, Papers, PaperEditor, Exams, ExamNew, ExamLive, Review |
+| `exam/controller.ts` | Exam session controller (speech → commands → model → log) |
+| `exam/model.ts` | Answer document editor model |
+| `exam/parser.ts` | Rule-based command parser (English and Hindi) |
+| `lib/audio/` | Mic capture, volume-based segmenter, WAV encoding |
+| `lib/integrity.ts` | Hash-chained log, sync to the witness |
+| `lib/speech.ts` | STT/TTS calls |
+| `lib/api.ts` | API client |
+| `lib/api-types.ts`, `openapi.json` | Generated from FastAPI's OpenAPI schema (`npm run gen:api`) |
+| `lib/api-compat.ts` | Compile-time check that server types fit the contract types |
+
+## API endpoints
+
+**Auth** (`/api/auth`): `POST /signup`, `POST /login`, `POST /logout`, `GET /me`
+
+**Teacher** (`/api/teacher`, teacher cookie):
+- Students: `GET /students`, `POST /students`, `PUT /students/{id}`, `DELETE /students/{id}`
+- Papers: `GET /papers`, `GET /papers/{id}`, `POST /papers`, `PUT /papers/{id}`, `DELETE /papers/{id}`, `POST /papers/{id}/terms` (regenerate vocabulary)
+- Import: `POST /papers/import` (PDF/image upload, background job), `GET /imports/{id}` (poll)
+- Rule presets: `GET /profiles`, `POST /profiles`, `DELETE /profiles/{id}`
+- Exams: `GET /exams`, `POST /exams`, `GET /exams/{id}`, `POST /exams/{id}/status`, `DELETE /exams/{id}`, `GET /exams/{id}/candidates`, `GET /exams/{id}/live` (SSE)
+- Review: `GET /sessions/{id}`, `GET /sessions/{id}/audio/{audioHash}`, `GET /sessions/{id}/braille`
+
+**Candidate** (`/api/candidate`, candidate cookie): `POST /join`, `GET /session`, `POST /leave`, `POST /log`, `POST /audio`, `POST /snapshot`, `POST /submit`, `POST /stt`, `POST /ai/command`, `POST /ai/formula`, `POST /ai/unsure`
+
+**Public** (`/api`): `GET /health`, `POST /speech` (TTS with disk cache), `POST /study/stt`, `POST /study/cleanup`
+
+Errors are always `{ "error": "..." }`. Validation errors are 400 with `field: message`. Rate limits apply to login, signup, join, AI, speech and study.
+
+## Database tables
+
+`teachers`, `auth_tokens`, `students` (unique roll number per teacher via `roll_number_key`), `papers`, `paper_imports`, `rule_profiles`, `exams` (holds `paper_snapshot`, a copy of the paper at creation), `exam_sessions`, `log_entries` (primary key `session_id + seq`), `audio_clips`.
+
+SQLite by default; Postgres via `DATABASE_URL` (migration verified on Postgres 18.3).
+
+## Integrity design
+
+- Every change in the editor becomes a **LogEntry**: `sessionId, seq, op, sentenceId, textHash, audioHash, source, detail, clientTime, prevHash, entryHash`.
+- `entryHash = sha256(canonicalJson(entry without entryHash))`, and `prevHash` links to the previous entry, forming a chain.
+- Text is normalised (NFC, single spaces, trimmed) before hashing. Canonical JSON uses sorted keys and the same number/escape formatting as JS `JSON.stringify`.
+- TypeScript and Python must hash identically. `packages/contracts/test-vectors.json` (English, Hindi, combining accents, NBSP/ideographic/BOM spaces, control characters, U+2028/9, Braille) is checked by both test suites.
+- Each entry is sent to the **witness** at once. The witness appends inside one transaction (seq and prevHash checks, idempotent retries, deadline grace, nothing after submit), stamps server time, and uses a per-session lock plus the primary key as a guard.
+- **Verification replays the server's copy only** and compares it with the submitted text. Editing the answer locally, even with every local hash recomputed, shows up as a mismatch. Demo: the Tamper button on `/exam?demo`.
+- Audio clips are fingerprint-checked on upload. Audio and answers are encrypted at rest with AES-256-GCM. Only the owning teacher can play audio.
+- With a locked screen, leaving full screen or switching tabs is written into the chain.
+
+**Known hole (Phase 2):** the browser still decides which text belongs to which audio, so a modified browser could log words that were never spoken.
+
+## AI (all Sarvam, one key)
+
+| Use | Model / endpoint |
+| --- | --- |
+| Speech-to-text | `saaras:v4`, modes verbatim/transcribe, `keyterms`, word timestamps (no confidence scores) |
+| Text-to-speech | `bulbul:v3`, speaker `shubh`, mp3 |
+| Language model | `sarvam-105b` via `/v2/chat/completions`, strict `json_schema`, `reasoning_effort: low` |
+| Document reading | `/doc-ai/v1/job/parse`, then poll status, then results |
+
+AI is used for: command interpretation fallback, formula to LaTeX, unsure-word checks, per-question vocabulary, paper structuring after import, study-mode cleanup (never in exams).
+
+### Guards around the AI
+
+The AI only ever returns an `EditAction`; code decides whether to apply it.
+
+- `comes_from_speech`: replacement words must be within edit distance `max(1, floor(len × 0.34))` of what the student said, so the AI cannot add words.
+- `sound_key` / `closest_phrase`: resolve a misheard target by sound against the real answer ("replace Agba with Aurangzeb" finds "Akbar").
+- `repair_latex`: restores backslash sequences that JSON turned into control characters (`\r`, `\t`, `\f`, `\b`, `\v`, `\n`).
+- `clean_question_text`: tidies questions from scanned papers.
+- Vocabulary generation is retried once if the model returns an empty list.
+
+## Student features
+
+Join with code and roll number; hold Space (or a USB button/pedal sending F13) for commands, in English and Hindi: delete that, undo, new paragraph, replace X with Y, spell letter by letter, read my answer/question, next question, question N, formula (read back, then confirm), check words, time left, where am I, help, submit then yes. Hindi and mixed answers; rendered formulas; autosave and recovery; server timer; study mode at `/study`; larger text, high contrast, light/dark theme.
+
+## Teacher features
+
+Accounts; roster with roll number, language, access needs and voice profile; papers typed or scanned (Sarvam Vision + AI structuring); AI vocabulary per question; exams with join codes and rules (duration, extra time, locked screen, strict mode, keyboard fallback, spoken formulas, practice mode) and reusable presets; live SSE view (progress, time left, witnessed entries, screen exits, ping every 15 s); review with per-sentence verification (green/red), audio playback, PDF and Braille (BRF) download.
+
+## Tests and checks
+
+| Command | What |
+| --- | --- |
+| `npm test` | 68 tests: API pytest 52, contracts 9, web 7 |
+| `npm run typecheck` | TypeScript including `api-compat.ts` |
+| `npm run lint:api` | ruff |
+| `npm run gen:api` | Regenerate web types from OpenAPI |
+| `npm run vectors -w @lekhak/contracts` | Regenerate the hash test vectors |
+
+API tests use `FakeSarvam` (no network) and a real lifespan through `httpx.ASGITransport`.
