@@ -1,0 +1,57 @@
+import { Link, useNavigate } from 'react-router-dom';
+import { LANGUAGE_NAMES, type Paper } from '@lekhak/contracts';
+import { useLoad } from './Layout';
+
+export function Papers() {
+  const { data: papers, error } = useLoad<Paper[]>('/api/teacher/papers');
+  const navigate = useNavigate();
+  return (
+    <main className="page stack">
+      <header className="page-header">
+        <div>
+          <h1>Question papers</h1>
+          <p>Type questions in, or scan a printed paper and let AI read it.</p>
+        </div>
+        <Link className="btn btn-primary" to="/teacher/papers/new">
+          New paper
+        </Link>
+      </header>
+      <section className="card">
+        {error && <p className="error-text">{error}</p>}
+        {papers?.length ? (
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Paper</th>
+                  <th>Questions</th>
+                  <th>Marks</th>
+                  <th>Languages</th>
+                  <th>Updated</th>
+                </tr>
+              </thead>
+              <tbody>
+                {papers.map((p) => (
+                  <tr key={p.id} className="clickable" onClick={() => navigate(`/teacher/papers/${p.id}`)}>
+                    <td>
+                      <Link to={`/teacher/papers/${p.id}`} onClick={(e) => e.stopPropagation()}>
+                        <strong>{p.title}</strong>
+                      </Link>
+                      <div className="small muted">{p.subject}</div>
+                    </td>
+                    <td>{p.questions.length}</td>
+                    <td>{p.questions.reduce((n, q) => n + q.marks, 0)}</td>
+                    <td className="small">{[...new Set(p.questions.map((q) => LANGUAGE_NAMES[q.lang]))].join(', ')}</td>
+                    <td className="small muted">{new Date(p.updatedAt).toLocaleDateString()}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          papers && <p className="empty">No papers yet.</p>
+        )}
+      </section>
+    </main>
+  );
+}

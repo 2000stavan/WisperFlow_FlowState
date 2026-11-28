@@ -1,0 +1,209 @@
+import { z } from 'zod';
+import { AnswerDocument, Language, Question, QuestionPaper } from './document';
+import { LogEntry, VerifyResult, WitnessRecord } from './log';
+
+// ── Teachers ─────────────────────────────────────────────────
+
+export const Teacher = z.object({
+  id: z.string(),
+  name: z.string(),
+  email: z.string().email(),
+  school: z.string().nullable(),
+});
+export type Teacher = z.infer<typeof Teacher>;
+
+export const SignupRequest = z.object({
+  name: z.string().trim().min(1).max(120),
+  email: z.string().trim().toLowerCase().email(),
+  password: z.string().min(8, 'Use at least 8 characters').max(200),
+  school: z.string().trim().max(200).optional(),
+});
+export type SignupRequest = z.infer<typeof SignupRequest>;
+
+export const LoginRequest = z.object({
+  email: z.string().trim().toLowerCase().email(),
+  password: z.string().min(1),
+});
+export type LoginRequest = z.infer<typeof LoginRequest>;
+
+// ── Students ─────────────────────────────────────────────────
+
+export const StudentInput = z.object({
+  name: z.string().trim().min(1).max(120),
+  rollNumber: z.string().trim().min(1).max(40),
+  language: Language,
+  /** Free text from the teacher, e.g. "blind, uses NVDA". */
+  needs: z.string().trim().max(300).default(''),
+  /** The student's voice profile: names and words recognition should favour for them. */
+  keyterms: z.array(z.string().trim().min(1).max(64)).max(50).default([]),
+});
+export type StudentInput = z.infer<typeof StudentInput>;
+
+export const Student = StudentInput.extend({ id: z.string(), createdAt: z.string() });
+export type Student = z.infer<typeof Student>;
+
+// ── Papers ───────────────────────────────────────────────────
+
+export const QuestionInput = Question.omit({ id: true, number: true }).extend({
+  terms: z.array(z.string().trim().min(1).max(64)).max(50).default([]),
+});
+export type QuestionInput = z.infer<typeof QuestionInput>;
+
+export const PaperInput = z.object({
+  title: z.string().trim().min(1).max(200),
+  subject: z.string().trim().max(120).default(''),
+  questions: z.array(QuestionInput).min(1).max(100),
+  /** Ask the AI to fill in subject terms for questions that have none. */
+  generateTerms: z.boolean().default(true),
+});
+export type PaperInput = z.infer<typeof PaperInput>;
+
+export const Paper = QuestionPaper.extend({ createdAt: z.string(), updatedAt: z.string() });
+export type Paper = z.infer<typeof Paper>;
+
+export const PaperImport = z.object({
+  id: z.string(),
+  status: z.enum(['reading', 'structuring', 'done', 'failed']),
+  fileName: z.string(),
+  error: z.string().nullable(),
+  /** The structured draft, ready for the teacher to review before saving. */
+  draft: PaperInput.omit({ generateTerms: true }).nullable(),
+  createdAt: z.string(),
+});
+export type PaperImport = z.infer<typeof PaperImport>;
+
+// ── Exams ────────────────────────────────────────────────────
+
+export const ExamRules = z.object({
+  durationMinutes: z.number().int().min(1).max(600),
+  /** Compensatory time for candidates with disabilities. */
+  extraTimeMinutes: z.number().int().min(0).max(300),
+  /** Language papers: punctuation must be spoken, no auto-formatting. */
+  strictMode: z.boolean(),
+  allowKeyboard: z.boolean(),
+  allowFormulas: z.boolean(),
+  /** Full screen required; leaving it or switching away is logged in the chain. */
+  lockScreen: z.boolean(),
+  /** Practice runs: a guided tutorial first, results not treated as an exam. */
+  practice: z.boolean(),
+});
+export type ExamRules = z.infer<typeof ExamRules>;
+
+export const RulesProfile = z.object({ id: z.string(), name: z.string(), rules: ExamRules, createdAt: z.string() });
+export type RulesProfile = z.infer<typeof RulesProfile>;
+export const RulesProfileInput = z.object({ name: z.string().trim().min(1).max(120), rules: ExamRules });
+
+export const ExamStatus = z.enum(['draft', 'open', 'closed']);
+export type ExamStatus = z.infer<typeof ExamStatus>;
+
+export const ExamInput = z.object({
+  title: z.string().trim().min(1).max(200),
+  paperId: z.string(),
+  rules: ExamRules,
+});
+export type ExamInput = z.infer<typeof ExamInput>;
+
+export const Exam = z.object({
+  id: z.string(),
+  title: z.string(),
+  paperId: z.string(),
+  paperTitle: z.string(),
+  joinCode: z.string(),
+  status: ExamStatus,
+  rules: ExamRules,
+  createdAt: z.string(),
+  candidates: z.number().int().nonnegative(),
+  submitted: z.number().int().nonnegative(),
+});
+export type Exam = z.infer<typeof Exam>;
+
+// ── Candidates (students taking an exam) ─────────────────────
+
+export const JoinRequest = z.object({
+  joinCode: z.string().trim().toUpperCase().min(4).max(12),
+  rollNumber: z.string().trim().min(1).max(40),
+});
+export type JoinRequest = z.infer<typeof JoinRequest>;
+
+export const CandidateSession = z.object({
+  sessionId: z.string(),
+  exam: z.object({ id: z.string(), title: z.string(), rules: ExamRules, status: ExamStatus }),
+  paper: QuestionPaper,
+  student: z.object({ name: z.string(), rollNumber: z.string(), language: Language, keyterms: z.array(z.string()) }),
+  startedAt: z.string(),
+  /** Server-set deadline including extra time. */
+  deadline: z.string(),
+  serverTime: z.string(),
+  submittedAt: z.string().nullable(),
+  /** The server's last saved copy of the answer, for recovery on any device. */
+  document: AnswerDocument.nullable(),
+  /** The server's copy of the chain, so a recovering client continues it exactly. */
+  chain: z.array(WitnessRecord),
+});
+export type CandidateSession = z.infer<typeof CandidateSession>;
+
+export const CandidateStatus = z.object({
+  sessionId: z.string(),
+  studentName: z.string(),
+  rollNumber: z.string(),
+  state: z.enum(['writing', 'submitted', 'time_over']),
+  questionsAnswered: z.number().int().nonnegative(),
+  words: z.number().int().nonnegative(),
+  entries: z.number().int().nonnegative(),
+  integrityEvents: z.number().int().nonnegative(),
+  lastActivityAt: z.string().nullable(),
+  startedAt: z.string(),
+  deadline: z.string(),
+  verified: z.boolean().nullable(),
+});
+export type CandidateStatus = z.infer<typeof CandidateStatus>;
+
+export const LiveMessage = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('snapshot'), candidates: z.array(CandidateStatus) }),
+  z.object({ type: z.literal('candidate'), candidate: CandidateStatus }),
+]);
+export type LiveMessage = z.infer<typeof LiveMessage>;
+
+export const SessionReview = z.object({
+  sessionId: z.string(),
+  exam: z.object({ id: z.string(), title: z.string(), rules: ExamRules }),
+  student: Student,
+  paper: QuestionPaper,
+  startedAt: z.string(),
+  deadline: z.string(),
+  submittedAt: z.string().nullable(),
+  document: AnswerDocument.nullable(),
+  verify: VerifyResult.nullable(),
+  records: z.array(WitnessRecord),
+  audio: z.array(z.object({ audioHash: z.string(), bytes: z.number() })),
+});
+export type SessionReview = z.infer<typeof SessionReview>;
+
+export const SubmitRequest = z.object({ document: AnswerDocument, chain: z.array(LogEntry) });
+export type SubmitRequest = z.infer<typeof SubmitRequest>;
+
+// ── AI helpers ───────────────────────────────────────────────
+
+export const CommandRequest = z.object({
+  text: z.string().min(1).max(500),
+  /** The current answer's sentences, so the AI can resolve misheard words against them. */
+  sentences: z.array(z.object({ id: z.string(), text: z.string() })).max(400),
+  questionNumber: z.number().int().positive(),
+  questionCount: z.number().int().positive(),
+});
+export type CommandRequest = z.infer<typeof CommandRequest>;
+
+export const FormulaRequest = z.object({ spoken: z.string().min(1).max(500) });
+export const FormulaResult = z.object({ latex: z.string(), readBack: z.string() });
+export type FormulaResult = z.infer<typeof FormulaResult>;
+
+export const UnsureRequest = z.object({
+  question: z.string(),
+  sentences: z.array(z.object({ id: z.string(), text: z.string() })).max(400),
+});
+export const UnsureWord = z.object({ sentenceId: z.string(), word: z.string(), reason: z.string() });
+export type UnsureWord = z.infer<typeof UnsureWord>;
+
+export const CleanupRequest = z.object({ text: z.string().min(1).max(8000), language: Language });
+export const SpeechRequest = z.object({ text: z.string().min(1).max(2500), language: Language });
+export type SpeechRequest = z.infer<typeof SpeechRequest>;

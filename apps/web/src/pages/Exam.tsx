@@ -1,0 +1,259 @@
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent } from 'react';
+import { Navigate, useNavigate } from 'react-router-dom';
+import { LANGUAGE_NAMES, type Sentence } from '@lekhak/contracts';
+import { AnswerView, Brand, CommandIcon, Formula, MicIcon, SpeakerIcon, formatDuration } from '../components/ui';
+import { ExamController, type InputState } from '../exam/controller';
+import { currentQuestion } from '../exam/model';
+import { DisplayControls } from '../lib/prefs';
+
+const COMMAND_KEYS = new Set(['Space', 'F13']);
+
+const STATUS: Record<InputState | 'speaking', string> = {
+  off: 'Microphone off',
+  listening: 'Listening: speak your answer',
+  command: 'Command: speak, then let go',
+  processing: 'Writing…',
+  speaking: 'Speaking…',
+};
+
+function isTyping(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
+}
+
+/** One controller per mount: a previous one is disposed and abandons its start-up. */
+export function ExamPage() {
+  const [controller, setController] = useState<ExamController | null>(null);
+  useEffect(() => {
+    const instance = new ExamController();
+    setController(instance);
+    void instance.init();
+    return () => instance.dispose();
+  }, []);
+  return controller ? <ExamView controller={controller} /> : null;
+}
+
+function ExamView({ controller }: { controller: ExamController }) {
+  const state = useSyncExternalStore(controller.subscribe, controller.getState);
+  const navigate = useNavigate();
+  const [typed, setTyped] = useState('');
+  const [showTyping, setShowTyping] = useState(false);
+  const typer = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (!COMMAND_KEYS.has(e.code) || isTyping(e.target)) return;
+      e.preventDefault();
+      if (!e.repeat) controller.commandKey(true);
+    };
+    const up = (e: KeyboardEvent) => {
+      if (!COMMAND_KEYS.has(e.code) || isTyping(e.target)) return;
+      e.preventDefault();
+      controller.commandKey(false);
+    };
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    return () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+    };
+  }, [controller]);
+
+  const witnessed = useMemo(() => {
+    const map = new Map<string, boolean>();
+    for (const item of state.log) if (item.entry.sentenceId) map.set(item.entry.sentenceId, Boolean(item.receipt));
+    return map;
+  }, [state.log]);
+  const unsureIds = useMemo(() => new Map(state.unsure.map((u) => [u.sentenceId, u])), [state.unsure]);
+
+  if (state.phase === 'error' && state.error === 'not_joined') return <Navigate to="/join" replace />;
+
+  const { session, editor } = state;
+  if (!session || !editor) {
+    return (
+      <div className="public">
+        <header className="public-top">
+          <Brand />
+        </header>
+        <main className="public-main">
+          <p className={state.phase === 'error' ? 'banner banner-bad' : 'banner'} role="status">
+            {state.phase === 'error' ? state.error : state.message}
+          </p>
+        </main>
+      </div>
+    );
+  }
+
+  const rules = session.exam.rules;
+  const question = currentQuestion(editor.doc, session.paper);
+  const answer = editor.doc.answers.find((a) => a.number === question.number)!;
+  const submitted = state.phase === 'submitted';
+  const pending = state.log.filter((i) => !i.receipt).length;
+  const conflict = state.log.find((i) => i.error && !i.receipt && /extend|submitted|time/.test(i.error));
+  const status = state.speaking ? 'speaking' : state.input;
+
+  const decorate = (s: Sentence) => ({
+    className: [state.recentIds.includes(s.id) ? 'sentence-new' : '', unsureIds.has(s.id) ? 'sentence-unsure' : ''].join(' '),
+    title: unsureIds.get(s.id) ? `Check “${unsureIds.get(s.id)!.word}”: ${unsureIds.get(s.id)!.reason}` : undefined,
+    after: (
+      <sup className={`witness-tick ${witnessed.get(s.id) ? 'ok' : ''}`} aria-hidden="true" title={witnessed.get(s.id) ? 'Saved to server' : 'Saving…'}>
+        {witnessed.get(s.id) ? '✓' : '…'}
+      </sup>
+    ),
+  });
+
+  const onType = (e: FormEvent) => {
+    e.preventDefault();
+    void controller.typeInput(typed);
+    setTyped('');
+    typer.current?.focus();
+  };
+
+  return (
+    <div className="exam">
+      <header className="exam-top no-print">
+        <div className="row">
+          <Brand to="/exam" />
+          <div>
+            <strong>{session.exam.title}</strong>
+            <p className="small muted">
+              {session.student.name} · Roll {session.student.rollNumber}
+              {rules.practice && ' · Practice'}
+            </p>
+          </div>
+        </div>
+        <div className="row">
+          <span className={`pill ${state.saveState === 'offline' ? 'pill-bad' : pending ? 'pill-warn' : 'pill-ok'}`} role="status">
+            <span className="dot" />
+            {state.saveState === 'offline' ? 'Offline: saved on this device' : pending ? `Saving ${pending}…` : 'Saved to server'}
+          </span>
+          {!submitted && (
+            <span className={`timer ${state.remainingMs < 5 * 60_000 ? 'timer-low' : ''}`} aria-label={`Time left ${formatDuration(state.remainingMs)}`}>
+              {formatDuration(state.remainingMs)}
+            </span>
+          )}
+          <DisplayControls />
+        </div>
+      </header>
+
+      {conflict && <p className="banner banner-bad" role="alert" style={{ margin: 16 }}>The server refused a change: {conflict.error}</p>}
+
+      <div className="exam-body no-print">
+        <nav className="qnav" aria-label="Questions">
+          {session.paper.questions.map((q) => {
+            const a = editor.doc.answers.find((x) => x.number === q.number);
+            const count = a?.paragraphs.reduce((n, p) => n + p.sentences.length, 0) ?? 0;
+            return (
+              <button key={q.id} aria-current={q.number === question.number} onClick={() => void controller.goTo(q.number)} disabled={submitted}>
+                <span>Q{q.number}</span>
+                <span className="done">{count ? `${count} ✓` : '—'}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <main className="question-card" aria-labelledby="question-title">
+          <div className="spread">
+            <span className="pill pill-accent">
+              Question {question.number} of {session.paper.questions.length} · {question.marks} marks · {LANGUAGE_NAMES[question.lang]}
+            </span>
+            {state.integrityEvents > 0 && <span className="pill pill-warn">{state.integrityEvents} screen exits recorded</span>}
+          </div>
+          <h1 className="question-text" id="question-title" lang={question.lang}>
+            {question.text}
+          </h1>
+          <section className="answer" aria-label="Your answer" aria-live="polite">
+            <AnswerView answer={answer} lang={question.lang} decorate={decorate} />
+          </section>
+          {state.unsure.length > 0 && (
+            <div className="banner banner-warn" style={{ marginTop: 16 }}>
+              <strong>Words to check:</strong> {state.unsure.map((u) => `“${u.word}”`).join(', ')}
+            </div>
+          )}
+          {state.pending?.kind === 'formula' && (
+            <div className="banner" style={{ marginTop: 16 }}>
+              Add this formula? <Formula latex={state.pending.result.latex} /> <span className="muted">({state.pending.result.readBack})</span>
+            </div>
+          )}
+        </main>
+      </div>
+
+      <section className="dock no-print" aria-label="Voice controls">
+        <div className="dock-inner">
+          <div className={`orb orb-${status}`} style={{ '--level': state.level } as CSSProperties} aria-hidden="true">
+            {status === 'command' ? <CommandIcon /> : status === 'speaking' ? <SpeakerIcon /> : <MicIcon />}
+          </div>
+          <div style={{ minWidth: 0 }}>
+            <div className="dock-status">{submitted ? 'Submitted' : STATUS[status]}</div>
+            <p className="dock-message" role="status" aria-live="polite">
+              {state.message}
+            </p>
+            {state.heard && <p className="dock-heard">{state.heard}</p>}
+            {showTyping && rules.allowKeyboard && !submitted && (
+              <form className="typer" onSubmit={onType}>
+                <label htmlFor="typer" className="sr-only">
+                  Type a sentence, or start with / for a command
+                </label>
+                <input
+                  id="typer"
+                  ref={typer}
+                  className="input"
+                  value={typed}
+                  onChange={(e) => setTyped(e.target.value)}
+                  placeholder="Type a sentence, or /replace Akbar with Aurangzeb"
+                  autoComplete="off"
+                  autoFocus
+                />
+                <button className="btn" disabled={!typed.trim()}>
+                  Add
+                </button>
+              </form>
+            )}
+          </div>
+          <div className="row dock-actions">
+            {submitted ? (
+              <button className="btn btn-primary btn-lg" onClick={() => void controller.leave().then(() => navigate('/'))}>
+                Finish
+              </button>
+            ) : (
+              <>
+                {state.input === 'off' ? (
+                  <button className="btn btn-primary btn-lg" onClick={() => void controller.start()}>
+                    <MicIcon /> Start
+                  </button>
+                ) : (
+                  <button className="btn btn-lg" onClick={() => controller.pause()}>
+                    Pause
+                  </button>
+                )}
+                {rules.allowKeyboard && (
+                  <button className="btn" aria-pressed={showTyping} onClick={() => setShowTyping(!showTyping)}>
+                    Keyboard
+                  </button>
+                )}
+                <button
+                  className="btn"
+                  onClick={() => {
+                    if (window.confirm('Submit your answers now? You cannot change them afterwards.')) void controller.submitByButton();
+                  }}
+                >
+                  Submit
+                </button>
+                {controller.demo && (
+                  <button className="btn btn-danger" onClick={() => void controller.tamper()} title="Demo: what a cheater would do on this laptop">
+                    Tamper (demo)
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+        {!submitted && (
+          <p className="small muted" style={{ maxWidth: 1180, margin: '10px auto 0' }}>
+            Hold <span className="kbd">Space</span> (or a USB button sending F13) to give a command. Say “help” while holding it to hear all
+            commands.
+          </p>
+        )}
+      </section>
+    </div>
+  );
+}
