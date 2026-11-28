@@ -590,5 +590,36 @@
       "canonical": "{\"1\":[[\"q1-s1\",\"q1-s2\"],[\"q1-s4\",\"q1-s3\"]],\"10\":[[\"q10-s1\"]],\"2\":[[\"q2-s2\",\"q2-s1\"]]}",
       "hash": "993da782b9a36ef85fc5b5f5ed97259c1dfc7bf340b55321b559679f5acd260d"
     }
-  ]
+  ],
+  "signing": {
+    "seed": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "publicKey": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+    "keyId": "56475aa75463474c",
+    "receipt": {
+      "sessionId": "6dc6ffe8-9757-40b3-b628-cd9f100fa81e",
+      "seq": 3,
+      "entryHash": "a24a75496e757c3bf8c11350f214e547be65532a788682534b5b6f4bf7d898be",
+      "receivedAt": "2026-11-28T10:01:02.345Z",
+      "signature": "gd_uhgv4Mu7Grf-cuKAO5C9uTVhD9-hHoxTJQWBld1IJc_zDRSdN7a6nCR73PVxk7aBbccM7LvPmLgwz74bnAQ"
+    },
+    "seal": {
+      "type": "lekhak.submission",
+      "v": 1,
+      "keyId": "56475aa75463474c",
+      "sessionId": "6dc6ffe8-9757-40b3-b628-cd9f100fa81e",
+      "exam": "History, Class 10 — मध्यावधि",
+      "rollNumber": "12",
+      "submittedAt": "2026-11-28T11:00:00.000Z",
+      "documentHash": "0011433a6ae810e0fd050eee6f983d7f691b5667cb5ec2143e0e79db664052ba",
+      "chainHead": "822357f020a9cfad819bb61beda1b0ef117eeedb3787a68bcb5088b86c9d026c",
+      "entries": 13,
+      "words": [
+        42,
+        0,
+        17
+      ]
+    },
+    "sealSignature": "fZLPWAtaJbPziqaI3pcpbFlDJv8_x4n-dbZeIVLIt6386XcVJxcteTl8Fzac9knMF8Nq-58z7l2QeZCHhdaJBw",
+    "payload": "eyJjaGFpbkhlYWQiOiI4MjIzNTdmMDIwYTljZmFkODE5YmI2MWJlZGExYjBlZjExN2VlZWRiMzc4N2E2OGJjYjUwODhiODZjOWQwMjZjIiwiZG9jdW1lbnRIYXNoIjoiMDAxMTQzM2E2YWU4MTBlMGZkMDUwZWVlNmY5ODNkN2Y2OTFiNTY2N2NiNWVjMjE0M2UwZTc5ZGI2NjQwNTJiYSIsImVudHJpZXMiOjEzLCJleGFtIjoiSGlzdG9yeSwgQ2xhc3MgMTAg4oCUIOCkruCkp-CljeCkr-CkvuCkteCkp-CkvyIsImtleUlkIjoiNTY0NzVhYTc1NDYzNDc0YyIsInJvbGxOdW1iZXIiOiIxMiIsInNlc3Npb25JZCI6IjZkYzZmZmU4LTk3NTctNDBiMy1iNjI4LWNkOWYxMDBmYTgxZSIsInN1Ym1pdHRlZEF0IjoiMjAyNi0xMS0yOFQxMTowMDowMC4wMDBaIiwidHlwZSI6Imxla2hhay5zdWJtaXNzaW9uIiwidiI6MSwid29yZHMiOls0MiwwLDE3XX0.fZLPWAtaJbPziqaI3pcpbFlDJv8_x4n-dbZeIVLIt6386XcVJxcteTl8Fzac9knMF8Nq-58z7l2QeZCHhdaJBw"
+  }
 }

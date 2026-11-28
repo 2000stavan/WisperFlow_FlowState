@@ -203,11 +203,17 @@ Notes from Phase 5:
 
 ## Phase 6 — Verifiable on paper
 
-- [ ] **6.1** An Ed25519 signing key generated on first run; the public key is published at `/api/public-key`.
-- [ ] **6.2** Every witness receipt and every submitted session is signed.
-- [ ] **6.3** The answer-sheet PDF carries a QR code with the session id and signature.
-- [ ] **6.4** A public `/verify` page: scan or paste → checks the signature and shows the result, with no login.
-  Done when: a printed answer sheet can be verified by phone.
+- [x] **6.1** An Ed25519 signing key generated on first run; the public key is published at `/api/public-key`.
+- [x] **6.2** Every witness receipt and every submitted session is signed.
+- [x] **6.3** The answer-sheet PDF carries a QR code with the session id and signature.
+- [x] **6.4** A public `/verify` page: scan or paste → checks the signature and shows the result, with no login.
+  Done when: a printed answer sheet can be verified by phone. ✅ (the QR code on the printed sheet decoded to the verify link; at phone size the page said "Genuine … matches its record"; with the roll number changed, "Not valid")
+
+Notes from Phase 6:
+- 6.1: the key is made once into `data/signing.key` (owner-only). `GET /api/public-key` gives the raw key (base64url) and its id (first 16 hex of its SHA-256).
+- 6.2: receipts are signed when returned by `/log` and in the teacher's review; the submission seal (exam, roll number, time, document hash, chain head, entry count, words per question, no answer text) is signed at submit and stored in `exam_sessions.sealed`.
+- 6.3: the printed sheet (the browser's print, saved as PDF) carries the QR code; it links to `/verify#<payload>`. Not yet scanned with a real phone camera; decoded with OpenCV from the rendered page.
+- 6.4: the page checks the signature itself (Web Crypto Ed25519) and asks `POST /api/verify-seal` whether the server's record matches. Older browsers without Ed25519 in Web Crypto can't do the offline check.
 
 ---
 

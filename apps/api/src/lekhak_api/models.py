@@ -122,6 +122,8 @@ class ExamSessionRow(Base):
     words: Mapped[int] = mapped_column(Integer, default=0)
     last_activity_at: Mapped[str | None] = mapped_column(String(32))
     verify: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    #: The signed submission (SealedSubmission), made at submit (TASKS 6.2).
+    sealed: Mapped[dict[str, Any] | None] = mapped_column(JSON)
 
 
 class LogEntryRow(Base):

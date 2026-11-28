@@ -63,6 +63,7 @@ npm run gen:api    # regenerate web types after changing API schemas
   - **Voice settings:** speak faster / slower / normal speed, change voice, be brief / normal / detailed. Saved for the student's next exam.
 - If a command isn't recognised or a word was misheard, the **AI fallback** resolves it against the actual answer ("replace **Agba** with Aurangzeb" fixes "Akbar"). Code checks the result, so the AI can never add words the student didn't say.
 - **Two speech engines (Phase 5).** A local Whisper model double-checks English dictation; words it heard differently from Sarvam are underlined automatically. If Sarvam can't be reached, the local model takes over ("Offline recognition") and the answer still verifies.
+- **Signed answer sheets (Phase 6).** The printed sheet has a QR code signed by the server. Anyone can scan it: `/verify` says whether it is genuine and matches the server's record, showing exam, roll number, time and word counts, never the answers.
 - Commands in **Marathi and other Indian languages** are understood by meaning (no per-language rules); numbers and negatives are read back with emphasis ("can NOT", "15, one five").
 - **Hindi answers** (and mixed Hindi–English), and **formulas** rendered properly.
 - Autosave and recovery on any device; server-side timer.

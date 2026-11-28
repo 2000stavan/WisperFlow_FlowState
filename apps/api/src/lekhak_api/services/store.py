@@ -1,7 +1,7 @@
 """Data access. Every teacher-facing query is scoped to the owning teacher."""
 
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -33,6 +33,9 @@ from ..schemas import (
     WitnessRecord,
 )
 from ..security import new_id, new_join_code, new_token, now_iso, token_hash
+
+if TYPE_CHECKING:
+    from .signing import Signer
 
 
 def teacher_model(row: TeacherRow) -> Teacher:
@@ -70,19 +73,13 @@ def exam_rules(row: ExamRow) -> ExamRules:
     return ExamRules.model_validate(row.rules)
 
 
-def record_model(row: LogEntryRow) -> WitnessRecord:
-    entry = row.entry
-    return WitnessRecord.model_validate(
-        {
-            "entry": entry,
-            "receipt": {
-                "sessionId": row.session_id,
-                "seq": row.seq,
-                "entryHash": row.entry_hash,
-                "receivedAt": row.received_at,
-            },
-        }
-    )
+def record_model(row: LogEntryRow, signer: "Signer | None" = None) -> WitnessRecord:
+    """A witnessed entry with its receipt; signed when a signer is given (TASKS 6.2)."""
+    receipt = {"sessionId": row.session_id, "seq": row.seq, "entryHash": row.entry_hash, "receivedAt": row.received_at}
+    if signer:
+        receipt["signature"] = signer.receipt_signature(row.session_id, row.seq, row.entry_hash, row.received_at)
+        receipt["keyId"] = signer.key_id
+    return WitnessRecord.model_validate({"entry": row.entry, "receipt": receipt})
 
 
 class Store:

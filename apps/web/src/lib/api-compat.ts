@@ -35,6 +35,10 @@ export const apiCompat: {
   speechSettings: Fits<S['SpeechSettings-Output'], C.SpeechSettings>;
   candidateStatus: Fits<S['CandidateStatus'], C.CandidateStatus>;
   secondOpinion: Fits<S['SecondOpinion'], C.SecondOpinion>;
+  sealedSubmission: Fits<S['SealedSubmission'], C.SealedSubmission>;
+  submitResponse: Fits<S['SubmitResponse'], C.SubmitResponse>;
+  publicKey: Fits<S['PublicKey'], C.PublicKey>;
+  sealCheck: Fits<S['SealCheck'], C.SealCheck>;
 } = {
   teacher: true,
   student: true,
@@ -58,4 +62,8 @@ export const apiCompat: {
   speechSettings: true,
   candidateStatus: true,
   secondOpinion: true,
+  sealedSubmission: true,
+  submitResponse: true,
+  publicKey: true,
+  sealCheck: true,
 };

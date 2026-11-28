@@ -58,3 +58,24 @@ def test_answer_layout(case):
     """Phase 4: the answer's structure (order witnessing) fingerprints identically in both languages."""
     assert canonical_json(layout_of(case["document"])) == case["canonical"]
     assert hash_layout(case["document"]) == case["hash"]
+
+
+def test_signatures_match_the_browser():
+    """Phase 6: the same seed gives the same key, key id and (deterministic) Ed25519 signatures."""
+    from lekhak_api.services.signing import Signer, parse_payload, receipt_message, verify
+
+    v = VECTORS["signing"]
+    signer = Signer.from_seed(bytes.fromhex(v["seed"]))
+    assert signer.public_key == v["publicKey"] and signer.key_id == v["keyId"]
+    r = v["receipt"]
+    assert signer.receipt_signature(r["sessionId"], r["seq"], r["entryHash"], r["receivedAt"]) == r["signature"]
+    fields = {k: x for k, x in v["seal"].items() if k not in ("type", "v", "keyId")}
+    seal, signature, payload = signer.seal(fields)
+    assert seal == v["seal"] and signature == v["sealSignature"] and payload == v["payload"]
+    parsed, message, sig = parse_payload(v["payload"])
+    assert parsed == v["seal"] and verify(signer.public_raw, message, sig)
+    assert not verify(
+        signer.public_raw,
+        receipt_message(v["keyId"], r["sessionId"], 4, r["entryHash"], r["receivedAt"]),
+        r["signature"],
+    )
