@@ -30,6 +30,31 @@ class Settings(BaseSettings):
     sarvam_tts_speaker: str = "shubh"
     sarvam_dictation_mode: str = "verbatim"
 
+    # ── Pretrained models (Phase 3) ──
+    #: Which models to load at start-up, comma-separated: vad, voiceprint, spoof (and denoise, see below). Empty = none.
+    ml_models: str = "vad,voiceprint,spoof"
+    #: Where model weights are kept. Defaults to data/models.
+    models_dir: Path | None = None
+    #: DeepFilterNet before speech-to-text. Off by default: in our A/B test it made Sarvam's results worse.
+    noise_removal: bool = False
+    #: Below this cosine similarity to the student's voiceprint, a clip is marked "check voice" (only a flag).
+    voice_match_threshold: float = 0.30
+    #: At or above this AASIST score, a clip is marked "possible recording" (only a flag).
+    spoof_threshold: float = 0.90
+    #: Speech needed in the enrolment recording.
+    enrol_min_speech_seconds: float = 15.0
+    #: Clips shorter than this are too short to compare with a voiceprint.
+    voice_check_min_seconds: float = 1.0
+
+    @property
+    def enabled_models(self) -> set[str]:
+        names = {m.strip() for m in self.ml_models.split(",") if m.strip()}
+        return names | {"denoise"} if self.noise_removal and names else names
+
+    @property
+    def resolved_models_dir(self) -> Path:
+        return self.models_dir or self.data_dir / "models"
+
     @property
     def sarvam_configured(self) -> bool:
         return bool(self.sarvam_api_key)

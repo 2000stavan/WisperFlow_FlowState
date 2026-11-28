@@ -132,6 +132,10 @@ export function ExamLive() {
             <b>{list.reduce((n, c) => n + c.integrityEvents, 0)}</b>
             <span>Screen exits</span>
           </div>
+          <div className="stat">
+            <b>{list.reduce((n, c) => n + c.voiceWarnings, 0)}</b>
+            <span>Voice warnings</span>
+          </div>
         </div>
       </section>
 
@@ -185,6 +189,11 @@ export function ExamLive() {
                       <div className="row" style={{ gap: 6 }}>
                         <span className="pill">{c.entries} witnessed</span>
                         {c.integrityEvents > 0 && <span className="pill pill-warn">{c.integrityEvents} exits</span>}
+                        {c.voiceWarnings > 0 && (
+                          <span className="pill pill-warn" title="Clips that didn't match the student's voiceprint or sounded like a recording">
+                            {c.voiceWarnings} voice
+                          </span>
+                        )}
                         {c.verified === true && <span className="pill pill-ok">Verified</span>}
                         {c.verified === false && <span className="pill pill-bad">Mismatch</span>}
                       </div>

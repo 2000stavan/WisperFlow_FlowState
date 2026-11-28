@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime
 
+from ..ml.manager import ModelManager
 from ..models import ExamRow, ExamSessionRow, StudentRow
 from ..schemas import (
     AnswerDocument,
@@ -14,6 +15,7 @@ from ..schemas import (
 )
 from ..security import decrypt_json, now_iso, parse_iso
 from .store import Store, exam_paper, exam_rules, record_model
+from .voice import Policy, count_warnings, setup_for
 
 
 def document_of(key: bytes, row: ExamSessionRow) -> AnswerDocument | None:
@@ -26,7 +28,9 @@ def document_stats(doc: AnswerDocument) -> tuple[int, int]:
     return answered, words
 
 
-async def candidate_status(store: Store, session: ExamSessionRow, student: StudentRow) -> CandidateStatus:
+async def candidate_status(
+    store: Store, session: ExamSessionRow, student: StudentRow, policy: Policy
+) -> CandidateStatus:
     verify = VerifyResult.model_validate(session.verify) if session.verify else None
     if session.submitted_at:
         state = "submitted"
@@ -47,10 +51,11 @@ async def candidate_status(store: Store, session: ExamSessionRow, student: Stude
         started_at=session.started_at,
         deadline=session.deadline,
         verified=verify.ok if verify else None,
+        voice_warnings=count_warnings(await store.transcripts(session.id), policy),
     )
 
 
-async def live_status(store: Store, session_id: str) -> tuple[str, dict] | None:
+async def live_status(store: Store, session_id: str, policy: Policy) -> tuple[str, dict] | None:
     """The exam id and the live message for one candidate, ready to publish."""
     session = await store.session(session_id)
     exam = await store.exam(session.exam_id) if session else None
@@ -58,11 +63,11 @@ async def live_status(store: Store, session_id: str) -> tuple[str, dict] | None:
     if not (session and exam and student):
         return None
     await store.db.refresh(session)
-    return exam.id, LiveCandidate(candidate=await candidate_status(store, session, student)).wire()
+    return exam.id, LiveCandidate(candidate=await candidate_status(store, session, student, policy)).wire()
 
 
 async def candidate_session(
-    key: bytes, store: Store, session: ExamSessionRow, exam: ExamRow, student: StudentRow
+    key: bytes, store: Store, session: ExamSessionRow, exam: ExamRow, student: StudentRow, ml: ModelManager
 ) -> CandidateSession:
     return CandidateSession(
         session_id=session.id,
@@ -80,4 +85,5 @@ async def candidate_session(
         submitted_at=session.submitted_at,
         document=document_of(key, session),
         chain=[record_model(r) for r in await store.records(session.id)],
+        voice=setup_for(ml, student),
     )

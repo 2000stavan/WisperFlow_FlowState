@@ -19,6 +19,14 @@
 | 28 Nov 2026 | `transcriptId` hashed only when present | Chains written before Phase 2 keep their fingerprints |
 | 28 Nov 2026 | Compare words, not exact text, at verification | The browser splits sentences, capitalises and applies strict-mode punctuation; word comparison is robust to all three without porting that code to Python |
 | 28 Nov 2026 | `/stt` stores the audio clip itself | The transcript and the clip it came from are recorded together; one upload instead of two |
+| 28 Nov 2026 | Voice checks only flag, never block or fail verification | Models make mistakes; a teacher listening to the clip decides |
+| 28 Nov 2026 | Free-talk enrolment, not a read-aloud passage | A blind student can't read a passage; talking about anything for 30 s works for everyone |
+| 28 Nov 2026 | Keep only the voiceprint, never the enrolment audio | Less sensitive data; the voiceprint is all the check needs |
+| 28 Nov 2026 | Voiceprint threshold 0.30, spoof threshold 0.90 | Measured on 26 real speakers and 24 synthetic voices; both lean towards fewer false flags on honest students |
+| 28 Nov 2026 | Noise removal off by default | DeepFilterNet made Sarvam's word errors worse in A/B (babble 0 dB: 22% → 50%) |
+| 28 Nov 2026 | Score clips while Sarvam transcribes | Runs in parallel on the model threads, so voice checks add no waiting |
+| 28 Nov 2026 | Bundle the VAD model and ONNX runtime, no CDN | Exam halls may be offline |
+| 28 Nov 2026 | Models load in the background; features skip checks until ready | The API must start instantly and never wait on a download |
 
 ## Still to decide
 
@@ -39,6 +47,10 @@
 - **Vite binds to IPv6 `localhost`.** Use `localhost`, not `127.0.0.1`, for checks.
 - **Clean up dev servers you start.** A leftover process blocked port 8787.
 - **The browser pane dismisses `window.confirm`.** Use the typed `/submit` then `/yes` flow to submit in automated browser checks.
+- **Measure before choosing a threshold.** The anti-spoofing model's default 0.5 would have flagged 7.7% of honest clips; 0.9 flags 1.5%.
+- **Old models meet new libraries.** DeepFilterNet needed numpy < 2 and a shim for a removed torchaudio module; SpeechBrain and AASIST worked as is.
+- **Hugging Face downloads can stall.** Plain `curl -C -` with retries was more reliable than the hub client here.
+- **Focus the button the spoken instructions refer to.** The consent screen first focused its heading, so "press Enter to agree" did nothing.
 - **Test with real speech where possible.** Generating a voice with `/api/speech` and sending it back through `/stt` exercises real Sarvam transcription without a microphone.
 
 ## Rules we follow

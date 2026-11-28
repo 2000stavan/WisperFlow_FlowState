@@ -16,6 +16,7 @@ from ..security import now_iso, parse_iso
 from . import attest
 from .hashing import GENESIS_HASH, check_chain, compute_entry_hash, hash_text, replay_text_hashes
 from .store import Store
+from .voice import Policy, sentence_voice
 
 LATE_GRACE = timedelta(minutes=2)
 
@@ -120,7 +121,13 @@ async def _transcript_problem(store: Store, session_id: str, entry: LogEntry) ->
 
 
 async def verify(
-    store: Store, session_id: str, request: VerifyRequest, *, key: bytes, allow_keyboard: bool
+    store: Store,
+    session_id: str,
+    request: VerifyRequest,
+    *,
+    key: bytes,
+    allow_keyboard: bool,
+    policy: Policy | None = None,
 ) -> VerifyResult:
     rows = await store.records(session_id)
     server_entries = [r.entry for r in rows]
@@ -134,6 +141,11 @@ async def verify(
 
     def origin_of(sentence_id: str, text: str | None) -> attest.Origin:
         return attest.sentence_origin(histories[sentence_id], text, transcripts, allow_keyboard=allow_keyboard)
+
+    def voice_of(sentence_id: str):
+        if policy is None or sentence_id not in histories:
+            return None
+        return sentence_voice(attest.heard_transcripts(histories[sentence_id], transcripts), policy)
 
     document: AnswerDocument = request.document
     sentences: list[SentenceVerdict] = []
@@ -155,6 +167,7 @@ async def verify(
                 sentence_id=sentence.id,
                 status=status,
                 origin=origin.origin if origin else None,
+                voice=voice_of(sentence.id) if w else None,
                 witnessed_at=w[1].received_at if w else None,
                 audio_hash=w[1].entry.get("audioHash") if w else None,
             )
@@ -166,6 +179,7 @@ async def verify(
                     sentence_id=sentence_id,
                     status="missing",
                     origin=origin_of(sentence_id, None).origin,
+                    voice=voice_of(sentence_id),
                     witnessed_at=row.received_at,
                     audio_hash=row.entry.get("audioHash"),
                 )

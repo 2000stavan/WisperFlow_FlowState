@@ -483,6 +483,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/candidate/voice/consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Voice Consent
+         * @description The student's answer on the consent screen. Declining deletes any voiceprint and turns voice checks off.
+         */
+        post: operations["voice_consent_api_candidate_voice_consent_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/candidate/voice/enrol": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Voice Enrol
+         * @description About 30 seconds of the student talking → a voiceprint. The recording itself is not kept.
+         */
+        post: operations["voice_enrol_api_candidate_voice_enrol_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/candidate/leave": {
         parameters: {
             query?: never;
@@ -739,6 +779,39 @@ export interface components {
             document: components["schemas"]["AnswerDocument-Output"] | null;
             /** Chain */
             chain: components["schemas"]["WitnessRecord"][];
+            voice: components["schemas"]["VoiceSetup"];
+        };
+        /** CandidateStatus */
+        CandidateStatus: {
+            /** Sessionid */
+            sessionId: string;
+            /** Studentname */
+            studentName: string;
+            /** Rollnumber */
+            rollNumber: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "writing" | "submitted" | "time_over";
+            /** Questionsanswered */
+            questionsAnswered: number;
+            /** Words */
+            words: number;
+            /** Entries */
+            entries: number;
+            /** Integrityevents */
+            integrityEvents: number;
+            /** Lastactivityat */
+            lastActivityAt: string | null;
+            /** Startedat */
+            startedAt: string;
+            /** Deadline */
+            deadline: string;
+            /** Verified */
+            verified: boolean | null;
+            /** Voicewarnings */
+            voiceWarnings: number;
         };
         /** CandidateStudent */
         CandidateStudent: {
@@ -938,6 +1011,10 @@ export interface components {
             sarvam: boolean;
             /** Backend */
             backend: string;
+            /** Models */
+            models: {
+                [key: string]: components["schemas"]["ModelInfo"];
+            };
         };
         /** JoinRequest */
         JoinRequest: {
@@ -1018,6 +1095,18 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+        };
+        /** ModelInfo */
+        ModelInfo: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "disabled" | "unavailable" | "loading" | "ready" | "failed";
+            /** Error */
+            error: string | null;
+            /** Description */
+            description: string;
         };
         /** Ok */
         Ok: {
@@ -1319,10 +1408,31 @@ export interface components {
             status: "ok" | "modified" | "not_witnessed" | "missing" | "unattested";
             /** Origin */
             origin: ("spoken" | "voice_edit" | "typed") | null;
+            voice: components["schemas"]["SentenceVoice"] | null;
             /** Witnessedat */
             witnessedAt: string | null;
             /** Audiohash */
             audioHash: string | null;
+        };
+        /**
+         * SentenceVoice
+         * @description Voice checks on the clips behind a sentence. Flags only: they never change `status`.
+         */
+        SentenceVoice: {
+            /**
+             * Speaker
+             * @enum {string}
+             */
+            speaker: "match" | "check" | "unchecked";
+            /** Similarity */
+            similarity: number | null;
+            /**
+             * Recording
+             * @enum {string}
+             */
+            recording: "ok" | "suspected" | "unchecked";
+            /** Spoofscore */
+            spoofScore: number | null;
         };
         /** SessionReview */
         SessionReview: {
@@ -1343,6 +1453,7 @@ export interface components {
             records: components["schemas"]["WitnessRecord"][];
             /** Audio */
             audio: components["schemas"]["AudioInfo"][];
+            voiceProfile: components["schemas"]["VoiceProfile"];
         };
         /** SignupRequest */
         SignupRequest: {
@@ -1549,6 +1660,53 @@ export interface components {
             chainDivergesAt: number | null;
             /** Checkedat */
             checkedAt: string;
+        };
+        /** VoiceConsentRequest */
+        VoiceConsentRequest: {
+            /** Accepted */
+            accepted: boolean;
+            /** Version */
+            version: string;
+        };
+        /** VoiceEnrolment */
+        VoiceEnrolment: {
+            /** Speechseconds */
+            speechSeconds: number;
+            /** Enrolled */
+            enrolled: boolean;
+        };
+        /** VoiceProfile */
+        VoiceProfile: {
+            /** Consent */
+            consent: ("accepted" | "declined") | null;
+            /** Consentat */
+            consentAt: string | null;
+            /** Enrolledat */
+            enrolledAt: string | null;
+            /** Enrolseconds */
+            enrolSeconds: number | null;
+            /** Enrolspoofscore */
+            enrolSpoofScore: number | null;
+            /** Warnings */
+            warnings: number;
+            /** Matchthreshold */
+            matchThreshold: number;
+            /** Spoofthreshold */
+            spoofThreshold: number;
+        };
+        /**
+         * VoiceSetup
+         * @description What the exam page needs to run the consent screen and the enrolment recording.
+         */
+        VoiceSetup: {
+            /** Available */
+            available: boolean;
+            /** Consent */
+            consent: ("accepted" | "declined") | null;
+            /** Enrolled */
+            enrolled: boolean;
+            /** Consentversion */
+            consentVersion: string;
         };
         /** WitnessReceipt */
         WitnessReceipt: {
@@ -2413,7 +2571,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown[];
+                    "application/json": components["schemas"]["CandidateStatus"][];
                 };
             };
             /** @description Validation Error */
@@ -2601,6 +2759,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CandidateSession"];
+                };
+            };
+        };
+    };
+    voice_consent_api_candidate_voice_consent_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceConsentRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceSetup"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    voice_enrol_api_candidate_voice_enrol_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceEnrolment"];
                 };
             };
         };

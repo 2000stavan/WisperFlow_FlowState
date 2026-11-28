@@ -1,4 +1,4 @@
-# Architecture (as of Phase 2, 28 Nov 2026)
+# Architecture (as of Phase 3, 28 Nov 2026)
 
 ## What the product is
 
@@ -8,8 +8,8 @@ Lekhak ("Every word, yours") is a voice scribe for exams. Students who can't use
 
 | Part | Path | Stack |
 | --- | --- | --- |
-| API | `apps/api` | FastAPI on Python 3.12 (uv), SQLAlchemy 2 async, Alembic, pydantic v2, httpx, cryptography, sse-starlette |
-| Web app | `apps/web` | React 18, TypeScript, Vite 5, react-router-dom, KaTeX, idb-keyval |
+| API | `apps/api` | FastAPI on Python 3.12 (uv), SQLAlchemy 2 async, Alembic, pydantic v2, httpx, cryptography, sse-starlette; ML: PyTorch, SpeechBrain, Silero VAD, AASIST, DeepFilterNet |
+| Web app | `apps/web` | React 18, TypeScript, Vite 5, react-router-dom, KaTeX, idb-keyval, onnxruntime-web (Silero VAD) |
 | Contracts | `packages/contracts` | TypeScript zod contracts, browser-side hashing, Braille, cross-language test vectors |
 
 Monorepo with npm workspaces. `npm run dev` runs the API on `:8787` and Vite on `:5173` (Vite proxies `/api`). In production the API also serves the built web app with an SPA fallback.
@@ -26,20 +26,20 @@ Monorepo with npm workspaces. `npm run dev` runs the API on `:8787` and Vite on 
 | `deps.py` | App state, auth dependencies, `ApiError`, rate limits, cookie names |
 | `main.py` | `create_app(settings, sarvam=None)`, lifespan, error handlers, routers, SPA fallback |
 | `routers/` | `auth`, `teacher`, `candidate`, `public` |
-| `services/` | `witness`, `attest` (were the words heard?), `hashing`, `ai`, `sarvam`, `braille`, `store`, `sessions`, `live`, `files` |
-| `migrations/` | Alembic; `0001_initial_schema`, `0002_transcripts` |
-| `ml/` | Empty, reserved for Phase 3 models |
+| `services/` | `witness`, `attest` (were the words heard?), `voice` (consent, voiceprints, voice flags), `hashing`, `ai`, `sarvam`, `braille`, `store`, `sessions`, `live`, `files` |
+| `migrations/` | Alembic; `0001_initial_schema`, `0002_transcripts`, `0003_voice_checks` |
+| `ml/` | `manager` (background loading, status, thread pool), `vad`, `voiceprint` (ECAPA), `spoof` + `aasist_net` (AASIST), `denoise` (DeepFilterNet), `audio` |
 
 ### Web source layout (`apps/web/src`)
 
 | Path | Role |
 | --- | --- |
-| `pages/Landing.tsx`, `Join.tsx`, `Exam.tsx`, `Study.tsx` | Student-facing pages |
+| `pages/Landing.tsx`, `Join.tsx`, `Exam.tsx`, `VoiceSetup.tsx`, `Study.tsx` | Student-facing pages (`VoiceSetup`: consent and voiceprint recording) |
 | `pages/teacher/` | Auth, Dashboard, Students, Papers, PaperEditor, Exams, ExamNew, ExamLive, Review |
 | `exam/controller.ts` | Exam session controller (speech → commands → model → log) |
 | `exam/model.ts` | Answer document editor model |
 | `exam/parser.ts` | Rule-based command parser (English and Hindi) |
-| `lib/audio/` | Mic capture, volume-based segmenter, WAV encoding |
+| `lib/audio/` | Mic capture, Silero VAD segmenter (`silero.ts`, falls back to the volume segmenter), enrolment recording, WAV encoding |
 | `lib/integrity.ts` | Hash-chained log, sync to the witness |
 | `lib/speech.ts` | STT/TTS calls |
 | `lib/api.ts` | API client |
@@ -58,15 +58,15 @@ Monorepo with npm workspaces. `npm run dev` runs the API on `:8787` and Vite on 
 - Exams: `GET /exams`, `POST /exams`, `GET /exams/{id}`, `POST /exams/{id}/status`, `DELETE /exams/{id}`, `GET /exams/{id}/candidates`, `GET /exams/{id}/live` (SSE)
 - Review: `GET /sessions/{id}`, `GET /sessions/{id}/audio/{audioHash}`, `GET /sessions/{id}/braille`
 
-**Candidate** (`/api/candidate`, candidate cookie): `POST /join`, `GET /session`, `POST /leave`, `POST /log`, `POST /audio`, `POST /snapshot`, `POST /submit`, `POST /stt` (stores the clip and transcript, returns `transcriptId`), `POST /ai/command`, `POST /ai/formula` (takes `transcriptId`), `POST /ai/unsure`
+**Candidate** (`/api/candidate`, candidate cookie): `POST /join`, `GET /session`, `POST /leave`, `POST /log`, `POST /audio`, `POST /snapshot`, `POST /submit`, `POST /stt` (stores the clip and transcript, returns `transcriptId`), `POST /ai/command`, `POST /ai/formula` (takes `transcriptId`), `POST /ai/unsure`, `POST /voice/consent`, `POST /voice/enrol`
 
-**Public** (`/api`): `GET /health`, `POST /speech` (TTS with disk cache), `POST /study/stt`, `POST /study/cleanup`
+**Public** (`/api`): `GET /health` (includes each model's status), `POST /speech` (TTS with disk cache), `POST /study/stt`, `POST /study/cleanup`
 
 Errors are always `{ "error": "..." }`. Validation errors are 400 with `field: message`. Rate limits apply to login, signup, join, AI, speech and study.
 
 ## Database tables
 
-`teachers`, `auth_tokens`, `students` (unique roll number per teacher via `roll_number_key`), `papers`, `paper_imports`, `rule_profiles`, `exams` (holds `paper_snapshot`, a copy of the paper at creation), `exam_sessions`, `log_entries` (primary key `session_id + seq`), `audio_clips`, `transcripts` (what the server heard: kind, audio fingerprint, encrypted text, source transcript for formulas).
+`teachers`, `auth_tokens`, `students` (unique roll number per teacher via `roll_number_key`), `papers`, `paper_imports`, `rule_profiles`, `exams` (holds `paper_snapshot`, a copy of the paper at creation), `exam_sessions`, `log_entries` (primary key `session_id + seq`), `audio_clips`, `transcripts` (what the server heard: kind, audio fingerprint, encrypted text, source transcript for formulas, clip seconds, voice similarity, spoof score). Students also hold voice consent (answer, time, wording version) and an encrypted voiceprint.
 
 SQLite by default; Postgres via `DATABASE_URL` (migration verified on Postgres 18.3).
 
@@ -83,7 +83,7 @@ SQLite by default; Postgres via `DATABASE_URL` (migration verified on Postgres 1
 
 - **Server-attested transcription (Phase 2).** `/stt` records what the server heard. Spoken log entries must carry a `transcriptId` for this session and this audio, or the witness refuses them. Verification gives each sentence an **origin** (spoken / voice edit / typed) and marks it `unattested` if its words aren't in the server's transcripts of its own history, or if it was typed where the keyboard isn't allowed. Formulas must be exactly the LaTeX the server produced. Details: [03-phase-2-attested-transcription.md](03-phase-2-attested-transcription.md).
 
-**Still open (Phase 3):** the server knows which words were heard, not who said them (replayed or synthetic audio).
+- **Voice checks (Phase 3).** With the student's consent, a 30-second enrolment gives an encrypted ECAPA voiceprint. Every clip is scored during transcription: similarity to the voiceprint (flag "check voice" below 0.30) and AASIST spoof probability (flag "possible recording" at 0.90 or above). Flags show per sentence in the review and as a live count for the invigilator. They **never** change verification. Details and measurements: [04-phase-3-ml-models.md](04-phase-3-ml-models.md).
 
 ## AI (all Sarvam, one key)
 
@@ -118,7 +118,7 @@ Accounts; roster with roll number, language, access needs and voice profile; pap
 
 | Command | What |
 | --- | --- |
-| `npm test` | 80 tests: API pytest 64, contracts 9, web 7 |
+| `npm test` | 85 tests: API pytest 69, contracts 9, web 7 |
 | `npm run typecheck` | TypeScript including `api-compat.ts` |
 | `npm run lint:api` | ruff |
 | `npm run gen:api` | Regenerate web types from OpenAPI |

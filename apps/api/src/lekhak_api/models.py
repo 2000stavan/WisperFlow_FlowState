@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from sqlalchemy import JSON, ForeignKey, Integer, LargeBinary, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Float, ForeignKey, Integer, LargeBinary, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -42,6 +42,17 @@ class StudentRow(Base):
     needs: Mapped[str] = mapped_column(String(300), default="")
     keyterms: Mapped[list[str]] = mapped_column(JSON, default=list)
     created_at: Mapped[str] = mapped_column(String(32))
+    # ── Voice checks (Phase 3) ──
+    #: 'accepted' or 'declined' on the consent screen; None until the student has answered.
+    voice_consent: Mapped[str | None] = mapped_column(String(16))
+    voice_consent_at: Mapped[str | None] = mapped_column(String(32))
+    #: Which wording of the consent screen the student answered.
+    voice_consent_version: Mapped[str | None] = mapped_column(String(32))
+    #: The ECAPA voiceprint (192 floats), AES-256-GCM encrypted. Never the enrolment audio itself.
+    voiceprint_enc: Mapped[bytes | None] = mapped_column(LargeBinary)
+    voiceprint_at: Mapped[str | None] = mapped_column(String(32))
+    voiceprint_seconds: Mapped[float | None] = mapped_column(Float)
+    voiceprint_spoof: Mapped[float | None] = mapped_column(Float)
 
 
 class PaperRow(Base):
@@ -143,3 +154,9 @@ class TranscriptRow(Base):
     text_enc: Mapped[bytes] = mapped_column(LargeBinary)
     source_transcript_id: Mapped[str | None] = mapped_column(String(36))
     created_at: Mapped[str] = mapped_column(String(32))
+    #: Seconds of audio in the clip.
+    seconds: Mapped[float | None] = mapped_column(Float)
+    #: Cosine similarity to the student's voiceprint (None: not enrolled, too short, or model not ready).
+    voice_similarity: Mapped[float | None] = mapped_column(Float)
+    #: AASIST probability that the clip is recorded or synthetic (None: model not ready).
+    spoof_score: Mapped[float | None] = mapped_column(Float)

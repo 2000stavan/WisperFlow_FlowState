@@ -14,7 +14,7 @@ router = APIRouter(prefix="/api", tags=["public"])
 
 @router.get("/health")
 async def health(state: State) -> Health:
-    return Health(ok=True, sarvam=state.sarvam.configured, backend="fastapi")
+    return Health(ok=True, sarvam=state.sarvam.configured, backend="fastapi", models=state.ml.status())  # type: ignore[arg-type]
 
 
 @router.post("/speech")

@@ -1115,7 +1115,9 @@
        "application/json": {
         "schema": {
          "type": "array",
-         "items": {},
+         "items": {
+          "$ref": "#/components/schemas/CandidateStatus"
+         },
          "title": "Response List Candidates Api Teacher Exams  Exam Id  Candidates Get"
         }
        }
@@ -1362,6 +1364,70 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/CandidateSession"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/candidate/voice/consent": {
+   "post": {
+    "tags": [
+     "candidate"
+    ],
+    "summary": "Voice Consent",
+    "description": "The student's answer on the consent screen. Declining deletes any voiceprint and turns voice checks off.",
+    "operationId": "voice_consent_api_candidate_voice_consent_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/VoiceConsentRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VoiceSetup"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/candidate/voice/enrol": {
+   "post": {
+    "tags": [
+     "candidate"
+    ],
+    "summary": "Voice Enrol",
+    "description": "About 30 seconds of the student talking \u2192 a voiceprint. The recording itself is not kept.",
+    "operationId": "voice_enrol_api_candidate_voice_enrol_post",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VoiceEnrolment"
         }
        }
       }
@@ -1967,6 +2033,9 @@
       },
       "type": "array",
       "title": "Chain"
+     },
+     "voice": {
+      "$ref": "#/components/schemas/VoiceSetup"
      }
     },
     "type": "object",
@@ -1980,9 +2049,102 @@
      "serverTime",
      "submittedAt",
      "document",
-     "chain"
+     "chain",
+     "voice"
     ],
     "title": "CandidateSession"
+   },
+   "CandidateStatus": {
+    "properties": {
+     "sessionId": {
+      "type": "string",
+      "title": "Sessionid"
+     },
+     "studentName": {
+      "type": "string",
+      "title": "Studentname"
+     },
+     "rollNumber": {
+      "type": "string",
+      "title": "Rollnumber"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "writing",
+       "submitted",
+       "time_over"
+      ],
+      "title": "State"
+     },
+     "questionsAnswered": {
+      "type": "integer",
+      "title": "Questionsanswered"
+     },
+     "words": {
+      "type": "integer",
+      "title": "Words"
+     },
+     "entries": {
+      "type": "integer",
+      "title": "Entries"
+     },
+     "integrityEvents": {
+      "type": "integer",
+      "title": "Integrityevents"
+     },
+     "lastActivityAt": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Lastactivityat"
+     },
+     "startedAt": {
+      "type": "string",
+      "title": "Startedat"
+     },
+     "deadline": {
+      "type": "string",
+      "title": "Deadline"
+     },
+     "verified": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Verified"
+     },
+     "voiceWarnings": {
+      "type": "integer",
+      "title": "Voicewarnings"
+     }
+    },
+    "type": "object",
+    "required": [
+     "sessionId",
+     "studentName",
+     "rollNumber",
+     "state",
+     "questionsAnswered",
+     "words",
+     "entries",
+     "integrityEvents",
+     "lastActivityAt",
+     "startedAt",
+     "deadline",
+     "verified",
+     "voiceWarnings"
+    ],
+    "title": "CandidateStatus"
    },
    "CandidateStudent": {
     "properties": {
@@ -2551,13 +2713,21 @@
      "backend": {
       "type": "string",
       "title": "Backend"
+     },
+     "models": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/ModelInfo"
+      },
+      "type": "object",
+      "title": "Models"
      }
     },
     "type": "object",
     "required": [
      "ok",
      "sarvam",
-     "backend"
+     "backend",
+     "models"
     ],
     "title": "Health"
    },
@@ -2848,6 +3018,43 @@
      "password"
     ],
     "title": "LoginRequest"
+   },
+   "ModelInfo": {
+    "properties": {
+     "status": {
+      "type": "string",
+      "enum": [
+       "disabled",
+       "unavailable",
+       "loading",
+       "ready",
+       "failed"
+      ],
+      "title": "Status"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "description": {
+      "type": "string",
+      "title": "Description"
+     }
+    },
+    "type": "object",
+    "required": [
+     "status",
+     "error",
+     "description"
+    ],
+    "title": "ModelInfo"
    },
    "Ok": {
     "properties": {
@@ -3650,6 +3857,16 @@
       ],
       "title": "Origin"
      },
+     "voice": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SentenceVoice"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "witnessedAt": {
       "anyOf": [
        {
@@ -3679,10 +3896,64 @@
      "sentenceId",
      "status",
      "origin",
+     "voice",
      "witnessedAt",
      "audioHash"
     ],
     "title": "SentenceVerdict"
+   },
+   "SentenceVoice": {
+    "properties": {
+     "speaker": {
+      "type": "string",
+      "enum": [
+       "match",
+       "check",
+       "unchecked"
+      ],
+      "title": "Speaker"
+     },
+     "similarity": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Similarity"
+     },
+     "recording": {
+      "type": "string",
+      "enum": [
+       "ok",
+       "suspected",
+       "unchecked"
+      ],
+      "title": "Recording"
+     },
+     "spoofScore": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Spoofscore"
+     }
+    },
+    "type": "object",
+    "required": [
+     "speaker",
+     "similarity",
+     "recording",
+     "spoofScore"
+    ],
+    "title": "SentenceVoice",
+    "description": "Voice checks on the clips behind a sentence. Flags only: they never change `status`."
    },
    "SessionReview": {
     "properties": {
@@ -3751,6 +4022,9 @@
       },
       "type": "array",
       "title": "Audio"
+     },
+     "voiceProfile": {
+      "$ref": "#/components/schemas/VoiceProfile"
      }
     },
     "type": "object",
@@ -3765,7 +4039,8 @@
      "document",
      "verify",
      "records",
-     "audio"
+     "audio",
+     "voiceProfile"
     ],
     "title": "SessionReview"
    },
@@ -4375,6 +4650,170 @@
      "checkedAt"
     ],
     "title": "VerifyResult"
+   },
+   "VoiceConsentRequest": {
+    "properties": {
+     "accepted": {
+      "type": "boolean",
+      "title": "Accepted"
+     },
+     "version": {
+      "type": "string",
+      "maxLength": 32,
+      "title": "Version"
+     }
+    },
+    "type": "object",
+    "required": [
+     "accepted",
+     "version"
+    ],
+    "title": "VoiceConsentRequest"
+   },
+   "VoiceEnrolment": {
+    "properties": {
+     "speechSeconds": {
+      "type": "number",
+      "title": "Speechseconds"
+     },
+     "enrolled": {
+      "type": "boolean",
+      "title": "Enrolled"
+     }
+    },
+    "type": "object",
+    "required": [
+     "speechSeconds",
+     "enrolled"
+    ],
+    "title": "VoiceEnrolment"
+   },
+   "VoiceProfile": {
+    "properties": {
+     "consent": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "accepted",
+         "declined"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Consent"
+     },
+     "consentAt": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Consentat"
+     },
+     "enrolledAt": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Enrolledat"
+     },
+     "enrolSeconds": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Enrolseconds"
+     },
+     "enrolSpoofScore": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Enrolspoofscore"
+     },
+     "warnings": {
+      "type": "integer",
+      "title": "Warnings"
+     },
+     "matchThreshold": {
+      "type": "number",
+      "title": "Matchthreshold"
+     },
+     "spoofThreshold": {
+      "type": "number",
+      "title": "Spoofthreshold"
+     }
+    },
+    "type": "object",
+    "required": [
+     "consent",
+     "consentAt",
+     "enrolledAt",
+     "enrolSeconds",
+     "enrolSpoofScore",
+     "warnings",
+     "matchThreshold",
+     "spoofThreshold"
+    ],
+    "title": "VoiceProfile"
+   },
+   "VoiceSetup": {
+    "properties": {
+     "available": {
+      "type": "boolean",
+      "title": "Available"
+     },
+     "consent": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "accepted",
+         "declined"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Consent"
+     },
+     "enrolled": {
+      "type": "boolean",
+      "title": "Enrolled"
+     },
+     "consentVersion": {
+      "type": "string",
+      "title": "Consentversion"
+     }
+    },
+    "type": "object",
+    "required": [
+     "available",
+     "consent",
+     "enrolled",
+     "consentVersion"
+    ],
+    "title": "VoiceSetup",
+    "description": "What the exam page needs to run the consent screen and the enrolment recording."
    },
    "WitnessReceipt": {
     "properties": {

@@ -13,6 +13,7 @@ from ..models import ExamRow
 from ..schemas import (
     LANGUAGES,
     AudioInfo,
+    CandidateStatus,
     Exam,
     ExamDetail,
     ExamInput,
@@ -39,6 +40,7 @@ from ..services.braille import to_braille, to_brf
 from ..services.files import read_bytes
 from ..services.sessions import candidate_status, document_of
 from ..services.store import Store, exam_paper, exam_rules, paper_model, record_model, student_model
+from ..services.voice import Policy, profile_of
 
 router = APIRouter(prefix="/api/teacher", tags=["teacher"])
 UPLOAD_TYPES = {"application/pdf", "image/png", "image/jpeg", "image/webp"}
@@ -256,19 +258,19 @@ async def delete_exam(exam_id: str, teacher: TeacherDep, store: StoreDep) -> Ok:
     return Ok()
 
 
-async def _candidates(store: Store, exam: ExamRow) -> list:
+async def _candidates(store: Store, exam: ExamRow, policy: Policy) -> list[CandidateStatus]:
     out = []
     for session in await store.sessions_for_exam(exam.id):
         student = await store.student(exam.teacher_id, session.student_id)
         if student:
-            out.append(await candidate_status(store, session, student))
+            out.append(await candidate_status(store, session, student, policy))
     return out
 
 
 @router.get("/exams/{exam_id}/candidates")
-async def list_candidates(exam_id: str, teacher: TeacherDep, store: StoreDep) -> list:
+async def list_candidates(exam_id: str, teacher: TeacherDep, store: StoreDep, state: State) -> list[CandidateStatus]:
     exam = await _owned_exam(store, teacher.id, exam_id)
-    return [c.wire() for c in await _candidates(store, exam)]
+    return await _candidates(store, exam, Policy.of(state.settings))
 
 
 @router.get("/exams/{exam_id}/live")
@@ -277,7 +279,7 @@ async def live_feed(
 ) -> EventSourceResponse:
     """Invigilator feed: a snapshot, then one message per candidate change, and a named ping every 15 s."""
     exam = await _owned_exam(store, teacher.id, exam_id)
-    snapshot = LiveSnapshot(candidates=await _candidates(store, exam)).wire()
+    snapshot = LiveSnapshot(candidates=await _candidates(store, exam, Policy.of(state.settings))).wire()
     queue = state.live.subscribe(exam.id)
 
     async def stream():
@@ -322,6 +324,7 @@ async def review_session(session_id: str, teacher: TeacherDep, store: StoreDep, 
             VerifyRequest(document=document),
             key=state.settings.secret_key,
             allow_keyboard=exam_rules(exam).allow_keyboard,
+            policy=Policy.of(state.settings),
         )
         if document
         else None
@@ -341,6 +344,7 @@ async def review_session(session_id: str, teacher: TeacherDep, store: StoreDep, 
         verify=verify,
         records=[record_model(r) for r in await store.records(session.id)],
         audio=[AudioInfo(audio_hash=a.audio_hash, bytes=a.bytes) for a in await store.audio_list(session.id)],
+        voice_profile=profile_of(student, await store.transcripts(session.id), Policy.of(state.settings)),
     )
 
 

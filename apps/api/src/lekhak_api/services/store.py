@@ -415,6 +415,9 @@ class Store:
         audio_hash: str | None,
         text_enc: bytes,
         source_transcript_id: str | None = None,
+        seconds: float | None = None,
+        voice_similarity: float | None = None,
+        spoof_score: float | None = None,
     ) -> TranscriptRow:
         row = TranscriptRow(
             id=new_id(),
@@ -424,6 +427,9 @@ class Store:
             text_enc=text_enc,
             source_transcript_id=source_transcript_id,
             created_at=now_iso(),
+            seconds=seconds,
+            voice_similarity=voice_similarity,
+            spoof_score=spoof_score,
         )
         self.db.add(row)
         await self.db.commit()
