@@ -32,9 +32,9 @@ class FakeSarvam:
         self.calls.append(f"stt:{mode}:{language_code}:{','.join(keyterms)}")
         return SttResult(text=self.stt_text, words=[], language_code="en-IN", provider="fake")
 
-    async def tts(self, text: str, language_code: str) -> bytes:
-        self.calls.append("tts")
-        return b"mp3-bytes"
+    async def tts(self, text: str, language_code: str, *, pace: float = 1.0, speaker: str | None = None) -> bytes:
+        self.calls.append(f"tts:{pace}:{speaker}")
+        return f"mp3:{pace}:{speaker}:{text}".encode()
 
     async def chat_json(self, name: str, schema: dict, messages: list, model: type[BaseModel], max_tokens: int = 800):
         self.calls.append(f"chat:{name}")

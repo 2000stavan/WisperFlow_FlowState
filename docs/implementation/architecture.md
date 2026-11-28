@@ -1,4 +1,4 @@
-# Architecture (as of Phase 3, 28 Nov 2026)
+# Architecture (as of Phase 4, 28 Nov 2026)
 
 ## What the product is
 
@@ -18,7 +18,7 @@ Monorepo with npm workspaces. `npm run dev` runs the API on `:8787` and Vite on 
 
 | File / folder | Role |
 | --- | --- |
-| `config.py` | Settings (pydantic-settings, `apps/api/.env`). Secret key from `APP_SECRET` or generated once into `data/secret.key` (mode 600). Database defaults to `sqlite:///data/lekhak.db`. |
+| `config.py` | Settings (pydantic-settings, `apps/api/.env`). Secret key from `APP_SECRET` or generated once into `data/secret.key` (private to the server user: mode 600, or an `icacls` owner-only ACL on Windows, via `write_private`). Database defaults to `sqlite:///data/lekhak.db`. |
 | `db.py` | Async engine (SQLite pragmas), session factory, Alembic upgrade at start-up |
 | `models.py` | SQLAlchemy tables (below) |
 | `schemas.py` | Pydantic versions of every contract, camelCase aliases |
@@ -27,7 +27,7 @@ Monorepo with npm workspaces. `npm run dev` runs the API on `:8787` and Vite on 
 | `main.py` | `create_app(settings, sarvam=None)`, lifespan, error handlers, routers, SPA fallback |
 | `routers/` | `auth`, `teacher`, `candidate`, `public` |
 | `services/` | `witness`, `attest` (were the words heard?), `voice` (consent, voiceprints, voice flags), `hashing`, `ai`, `sarvam`, `braille`, `store`, `sessions`, `live`, `files` |
-| `migrations/` | Alembic; `0001_initial_schema`, `0002_transcripts`, `0003_voice_checks` |
+| `migrations/` | Alembic; `0001_initial_schema`, `0002_transcripts`, `0003_voice_checks`, `0004_speech_settings` |
 | `ml/` | `manager` (background loading, status, thread pool), `vad`, `voiceprint` (ECAPA), `spoof` + `aasist_net` (AASIST), `denoise` (DeepFilterNet), `audio` |
 
 ### Web source layout (`apps/web/src`)
@@ -37,11 +37,11 @@ Monorepo with npm workspaces. `npm run dev` runs the API on `:8787` and Vite on 
 | `pages/Landing.tsx`, `Join.tsx`, `Exam.tsx`, `VoiceSetup.tsx`, `Study.tsx` | Student-facing pages (`VoiceSetup`: consent and voiceprint recording) |
 | `pages/teacher/` | Auth, Dashboard, Students, Papers, PaperEditor, Exams, ExamNew, ExamLive, Review |
 | `exam/controller.ts` | Exam session controller (speech → commands → model → log) |
-| `exam/model.ts` | Answer document editor model |
+| `exam/model.ts` | Answer document editor model, with a cursor per question and spoken landmarks |
 | `exam/parser.ts` | Rule-based command parser (English and Hindi) |
 | `lib/audio/` | Mic capture, Silero VAD segmenter (`silero.ts`, falls back to the volume segmenter), enrolment recording, WAV encoding |
 | `lib/integrity.ts` | Hash-chained log, sync to the witness |
-| `lib/speech.ts` | STT/TTS calls |
+| `lib/speech.ts` | STT/TTS calls; applies the student's pace and voice |
 | `lib/api.ts` | API client |
 | `lib/api-types.ts`, `openapi.json` | Generated from FastAPI's OpenAPI schema (`npm run gen:api`) |
 | `lib/api-compat.ts` | Compile-time check that server types fit the contract types |
@@ -58,21 +58,21 @@ Monorepo with npm workspaces. `npm run dev` runs the API on `:8787` and Vite on 
 - Exams: `GET /exams`, `POST /exams`, `GET /exams/{id}`, `POST /exams/{id}/status`, `DELETE /exams/{id}`, `GET /exams/{id}/candidates`, `GET /exams/{id}/live` (SSE)
 - Review: `GET /sessions/{id}`, `GET /sessions/{id}/audio/{audioHash}`, `GET /sessions/{id}/braille`
 
-**Candidate** (`/api/candidate`, candidate cookie): `POST /join`, `GET /session`, `POST /leave`, `POST /log`, `POST /audio`, `POST /snapshot`, `POST /submit`, `POST /stt` (stores the clip and transcript, returns `transcriptId`), `POST /ai/command`, `POST /ai/formula` (takes `transcriptId`), `POST /ai/unsure`, `POST /voice/consent`, `POST /voice/enrol`
+**Candidate** (`/api/candidate`, candidate cookie): `POST /join`, `GET /session`, `POST /leave`, `POST /log`, `POST /audio`, `POST /snapshot`, `POST /submit`, `POST /stt` (stores the clip and transcript, returns `transcriptId`), `POST /ai/command`, `POST /ai/formula` (takes `transcriptId`), `POST /ai/unsure`, `POST /voice/consent`, `POST /voice/enrol`, `POST /voice/settings` (pace, speaker, verbosity)
 
-**Public** (`/api`): `GET /health` (includes each model's status), `POST /speech` (TTS with disk cache), `POST /study/stt`, `POST /study/cleanup`
+**Public** (`/api`): `GET /health` (includes each model's status), `POST /speech` (TTS with pace and speaker; disk cache keyed by model, speaker, pace, language and text), `POST /study/stt`, `POST /study/cleanup`
 
 Errors are always `{ "error": "..." }`. Validation errors are 400 with `field: message`. Rate limits apply to login, signup, join, AI, speech and study.
 
 ## Database tables
 
-`teachers`, `auth_tokens`, `students` (unique roll number per teacher via `roll_number_key`), `papers`, `paper_imports`, `rule_profiles`, `exams` (holds `paper_snapshot`, a copy of the paper at creation), `exam_sessions`, `log_entries` (primary key `session_id + seq`), `audio_clips`, `transcripts` (what the server heard: kind, audio fingerprint, encrypted text, source transcript for formulas, clip seconds, voice similarity, spoof score). Students also hold voice consent (answer, time, wording version) and an encrypted voiceprint.
+`teachers`, `auth_tokens`, `students` (unique roll number per teacher via `roll_number_key`), `papers`, `paper_imports`, `rule_profiles`, `exams` (holds `paper_snapshot`, a copy of the paper at creation), `exam_sessions`, `log_entries` (primary key `session_id + seq`), `audio_clips`, `transcripts` (what the server heard: kind, audio fingerprint, encrypted text, source transcript for formulas, clip seconds, voice similarity, spoof score). Students also hold voice consent (answer, time, wording version), an encrypted voiceprint, and speech settings (`tts_pace`, `tts_speaker`, `verbosity`).
 
 SQLite by default; Postgres via `DATABASE_URL` (migration verified on Postgres 18.3).
 
 ## Integrity design
 
-- Every change in the editor becomes a **LogEntry**: `sessionId, seq, op, sentenceId, textHash, audioHash, source, detail, clientTime, prevHash, entryHash`, plus `transcriptId` for spoken changes (hashed only when present).
+- Every change in the editor becomes a **LogEntry**: `sessionId, seq, op, sentenceId, textHash, audioHash, source, detail, clientTime, prevHash, entryHash`, plus `transcriptId` for spoken changes and `layoutHash` for structural changes (each hashed only when present).
 - `entryHash = sha256(canonicalJson(entry without entryHash))`, and `prevHash` links to the previous entry, forming a chain.
 - Text is normalised (NFC, single spaces, trimmed) before hashing. Canonical JSON uses sorted keys and the same number/escape formatting as JS `JSON.stringify`.
 - TypeScript and Python must hash identically. `packages/contracts/test-vectors.json` (English, Hindi, combining accents, NBSP/ideographic/BOM spaces, control characters, U+2028/9, Braille) is checked by both test suites.
@@ -85,12 +85,14 @@ SQLite by default; Postgres via `DATABASE_URL` (migration verified on Postgres 1
 
 - **Voice checks (Phase 3).** With the student's consent, a 30-second enrolment gives an encrypted ECAPA voiceprint. Every clip is scored during transcription: similarity to the voiceprint (flag "check voice" below 0.30) and AASIST spoof probability (flag "possible recording" at 0.90 or above). Flags show per sentence in the review and as a live count for the invigilator. They **never** change verification. Details and measurements: [04-phase-3-ml-models.md](04-phase-3-ml-models.md).
 
+- **Order witnessing (Phase 4).** Every `insert`, `replace`, `delete` and the new `move` op carries `layoutHash`: the hash of the answer's structure after the change (per question, its non-empty paragraphs as lists of sentence ids). `move` logs a change of order with no change of words (no `textHash`, no attestation needed). The witness refuses structural entries without a layout. Verification compares the submitted document's layout with the latest witnessed one: `layout` is `ok`, `modified` (verification fails) or `unchecked` (chains from before Phase 4, which still verify). Details: [05-phase-4-voice-cursor.md](05-phase-4-voice-cursor.md).
+
 ## AI (all Sarvam, one key)
 
 | Use | Model / endpoint |
 | --- | --- |
 | Speech-to-text | `saaras:v4`, modes verbatim/transcribe, `keyterms`, word timestamps (no confidence scores) |
-| Text-to-speech | `bulbul:v3`, speaker `shubh`, mp3 |
+| Text-to-speech | `bulbul:v3`, speaker `shubh` by default (37 voices, student's choice), pace 0.5–2.0, mp3 |
 | Language model | `sarvam-105b` via `/v2/chat/completions`, strict `json_schema`, `reasoning_effort: low` |
 | Document reading | `/doc-ai/v1/job/parse`, then poll status, then results |
 
@@ -108,7 +110,7 @@ The AI only ever returns an `EditAction`; code decides whether to apply it.
 
 ## Student features
 
-Join with code and roll number; hold Space (or a USB button/pedal sending F13) for commands, in English and Hindi: delete that, undo, new paragraph, replace X with Y, spell letter by letter, read my answer/question, next question, question N, formula (read back, then confirm), check words, time left, where am I, help, submit then yes. Hindi and mixed answers; rendered formulas; autosave and recovery; server timer; study mode at `/study`; larger text, high contrast, light/dark theme.
+Join with code and roll number; hold Space (or a USB button/pedal sending F13) for commands, in English and Hindi: delete that, undo, new paragraph, replace X with Y, spell letter by letter, read my answer/question, next question, question N, formula (read back, then confirm), check words, time left, where am I, help, submit then yes. Hindi and mixed answers; rendered formulas; autosave and recovery; server timer; cursor editing (go to sentence / paragraph N, start, end, next, previous; read from here; insert after this; move this sentence up / down; delete or read sentence / paragraph N) with spoken landmarks; voice settings (speak faster / slower, change voice, be brief / detailed), saved per student; study mode at `/study`; larger text, high contrast, light/dark theme.
 
 ## Teacher features
 
@@ -118,7 +120,7 @@ Accounts; roster with roll number, language, access needs and voice profile; pap
 
 | Command | What |
 | --- | --- |
-| `npm test` | 85 tests: API pytest 69, contracts 9, web 7 |
+| `npm test` | 130 tests: API pytest 98, contracts 10, web 22 |
 | `npm run typecheck` | TypeScript including `api-compat.ts` |
 | `npm run lint:api` | ruff |
 | `npm run gen:api` | Regenerate web types from OpenAPI |

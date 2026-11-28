@@ -49,6 +49,8 @@ Join with code and roll number, press **Start** and speak. Hold **Space** (or a 
 - read my answer, read the question, next question, question two
 - check words (the AI flags likely mishearings)
 - how much time is left, where am I, help
+- go to sentence 3, go to paragraph 2, next / previous sentence, read from here, insert after this, move this sentence up / down (Lekhak says where you are after every move)
+- speak faster / slower, change voice, be brief / detailed (remembered for the next exam)
 - submit, then yes
 
 If a command isn't recognised, or a word was misheard ("replace **Agba** with Aurangzeb"), the server's AI resolves it against the actual answer. It can never add words the student didn't say.
@@ -62,6 +64,7 @@ If a command isn't recognised, or a word was misheard ("replace **Agba** with Au
 - Verification replays the **server's** copy and hashes the submitted text. Editing the answer on the laptop and recomputing every local fingerprint still fails. Try it with the **Tamper (demo)** button on `/exam?demo`.
 - **The server records what it heard.** `/api/candidate/stt` keeps each clip and its transcript. Every spoken change in the log carries the server's `transcriptId`, and verification checks each sentence's words against the server's transcripts. Each sentence is labelled spoken, voice edit or typed; words the server never heard are flagged.
 - **Voice checks (Phase 3).** With the student's consent (a screen shown and read aloud), a 30-second recording gives an encrypted voiceprint; the recording itself isn't kept. Each spoken clip is scored against it (SpeechBrain ECAPA) and for signs of a recording or computer voice (AASIST). Flags appear per sentence in the review and live for the invigilator. They never block the student or fail verification.
+- **Order is witnessed (Phase 4).** Each change also carries a fingerprint of the answer's structure (which sentence is in which paragraph, in which order), and moves are logged. Rearranging genuine sentences on the laptop fails verification.
 - Audio clips and transcripts are **encrypted at rest** (AES-256-GCM), as are the answers. Only the owning teacher can play the audio.
 - With a locked screen, leaving full screen or switching tabs is written into the chain.
 - The AI only ever returns an `EditAction`. Server code checks that replacement words come from the student's own speech, and resolves misheard words by sound against the real answer.
@@ -79,4 +82,4 @@ If a command isn't recognised, or a word was misheard ("replace **Agba** with Au
 
 ## Status
 
-See [`TASKS.md`](TASKS.md). Phases 0–2 are done and Phase 3 mostly: the FastAPI backend replaces the old Node server, the server attests every transcript, and voice checks (voiceprint, anti-spoofing, browser VAD) are in. The implementation record is in [`docs/implementation/`](docs/implementation/README.md).
+See [`TASKS.md`](TASKS.md). Phases 0–2 and 4 are done and Phase 3 mostly: the FastAPI backend replaces the old Node server, the server attests every transcript, voice checks (voiceprint, anti-spoofing, browser VAD) are in, and students can edit anywhere in the answer by voice with spoken landmarks, with sentence order witnessed. The implementation record is in [`docs/implementation/`](docs/implementation/README.md).

@@ -23,11 +23,14 @@ async def speech(body: SpeechRequest, request: Request, state: State, store: Sto
     if not await is_signed_in(request, store):
         rate_limit(state.public_limiter, f"speech:{client_ip(request)}")
     settings = state.settings
-    key = sha256_hex(f"{settings.sarvam_tts_model}|{settings.sarvam_tts_speaker}|{body.language}|{body.text}")
+    speaker = body.speaker or settings.sarvam_tts_speaker
+    pace = body.pace or 1.0
+    # The cache key names everything that changes the audio, so a faster or different voice is never served stale.
+    key = sha256_hex(f"{settings.sarvam_tts_model}|{speaker}|{pace:g}|{body.language}|{body.text}")
     file = settings.data_dir / "tts-cache" / f"{key}.mp3"
     audio = await read_bytes(file)
     if audio is None:
-        audio = await state.sarvam.tts(body.text, body.language)
+        audio = await state.sarvam.tts(body.text, body.language, pace=pace, speaker=speaker)
         await write_once(file, audio)
     return Response(audio, media_type="audio/mpeg", headers={"cache-control": "private, max-age=86400"})
 

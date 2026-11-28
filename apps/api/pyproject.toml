@@ -48,7 +48,8 @@ dev = [
     "ruff>=0.7",
 ]
 ml = [
-    "deepfilternet>=0.5.6",
+    # No Windows wheels (its Rust core needs cargo to build); off by default anyway (TASKS 3.3).
+    "deepfilternet>=0.5.6; sys_platform != 'win32'",
     "numpy",
     "silero-vad>=6.3",
     "soundfile>=0.14.0",

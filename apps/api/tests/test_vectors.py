@@ -13,7 +13,9 @@ from lekhak_api.services.hashing import (
     canonical_json,
     check_chain,
     compute_entry_hash,
+    hash_layout,
     hash_text,
+    layout_of,
     normalize_text,
     sha256_hex,
 )
@@ -49,3 +51,10 @@ def test_tampered_chain_is_detected():
 def test_braille(case):
     assert to_braille(case["text"]) == case["braille"]
     assert to_brf(case["braille"]) == case["brf"]
+
+
+@pytest.mark.parametrize("case", VECTORS["layouts"], ids=lambda c: c["canonical"][:30])
+def test_answer_layout(case):
+    """Phase 4: the answer's structure (order witnessing) fingerprints identically in both languages."""
+    assert canonical_json(layout_of(case["document"])) == case["canonical"]
+    assert hash_layout(case["document"]) == case["hash"]

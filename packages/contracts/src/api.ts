@@ -154,6 +154,31 @@ export const VoiceProfile = z.object({
 });
 export type VoiceProfile = z.infer<typeof VoiceProfile>;
 
+/**
+ * Sarvam bulbul:v3 voices (checked against the live API on 28 Nov 2026). "change voice" steps
+ * through VOICE_CHOICES; the server accepts any of TTS_SPEAKERS.
+ */
+export const TTS_SPEAKERS = [
+  'shubh', 'aditya', 'ritu', 'priya', 'neha', 'rahul', 'pooja', 'rohan', 'simran', 'kavya', 'amit', 'dev', 'ishita',
+  'shreya', 'ratan', 'varun', 'manan', 'sumit', 'roopa', 'kabir', 'aayan', 'ashutosh', 'advait', 'anand', 'tanya',
+  'tarun', 'sunny', 'mani', 'gokul', 'vijay', 'shruti', 'suhani', 'mohit', 'kavitha', 'rehan', 'soham', 'rupali',
+] as const;
+export const TtsSpeaker = z.enum(TTS_SPEAKERS);
+export const VOICE_CHOICES = ['shubh', 'priya', 'aditya', 'ritu', 'rahul', 'neha'] as const;
+/** Sarvam's allowed pace range for bulbul:v3. */
+export const PACE_MIN = 0.5;
+export const PACE_MAX = 2;
+
+/** How the exam speaks to this student (TASKS 4.5), saved on the student so it follows them to every exam. */
+export const SpeechSettings = z.object({
+  pace: z.number().min(PACE_MIN).max(PACE_MAX),
+  /** Null: the server's default voice. */
+  speaker: TtsSpeaker.nullable(),
+  verbosity: z.enum(['brief', 'normal', 'detailed']),
+});
+export type SpeechSettings = z.infer<typeof SpeechSettings>;
+export const DEFAULT_SPEECH: SpeechSettings = { pace: 1, speaker: null, verbosity: 'normal' };
+
 export const CandidateSession = z.object({
   sessionId: z.string(),
   exam: z.object({ id: z.string(), title: z.string(), rules: ExamRules, status: ExamStatus }),
@@ -169,6 +194,7 @@ export const CandidateSession = z.object({
   /** The server's copy of the chain, so a recovering client continues it exactly. */
   chain: z.array(WitnessRecord),
   voice: VoiceSetup,
+  speech: SpeechSettings,
 });
 export type CandidateSession = z.infer<typeof CandidateSession>;
 
@@ -242,5 +268,10 @@ export const UnsureWord = z.object({ sentenceId: z.string(), word: z.string(), r
 export type UnsureWord = z.infer<typeof UnsureWord>;
 
 export const CleanupRequest = z.object({ text: z.string().min(1).max(8000), language: Language });
-export const SpeechRequest = z.object({ text: z.string().min(1).max(2500), language: Language });
+export const SpeechRequest = z.object({
+  text: z.string().min(1).max(2500),
+  language: Language,
+  pace: z.number().min(PACE_MIN).max(PACE_MAX).nullish(),
+  speaker: TtsSpeaker.nullish(),
+});
 export type SpeechRequest = z.infer<typeof SpeechRequest>;

@@ -7,7 +7,7 @@ that verification flags that, while honest dictation, voice edits, formulas and 
 import httpx
 
 from lekhak_api.services import attest
-from lekhak_api.services.hashing import GENESIS_HASH, compute_entry_hash, hash_text, sha256_hex
+from lekhak_api.services.hashing import GENESIS_HASH, compute_entry_hash, hash_layout, hash_text, sha256_hex
 from tests.conftest import FakeSarvam
 from tests.test_exam_flow import join, open_exam, signup, speak
 
@@ -20,6 +20,8 @@ class Writer:
         self.session_id = session_id
         self.chain: list[dict] = []
         self.sentences: dict[str, tuple[str, str]] = {}  # id -> (text, kind)
+        #: The answer's paragraphs (question 1), each a list of sentence ids in order.
+        self.paragraphs: list[list[str]] = [[]]
 
     def seal(self, **fields) -> dict:
         entry = {
@@ -47,12 +49,27 @@ class Writer:
         assert (await self.send(op="session_start", source="system")).status_code == 201
 
     async def write(self, op: str, sentence_id: str, text: str, *, kind: str = "text", **fields) -> httpx.Response:
+        before = ([list(p) for p in self.paragraphs], dict(self.sentences))
+        self.sentences[sentence_id] = (text, kind)
+        if not any(sentence_id in p for p in self.paragraphs):
+            self.paragraphs[-1].append(sentence_id)
+        fields.setdefault("layoutHash", hash_layout(self.document()))
         r = await self.send(op=op, sentenceId=sentence_id, textHash=hash_text(text), **fields)
-        if r.status_code == 201:
-            self.sentences[sentence_id] = (text, kind)
+        if r.status_code != 201:
+            self.paragraphs, self.sentences = before
         return r
 
-    def document(self) -> dict:
+    async def move(self, paragraphs: list[list[str]], sentence_id: str | None = None, **fields) -> httpx.Response:
+        """Reorders the answer (a voice command: no text changes) and logs the new structure."""
+        before = self.paragraphs
+        self.paragraphs = [list(p) for p in paragraphs]
+        fields.setdefault("layoutHash", hash_layout(self.document()))
+        r = await self.send(op="move", sentenceId=sentence_id, source="command", **fields)
+        if r.status_code != 201:
+            self.paragraphs = before
+        return r
+
+    def document(self, paragraphs: list[list[str]] | None = None) -> dict:
         return {
             "sessionId": self.session_id,
             "paperId": "p",
@@ -64,20 +81,30 @@ class Writer:
                     "number": 1,
                     "paragraphs": [
                         {
-                            "id": "q1-p1",
+                            "id": f"q1-p{n + 1}",
                             "sentences": [
-                                {"id": i, "text": t, "kind": k, "source": "voice", "audioId": None}
-                                for i, (t, k) in self.sentences.items()
+                                {
+                                    "id": i,
+                                    "text": self.sentences[i][0],
+                                    "kind": self.sentences[i][1],
+                                    "source": "voice",
+                                    "audioId": None,
+                                }
+                                for i in ids
                             ],
                         }
+                        for n, ids in enumerate(paragraphs if paragraphs is not None else self.paragraphs)
                     ],
                 }
             ],
         }
 
-    async def submit(self) -> None:
-        r = await self.client.post("/api/candidate/submit", json={"document": self.document(), "chain": self.chain})
+    async def submit(self, document: dict | None = None) -> httpx.Response:
+        r = await self.client.post(
+            "/api/candidate/submit", json={"document": document or self.document(), "chain": self.chain}
+        )
         assert r.status_code == 200, r.text
+        return r
 
 
 async def sitting(new_client, email: str = "teacher@example.com", **rules):

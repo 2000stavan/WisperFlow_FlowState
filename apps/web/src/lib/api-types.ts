@@ -503,6 +503,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/candidate/voice/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Speech Settings Update
+         * @description Speak faster / slower, change voice, be brief (TASKS 4.5): saved on the student, so every exam starts with them.
+         */
+        post: operations["speech_settings_update_api_candidate_voice_settings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/candidate/voice/enrol": {
         parameters: {
             query?: never;
@@ -780,6 +800,7 @@ export interface components {
             /** Chain */
             chain: components["schemas"]["WitnessRecord"][];
             voice: components["schemas"]["VoiceSetup"];
+            speech: components["schemas"]["SpeechSettings-Output"];
         };
         /** CandidateStatus */
         CandidateStatus: {
@@ -845,7 +866,7 @@ export interface components {
         /** CommandOutcome */
         CommandOutcome: {
             /** Action */
-            action: (components["schemas"]["DeleteAction"] | components["schemas"]["ReplaceAction"] | components["schemas"]["SpellAction"] | components["schemas"]["FormulaAction"] | components["schemas"]["ReadAction"] | components["schemas"]["GoToQuestionAction"] | components["schemas"]["SimpleAction"]) | null;
+            action: (components["schemas"]["DeleteAction"] | components["schemas"]["ReplaceAction"] | components["schemas"]["SpellAction"] | components["schemas"]["FormulaAction"] | components["schemas"]["ReadAction"] | components["schemas"]["GoToQuestionAction"] | components["schemas"]["SimpleAction"] | components["schemas"]["GoToSentenceAction"] | components["schemas"]["GoToParagraphAction"] | components["schemas"]["GoToAction"] | components["schemas"]["MoveSentenceAction"] | components["schemas"]["SetVoiceAction"]) | null;
             /** Say */
             say: string | null;
         };
@@ -982,6 +1003,41 @@ export interface components {
             /** Readback */
             readBack: string;
         };
+        /** GoToAction */
+        GoToAction: {
+            /**
+             * Type
+             * @default action
+             * @constant
+             */
+            type: "action";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "go_to";
+            /**
+             * Place
+             * @enum {string}
+             */
+            place: "start" | "end" | "next" | "previous";
+        };
+        /** GoToParagraphAction */
+        GoToParagraphAction: {
+            /**
+             * Type
+             * @default action
+             * @constant
+             */
+            type: "action";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "go_to_paragraph";
+            /** Number */
+            number: number;
+        };
         /** GoToQuestionAction */
         GoToQuestionAction: {
             /**
@@ -997,6 +1053,27 @@ export interface components {
             action: "go_to_question";
             /** Number */
             number: number;
+        };
+        /**
+         * GoToSentenceAction
+         * @description Sentence N of the current paragraph, or of paragraph `paragraph` when given.
+         */
+        GoToSentenceAction: {
+            /**
+             * Type
+             * @default action
+             * @constant
+             */
+            type: "action";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "go_to_sentence";
+            /** Number */
+            number: number;
+            /** Paragraph */
+            paragraph: number | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1033,7 +1110,7 @@ export interface components {
              * Op
              * @enum {string}
              */
-            op: "session_start" | "insert" | "replace" | "delete" | "event" | "submit";
+            op: "session_start" | "insert" | "replace" | "delete" | "event" | "submit" | "move";
             /** Sentenceid */
             sentenceId: string | null;
             /** Texthash */
@@ -1055,6 +1132,8 @@ export interface components {
             entryHash: string;
             /** Transcriptid */
             transcriptId?: string | null;
+            /** Layouthash */
+            layoutHash?: string | null;
         };
         /** LogEntry */
         "LogEntry-Output": {
@@ -1066,7 +1145,7 @@ export interface components {
              * Op
              * @enum {string}
              */
-            op: "session_start" | "insert" | "replace" | "delete" | "event" | "submit";
+            op: "session_start" | "insert" | "replace" | "delete" | "event" | "submit" | "move";
             /** Sentenceid */
             sentenceId: string | null;
             /** Texthash */
@@ -1088,6 +1167,8 @@ export interface components {
             entryHash: string;
             /** Transcriptid */
             transcriptId: string | null;
+            /** Layouthash */
+            layoutHash: string | null;
         };
         /** LoginRequest */
         LoginRequest: {
@@ -1107,6 +1188,25 @@ export interface components {
             error: string | null;
             /** Description */
             description: string;
+        };
+        /** MoveSentenceAction */
+        MoveSentenceAction: {
+            /**
+             * Type
+             * @default action
+             * @constant
+             */
+            type: "action";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "move_sentence";
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "up" | "down";
         };
         /** Ok */
         Ok: {
@@ -1455,6 +1555,25 @@ export interface components {
             audio: components["schemas"]["AudioInfo"][];
             voiceProfile: components["schemas"]["VoiceProfile"];
         };
+        /** SetVoiceAction */
+        SetVoiceAction: {
+            /**
+             * Type
+             * @default action
+             * @constant
+             */
+            type: "action";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "set_voice";
+            /**
+             * Change
+             * @enum {string}
+             */
+            change: "faster" | "slower" | "reset_speed" | "next_voice" | "brief" | "normal" | "detailed";
+        };
         /** SignupRequest */
         SignupRequest: {
             /** Name */
@@ -1478,7 +1597,7 @@ export interface components {
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
-            action: "cancel" | "check_unsure" | "confirm" | "help" | "new_paragraph" | "next_question" | "previous_question" | "read_question" | "submit" | "time_left" | "undo" | "where_am_i";
+            action: "cancel" | "check_unsure" | "confirm" | "help" | "insert_after_this" | "new_paragraph" | "next_question" | "previous_question" | "read_from_here" | "read_question" | "submit" | "time_left" | "undo" | "where_am_i";
         };
         /** SnapshotRequest */
         SnapshotRequest: {
@@ -1493,6 +1612,48 @@ export interface components {
              * @enum {string}
              */
             language: "en-IN" | "hi-IN" | "mr-IN" | "bn-IN" | "gu-IN" | "kn-IN" | "ml-IN" | "od-IN" | "pa-IN" | "ta-IN" | "te-IN";
+            /** Pace */
+            pace?: number | null;
+            /** Speaker */
+            speaker?: ("shubh" | "aditya" | "ritu" | "priya" | "neha" | "rahul" | "pooja" | "rohan" | "simran" | "kavya" | "amit" | "dev" | "ishita" | "shreya" | "ratan" | "varun" | "manan" | "sumit" | "roopa" | "kabir" | "aayan" | "ashutosh" | "advait" | "anand" | "tanya" | "tarun" | "sunny" | "mani" | "gokul" | "vijay" | "shruti" | "suhani" | "mohit" | "kavitha" | "rehan" | "soham" | "rupali") | null;
+        };
+        /**
+         * SpeechSettings
+         * @description How the exam speaks to this student (TASKS 4.5); saved on the student.
+         */
+        "SpeechSettings-Input": {
+            /**
+             * Pace
+             * @default 1
+             */
+            pace: number;
+            /** Speaker */
+            speaker?: ("shubh" | "aditya" | "ritu" | "priya" | "neha" | "rahul" | "pooja" | "rohan" | "simran" | "kavya" | "amit" | "dev" | "ishita" | "shreya" | "ratan" | "varun" | "manan" | "sumit" | "roopa" | "kabir" | "aayan" | "ashutosh" | "advait" | "anand" | "tanya" | "tarun" | "sunny" | "mani" | "gokul" | "vijay" | "shruti" | "suhani" | "mohit" | "kavitha" | "rehan" | "soham" | "rupali") | null;
+            /**
+             * Verbosity
+             * @default normal
+             * @enum {string}
+             */
+            verbosity: "brief" | "normal" | "detailed";
+        };
+        /**
+         * SpeechSettings
+         * @description How the exam speaks to this student (TASKS 4.5); saved on the student.
+         */
+        "SpeechSettings-Output": {
+            /**
+             * Pace
+             * @default 1
+             */
+            pace: number;
+            /** Speaker */
+            speaker: ("shubh" | "aditya" | "ritu" | "priya" | "neha" | "rahul" | "pooja" | "rohan" | "simran" | "kavya" | "amit" | "dev" | "ishita" | "shreya" | "ratan" | "varun" | "manan" | "sumit" | "roopa" | "kabir" | "aayan" | "ashutosh" | "advait" | "anand" | "tanya" | "tarun" | "sunny" | "mani" | "gokul" | "vijay" | "shruti" | "suhani" | "mohit" | "kavitha" | "rehan" | "soham" | "rupali") | null;
+            /**
+             * Verbosity
+             * @default normal
+             * @enum {string}
+             */
+            verbosity: "brief" | "normal" | "detailed";
         };
         /** SpellAction */
         SpellAction: {
@@ -1656,6 +1817,12 @@ export interface components {
             entries: number;
             /** Sentences */
             sentences: components["schemas"]["SentenceVerdict"][];
+            /**
+             * Layout
+             * @default unchecked
+             * @enum {string}
+             */
+            layout: "ok" | "modified" | "unchecked";
             /** Chaindivergesat */
             chainDivergesAt: number | null;
             /** Checkedat */
@@ -2783,6 +2950,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VoiceSetup"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    speech_settings_update_api_candidate_voice_settings_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpeechSettings-Input"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeechSettings-Output"];
                 };
             };
             /** @description Validation Error */

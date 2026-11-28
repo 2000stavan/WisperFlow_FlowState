@@ -27,6 +27,14 @@
 | 28 Nov 2026 | Score clips while Sarvam transcribes | Runs in parallel on the model threads, so voice checks add no waiting |
 | 28 Nov 2026 | Bundle the VAD model and ONNX runtime, no CDN | Exam halls may be offline |
 | 28 Nov 2026 | Models load in the background; features skip checks until ready | The API must start instantly and never wait on a download |
+| 28 Nov 2026 | Witness order with a whole-answer layout hash on every structural entry | One hash covers every kind of reorder (move, split, insert in the middle) and verification is a single comparison; per-sentence position fields would need replay logic in both languages |
+| 28 Nov 2026 | A new `move` op for order-only changes, with no text hash and no transcript | No words change, so there is nothing to attest; the change still has to be in the chain |
+| 28 Nov 2026 | Empty paragraphs are not part of the layout | "New paragraph" then nothing would otherwise make a log entry for no visible change |
+| 28 Nov 2026 | Chains without layout hashes report order "unchecked" and still verify | Stored chains from before Phase 4 must keep verifying |
+| 28 Nov 2026 | "Delete that" means the sentence at the cursor | With a cursor, "that" is where the student is, not the end of the answer |
+| 28 Nov 2026 | Spoken landmarks in English only, for now | Hindi wording needs a native speaker to check; commands are already parsed in both |
+| 28 Nov 2026 | "Change voice" cycles six voices; the API accepts all 37 | A spoken list of 37 is unusable; six clear voices covers male and female choices |
+| 28 Nov 2026 | Speech settings saved on the student, not the session | The same student needs the same voice in every exam |
 
 ## Still to decide
 
@@ -52,6 +60,10 @@
 - **Hugging Face downloads can stall.** Plain `curl -C -` with retries was more reliable than the hub client here.
 - **Focus the button the spoken instructions refer to.** The consent screen first focused its heading, so "press Enter to agree" did nothing.
 - **Test with real speech where possible.** Generating a voice with `/api/speech` and sending it back through `/stt` exercises real Sarvam transcription without a microphone.
+- **Words are not the whole answer.** Fingerprinting each sentence's text missed its position; a reorder of genuine sentences verified. Ask what the attacker can change that the hash doesn't cover.
+- **Windows needs its own checks.** `chmod 600` does nothing there (use an ACL), SpeechBrain's symlinks need Developer Mode (copy instead), some packages have no wheel (platform marker), and `uvicorn --reload` must not watch `.venv`.
+- **Cache keys must include every input.** The TTS cache keyed on text alone would have replayed normal-speed audio after "speak faster".
+- **Check a vendor's current parameter list.** bulbul:v3 rejects the bulbul:v2 speaker names; probing the live API settled the list.
 
 ## Rules we follow
 

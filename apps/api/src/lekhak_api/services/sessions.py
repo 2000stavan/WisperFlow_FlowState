@@ -11,6 +11,7 @@ from ..schemas import (
     CandidateStatus,
     CandidateStudent,
     LiveCandidate,
+    SpeechSettings,
     VerifyResult,
 )
 from ..security import decrypt_json, now_iso, parse_iso
@@ -86,4 +87,13 @@ async def candidate_session(
         document=document_of(key, session),
         chain=[record_model(r) for r in await store.records(session.id)],
         voice=setup_for(ml, student),
+        speech=speech_settings(student),
+    )
+
+
+def speech_settings(student: StudentRow) -> SpeechSettings:
+    return SpeechSettings(
+        pace=student.tts_pace or 1.0,
+        speaker=student.tts_speaker,
+        verbosity=student.verbosity or "normal",  # type: ignore[arg-type]
     )

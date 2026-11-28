@@ -1,4 +1,4 @@
-import type { Language } from '@lekhak/contracts';
+import type { Language, SpeechSettings } from '@lekhak/contracts';
 import { api } from './api';
 
 /**
@@ -7,6 +7,13 @@ import { api } from './api';
  */
 
 let current: { audio: HTMLAudioElement; done: () => void } | null = null;
+
+/** The student's pace and voice (TASKS 4.5). Set by the exam from the student's saved settings. */
+let studentVoice: Pick<SpeechSettings, 'pace' | 'speaker'> = { pace: 1, speaker: null };
+
+export function setVoice(settings: Pick<SpeechSettings, 'pace' | 'speaker'>): void {
+  studentVoice = { pace: settings.pace, speaker: settings.speaker };
+}
 
 export function stopSpeaking(): void {
   if (current) {
@@ -22,7 +29,12 @@ export async function speak(text: string, language: Language = 'en-IN'): Promise
   if (!clean) return;
   stopSpeaking();
   try {
-    const response = await api.post<Response>('/api/speech', { text: clean.slice(0, 2500), language });
+    const response = await api.post<Response>('/api/speech', {
+      text: clean.slice(0, 2500),
+      language,
+      ...(studentVoice.pace !== 1 ? { pace: studentVoice.pace } : {}),
+      ...(studentVoice.speaker ? { speaker: studentVoice.speaker } : {}),
+    });
     const url = URL.createObjectURL(await response.blob());
     const audio = new Audio(url);
     await new Promise<void>((resolve) => {
@@ -46,9 +58,10 @@ function browserSpeak(text: string, language: string): Promise<void> {
   return new Promise((resolve) => {
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = language;
+    utterance.rate = studentVoice.pace;
     const voice = window.speechSynthesis.getVoices().find((v) => v.lang === language || v.lang.startsWith(language.slice(0, 2)));
     if (voice) utterance.voice = voice;
-    const timer = setTimeout(resolve, 2_000 + text.length * 90);
+    const timer = setTimeout(resolve, 2_000 + (text.length * 90) / studentVoice.pace);
     utterance.onend = utterance.onerror = () => {
       clearTimeout(timer);
       resolve();

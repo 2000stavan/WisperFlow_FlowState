@@ -59,6 +59,8 @@ npm run gen:api    # regenerate web types after changing API schemas
   - formula *x squared…* (read back, then confirm)
   - check words, how much time is left, help
   - submit, then yes
+  - **Moving around (Phase 4):** go to sentence 3, go to paragraph 2, go to the start / end, next / previous sentence, read from here, read sentence 2, read paragraph 1, insert after this, move this sentence up / down, delete sentence 3 / paragraph 2. After every move Lekhak says where you are: "Paragraph 2, sentence 3 of 4." Dictation goes in at the cursor.
+  - **Voice settings:** speak faster / slower / normal speed, change voice, be brief / normal / detailed. Saved for the student's next exam.
 - If a command isn't recognised or a word was misheard, the **AI fallback** resolves it against the actual answer ("replace **Agba** with Aurangzeb" fixes "Akbar"). Code checks the result, so the AI can never add words the student didn't say.
 - **Hindi answers** (and mixed Hindi–English), and **formulas** rendered properly.
 - Autosave and recovery on any device; server-side timer.
@@ -70,6 +72,7 @@ npm run gen:api    # regenerate web types after changing API schemas
 - Editing the answer on the laptop, **even after recomputing every local fingerprint**, is still caught. Demo it with the **Tamper** button on `/exam?demo`.
 - **The server records what it heard.** Every spoken change points at the server's own transcript of that audio, and verification checks each sentence's words against it. The review page labels each sentence spoken, edited by voice, or typed, and flags words the server never heard.
 - **Voice checks (with consent).** A 30-second voiceprint at the first exam; every spoken clip is checked against it and for signs of a recording or computer voice. Warnings appear per sentence in the review and live for the invigilator. They never block the student or fail verification.
+- **Order is witnessed too (Phase 4).** Every change carries a fingerprint of the answer's structure, and moves are logged. Rearranging genuine sentences on the laptop is caught.
 - **Smarter silence filter.** Silero VAD in the browser ignores fans, chairs and typing.
 - Audio and answers are encrypted on the server (AES-256-GCM); only the owning teacher can play the audio.
 
@@ -80,7 +83,7 @@ npm run gen:api    # regenerate web types after changing API schemas
 | Backend | **FastAPI** (Python 3.12, uv), SQLAlchemy and Alembic (SQLite by default, works with Postgres) |
 | Frontend | React and TypeScript (Vite) |
 | AI | All on **Sarvam**: speech-to-text (saaras:v4), voices (bulbul), language model (sarvam-105b), Vision |
-| Tests | 85: API 69, contracts 9, web 7 |
+| Tests | 130: API 98, contracts 10, web 22 |
 | Safety nets | Browser and server fingerprints are checked against shared test cases (`packages/contracts/test-vectors.json`); a type check fails if the API and frontend drift apart |
 
 ### Repo layout
@@ -97,8 +100,7 @@ npm run gen:api    # regenerate web types after changing API schemas
 | Phase | Work | Why it matters |
 | --- | --- | --- |
 | 3 (rest) | Second-voice detection (needs a Hugging Face token); test anti-spoofing with TTS played into a mic; noise removal failed its A/B and is off | Catches whispered help; confirms the recording check in a real room |
-| **4** | Editing anywhere in the answer ("go to sentence 2", "insert after this", reorder) | Biggest real gain for blind students |
-| 5 | Local Whisper alongside Sarvam: automatic unsure-word flags, **offline mode**, commands in Marathi and other languages | Works without internet; flags likely misheard words automatically |
+| **5** | Local Whisper alongside Sarvam: automatic unsure-word flags, **offline mode**, commands in Marathi and other languages | Works without internet; flags likely misheard words automatically |
 | 6 | Signed receipts plus a QR code on the answer sheet | A printed sheet can be verified by phone |
 | 7 | Invigilator tools: pause one student, announcements, roster import from a spreadsheet, results export, auto-submit, AI marking assistant | Makes it usable by a real school |
 | 8 | Privacy and security: auto-delete audio, per-session encryption keys, password reset, security headers | Required before storing voiceprints |

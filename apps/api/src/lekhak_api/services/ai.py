@@ -28,8 +28,11 @@ from .sarvam import Sarvam
 ACTIONS = (
     "delete", "replace", "spell", "write_formula", "new_paragraph", "undo", "read", "read_question",
     "go_to_question", "next_question", "previous_question", "where_am_i", "time_left", "check_unsure", "help",
-    "submit", "confirm", "cancel", "unknown",
+    "submit", "confirm", "cancel", "go_to_sentence", "go_to_paragraph", "go_to", "read_from_here",
+    "insert_after_this", "move_sentence", "set_voice", "unknown",
 )  # fmt: skip
+PLACES = ("start", "end", "next", "previous")
+VOICE_CHANGES = ("faster", "slower", "reset_speed", "next_voice", "brief", "normal", "detailed")
 
 _EDIT_ACTION = TypeAdapter(EditAction)
 
@@ -41,7 +44,20 @@ def _nullable(kind: str) -> dict:
 COMMAND_SCHEMA = {
     "type": "object",
     "additionalProperties": False,
-    "required": ["action", "target", "find", "replaceWith", "letters", "spoken", "number", "say"],
+    "required": [
+        "action",
+        "target",
+        "find",
+        "replaceWith",
+        "letters",
+        "spoken",
+        "number",
+        "paragraph",
+        "place",
+        "direction",
+        "change",
+        "say",
+    ],  # fmt: skip
     "properties": {
         "action": {"type": "string", "enum": list(ACTIONS)},
         "target": {"type": ["string", "null"], "enum": ["sentence", "paragraph", "answer", None]},
@@ -50,6 +66,10 @@ COMMAND_SCHEMA = {
         "letters": _nullable("string"),
         "spoken": _nullable("string"),
         "number": _nullable("integer"),
+        "paragraph": _nullable("integer"),
+        "place": {"type": ["string", "null"], "enum": [*PLACES, None]},
+        "direction": {"type": ["string", "null"], "enum": ["up", "down", None]},
+        "change": {"type": ["string", "null"], "enum": [*VOICE_CHANGES, None]},
         "say": _nullable("string"),
     },
 }
@@ -63,6 +83,10 @@ class _CommandJson(BaseModel):
     letters: str | None
     spoken: str | None
     number: int | None
+    paragraph: int | None = None
+    place: Literal[PLACES] | None = None  # type: ignore[valid-type]
+    direction: Literal["up", "down"] | None = None
+    change: Literal[VOICE_CHANGES] | None = None  # type: ignore[valid-type]
     say: str | None
 
 
@@ -207,6 +231,11 @@ class _Cleanup(BaseModel):
     text: str
 
 
+def _position(number: int | None) -> str:
+    """An EditTarget ref: a 1-based position, or the sentence or paragraph at the cursor."""
+    return str(number) if number and number > 0 else "this"
+
+
 class Ai:
     def __init__(self, sarvam: Sarvam):
         self.sarvam = sarvam
@@ -218,10 +247,14 @@ class Ai:
             [
                 "You turn a spoken exam command into one structured action for a voice scribe used by students who cannot write.",
                 "The command was transcribed by speech recognition and may contain misheard words. Commands may be in English, Hindi or Marathi.",
-                "Actions: delete (target sentence|paragraph), replace (find, replaceWith), spell (letters: the word spelled out, joined),",
-                "write_formula (spoken: the maths as said), new_paragraph, undo, read (target sentence|paragraph|answer), read_question,",
+                "Actions: delete (target sentence|paragraph; number: which one, or null for the one at the cursor), replace (find, replaceWith),",
+                "spell (letters: the word spelled out, joined), write_formula (spoken: the maths as said), new_paragraph, undo,",
+                "read (target sentence|paragraph|answer; number: which one, or null for the one at the cursor), read_question,",
                 "go_to_question (number), next_question, previous_question, where_am_i, time_left, check_unsure, help, submit,",
-                'confirm (yes), cancel (no). Use "unknown" if the command is unclear, with a short question in "say".',
+                "confirm (yes), cancel (no). Moving within the answer: go_to_sentence (number; paragraph if named),",
+                "go_to_paragraph (number), go_to (place: start|end|next|previous sentence), read_from_here, insert_after_this,",
+                "move_sentence (direction up|down). Voice: set_voice (change: faster|slower|reset_speed|next_voice|brief|normal|detailed).",
+                'Use "unknown" if the command is unclear, with a short question in "say".',
                 'Rules: NEVER write answer content. For replace, "find" must be copied EXACTLY from the answer below, character for character.',
                 'The command\'s words may be misheard (for example the student said "Akbar" but it was transcribed as "Agba"), so choose the',
                 'words IN THE ANSWER that sound most like what was said — never copy a word that is not in the answer; "replaceWith" must be',
@@ -275,12 +308,33 @@ class Ai:
                 return action(action="write_formula", spoken=spoken)
             case "delete":
                 kind = "paragraph" if result.target == "paragraph" else "sentence"
-                return action(action="delete", target={"kind": kind, "ref": "last"})
+                return action(action="delete", target={"kind": kind, "ref": _position(result.number)})
             case "read":
                 target = (
-                    {"kind": "answer"} if result.target in (None, "answer") else {"kind": result.target, "ref": "last"}
+                    {"kind": "answer"}
+                    if result.target in (None, "answer")
+                    else {"kind": result.target, "ref": _position(result.number)}
                 )
                 return action(action="read", target=target)
+            case "go_to_sentence" | "go_to_paragraph":
+                if not result.number or result.number < 1:
+                    return reject("Which number?")
+                extra = (
+                    {"paragraph": result.paragraph} if result.action == "go_to_sentence" and result.paragraph else {}
+                )
+                return action(action=result.action, number=result.number, **extra)
+            case "go_to":
+                if not result.place:
+                    return reject("Where should I go: start, end, next or previous?")
+                return action(action="go_to", place=result.place)
+            case "move_sentence":
+                if not result.direction:
+                    return reject("Move the sentence up or down?")
+                return action(action="move_sentence", direction=result.direction)
+            case "set_voice":
+                if not result.change:
+                    return reject("Say faster, slower, change voice, brief or detailed.")
+                return action(action="set_voice", change=result.change)
             case "go_to_question":
                 if not result.number or not 1 <= result.number <= req.question_count:
                     return reject("Which question number?")

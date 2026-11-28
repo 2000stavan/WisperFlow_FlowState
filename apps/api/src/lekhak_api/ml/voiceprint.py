@@ -14,8 +14,13 @@ SOURCE = "speechbrain/spkrec-ecapa-voxceleb"
 class EcapaVoiceprint:
     def __init__(self, models_dir: Path):
         from speechbrain.inference.speaker import EncoderClassifier
+        from speechbrain.utils.fetching import LocalStrategy
 
-        self.model = EncoderClassifier.from_hparams(source=SOURCE, savedir=str(models_dir), run_opts={"device": "cpu"})
+        # Copy the weights into models_dir rather than symlinking them from the Hugging Face cache:
+        # Windows refuses symlinks without Developer Mode (WinError 1314), and a copy works everywhere.
+        self.model = EncoderClassifier.from_hparams(
+            source=SOURCE, savedir=str(models_dir), run_opts={"device": "cpu"}, local_strategy=LocalStrategy.COPY
+        )
 
     def embed(self, audio: np.ndarray) -> np.ndarray:
         import torch

@@ -1,6 +1,11 @@
 import { del, get, set } from 'idb-keyval';
 import {
+  DEFAULT_SPEECH,
+  PACE_MAX,
+  PACE_MIN,
+  VOICE_CHOICES,
   allSentences,
+  hashLayout,
   hashText,
   sealEntry,
   sha256Hex,
@@ -9,14 +14,16 @@ import {
   type EditAction,
   type FormulaResult,
   type LogEntry,
+  type SpeechSettings,
   type UnsureWord,
+  type VoiceChange,
   type WitnessReceipt,
 } from '@lekhak/contracts';
 import { ApiError, api, errorMessage } from '../lib/api';
 import { SAMPLE_RATE, VoiceCapture, type CapturedSegment } from '../lib/audio/capture';
 import { encodeWav } from '../lib/audio/wav';
 import { IntegrityLog, type LogItem } from '../lib/integrity';
-import { earcon, speak, stopSpeaking } from '../lib/speech';
+import { earcon, setVoice, speak, stopSpeaking } from '../lib/speech';
 import {
   appendFormula,
   appendText,
@@ -26,6 +33,8 @@ import {
   currentAnswer,
   currentQuestion,
   diffSentences,
+  insertsInMiddle,
+  landmark,
   questionIntro,
   strictTranscript,
   type EditorAction,
@@ -165,6 +174,7 @@ export class ExamController {
     }
 
     this.log = new IntegrityLog(session.sessionId, send, this.syncLog, items);
+    setVoice(session.speech ?? DEFAULT_SPEECH);
     const submitted = Boolean(session.submittedAt);
     this.set({
       phase: submitted ? 'submitted' : 'ready',
@@ -364,9 +374,61 @@ export class ExamController {
     const editor = this.state.editor;
     if (!editor || this.state.phase !== 'ready') return;
     if (this.state.pending) this.set({ pending: null });
+    const middle = insertsInMiddle(editor);
     const next = appendText(editor, text, meta);
     await this.commit(next, { source: meta.source, audioHash, transcriptId });
     earcon('saved');
+    // Writing in the middle of an answer: say where the words went, so the student isn't lost (TASKS 4.4).
+    const verbosity = this.speech.verbosity;
+    if (verbosity === 'detailed') await this.say(`Written: ${text}. ${landmark(next)}`, currentQuestion(next.doc, this.state.session!.paper).lang);
+    else if (middle && verbosity === 'normal') await this.say(landmark(next));
+  }
+
+  private get speech(): SpeechSettings {
+    return this.state.session?.speech ?? DEFAULT_SPEECH;
+  }
+
+  /** "Speak faster", "change voice", "be brief": applied at once and saved on the student (TASKS 4.5). */
+  private async changeVoice(change: VoiceChange): Promise<void> {
+    const session = this.state.session!;
+    const now = this.speech;
+    const next: SpeechSettings = { ...now };
+    let say: string;
+    switch (change) {
+      case 'faster':
+      case 'slower': {
+        const pace = Math.round((now.pace + (change === 'faster' ? 0.25 : -0.25)) * 100) / 100;
+        if (pace > PACE_MAX || pace < PACE_MIN) {
+          await this.say(change === 'faster' ? 'This is already the fastest speed.' : 'This is already the slowest speed.');
+          return;
+        }
+        next.pace = pace;
+        say = change === 'faster' ? 'Speaking faster.' : 'Speaking slower.';
+        break;
+      }
+      case 'reset_speed':
+        next.pace = 1;
+        say = 'Normal speed.';
+        break;
+      case 'next_voice': {
+        const index = VOICE_CHOICES.indexOf((now.speaker ?? VOICE_CHOICES[0]) as (typeof VOICE_CHOICES)[number]);
+        next.speaker = VOICE_CHOICES[(index + 1) % VOICE_CHOICES.length]!;
+        say = 'This is my new voice.';
+        break;
+      }
+      default:
+        next.verbosity = change;
+        say = change === 'brief' ? 'I will be brief.' : change === 'detailed' ? 'I will tell you more, and read back what you dictate.' : 'Normal detail.';
+    }
+    this.set({ session: { ...session, speech: next } });
+    setVoice(next);
+    await this.say(say);
+    try {
+      const saved = await api.post<SpeechSettings>('/api/candidate/voice/settings', next);
+      if (this.state.session) this.set({ session: { ...this.state.session, speech: saved } });
+    } catch {
+      // Still applied for this exam; it just isn't remembered for the next one.
+    }
   }
 
   private async runCommand(text: string, audioHash: string | null, audioId: string | null, transcriptId: string | null): Promise<void> {
@@ -436,8 +498,12 @@ export class ExamController {
           await this.say('Nothing to undo.');
           return true;
         }
-        const restored: EditorState = { doc: { ...structuredClone(previous.doc), currentQuestion: editor.doc.currentQuestion }, counters: structuredClone(editor.counters) };
-        await this.commit(restored, { source: 'command', audioHash, transcriptId }, false);
+        const restored: EditorState = {
+          doc: { ...structuredClone(previous.doc), currentQuestion: editor.doc.currentQuestion },
+          counters: structuredClone(editor.counters),
+          cursors: structuredClone(previous.cursors),
+        };
+        await this.commit(restored, { source: 'command', audioHash, transcriptId, detail: 'undo' }, false);
         await this.say('Undone.');
         return true;
       }
@@ -475,10 +541,25 @@ export class ExamController {
       case 'help':
         await this.say(HELP_TEXT);
         return true;
+      case 'set_voice':
+        await this.changeVoice(action.change);
+        return true;
       default: {
-        const outcome = applyEdit(editor, action as EditorAction, session.paper, { source: audioHash ? 'voice' : 'keyboard', audioId });
+        const outcome = applyEdit(
+          editor,
+          action as EditorAction,
+          session.paper,
+          { source: audioHash ? 'voice' : 'keyboard', audioId },
+          { verbosity: this.speech.verbosity },
+        );
         if (outcome.kind === 'changed') {
-          await this.commit(outcome.state, { source: 'command', audioHash, transcriptId });
+          await this.commit(outcome.state, {
+            source: 'command',
+            audioHash,
+            transcriptId,
+            detail: outcome.detail ?? null,
+            movedId: outcome.movedId ?? null,
+          });
           await this.say(outcome.say, currentQuestion(outcome.state.doc, session.paper).lang);
           return true;
         }
@@ -501,21 +582,32 @@ export class ExamController {
     }
   }
 
-  /** Applies a new version of the answer and logs exactly what changed. */
+  /**
+   * Applies a new version of the answer and logs exactly what changed: each sentence's text, and
+   * (since Phase 4) the answer's structure, so reordering is witnessed as well as rewording.
+   */
   private async commit(
     next: EditorState,
-    meta: { source: 'voice' | 'keyboard' | 'command'; audioHash: string | null; transcriptId: string | null },
+    meta: {
+      source: 'voice' | 'keyboard' | 'command';
+      audioHash: string | null;
+      transcriptId: string | null;
+      detail?: string | null;
+      movedId?: string | null;
+    },
     pushHistory = true,
   ): Promise<void> {
     const previous = this.state.editor!;
     if (pushHistory) this.history = [...this.history.slice(-49), previous];
     const changes = diffSentences(previous.doc, next.doc);
-    const recentIds = changes.flatMap((c) => (c.op === 'delete' ? [] : [c.sentence.id]));
+    const layoutHash = await hashLayout(next.doc);
+    const reordered = changes.length === 0 && layoutHash !== (await hashLayout(previous.doc));
+    const recentIds = reordered && meta.movedId ? [meta.movedId] : changes.flatMap((c) => (c.op === 'delete' ? [] : [c.sentence.id]));
     this.set({ editor: next, recentIds, unsure: [] });
     for (const change of changes) {
       await this.log!.append(
         change.op === 'delete'
-          ? { op: 'delete', sentenceId: change.sentenceId, textHash: null, audioHash: null, source: meta.source, detail: null }
+          ? { op: 'delete', sentenceId: change.sentenceId, textHash: null, audioHash: null, source: meta.source, detail: null, layoutHash }
           : {
               op: change.op,
               sentenceId: change.sentence.id,
@@ -523,10 +615,25 @@ export class ExamController {
               audioHash: meta.audioHash,
               source: meta.source,
               detail: change.sentence.kind === 'formula' ? 'formula' : null,
+              layoutHash,
               // The server's record of the words behind this change (absent when typed).
               ...(meta.transcriptId ? { transcriptId: meta.transcriptId } : {}),
             },
       );
+    }
+    // Only the order or the paragraphs changed (a moved sentence, a split paragraph, an undone move):
+    // no words change, so no transcript is needed, but the new structure is still witnessed.
+    if (reordered) {
+      await this.log!.append({
+        op: 'move',
+        sentenceId: meta.movedId ?? null,
+        textHash: null,
+        audioHash: meta.audioHash,
+        source: meta.source,
+        detail: meta.detail ?? null,
+        layoutHash,
+        ...(meta.transcriptId ? { transcriptId: meta.transcriptId } : {}),
+      });
     }
     await this.saveLocal();
     this.scheduleSnapshot();
