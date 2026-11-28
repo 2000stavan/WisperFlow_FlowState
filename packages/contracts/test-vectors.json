@@ -1,0 +1,250 @@
+{
+  "generatedBy": "packages/contracts/scripts/make-vectors.ts",
+  "texts": [
+    {
+      "text": "First, the rulers after Aurangzeb were weak.",
+      "normalized": "First, the rulers after Aurangzeb were weak.",
+      "hash": "0011433a6ae810e0fd050eee6f983d7f691b5667cb5ec2143e0e79db664052ba"
+    },
+    {
+      "text": "  The   Mughal\tempire\n was large.  ",
+      "normalized": "The Mughal empire was large.",
+      "hash": "6a0f330d0b134473f78407dc2a6b420c4ee42ea25f0fb7e88b1f842e58ea5542"
+    },
+    {
+      "text": "प्रकाश संश्लेषण क्या है?",
+      "normalized": "प्रकाश संश्लेषण क्या है?",
+      "hash": "df6ff6c69ab717bf904b59f7267fb089504afe1063c06f91cda3eaaa4b31e7ac"
+    },
+    {
+      "text": "Photosynthesis वह process है जिसमें पौधे sunlight से अपना भोजन बनाते हैं।",
+      "normalized": "Photosynthesis वह process है जिसमें पौधे sunlight से अपना भोजन बनाते हैं।",
+      "hash": "83f980e571ad80ef6e219de34c59df51c6988ac0136acc65c088ea56331042c6"
+    },
+    {
+      "text": "café",
+      "normalized": "café",
+      "hash": "850f7dc43910ff890f8879c0ed26fe697c93a067ad93a7d50f466a7028a9bf4e"
+    },
+    {
+      "text": "café",
+      "normalized": "café",
+      "hash": "850f7dc43910ff890f8879c0ed26fe697c93a067ad93a7d50f466a7028a9bf4e"
+    },
+    {
+      "text": "non breaking　ideographic em space",
+      "normalized": "non breaking ideographic em space",
+      "hash": "18f7319abc24c586624646e3a288041d3cb68509cfc2280683197afe6335a8d1"
+    },
+    {
+      "text": "﻿byte order mark",
+      "normalized": "byte order mark",
+      "hash": "a69a9f064cbc31273470244bc5c8775faac2244d6cf99c65546d8714247e5a37"
+    },
+    {
+      "text": "quotes \"double\" and 'single' and back\\slash",
+      "normalized": "quotes \"double\" and 'single' and back\\slash",
+      "hash": "bf17af54c64b46738a7dc4d9dc08b6ed39b9ee15067dcfb688a75e00aada3ad0"
+    },
+    {
+      "text": "control\u0001char\u001fend",
+      "normalized": "control\u0001char\u001fend",
+      "hash": "19230e531b97411f878da693645f0a9234fb4be299add0ccea9538b9f4a4f7db"
+    },
+    {
+      "text": "line separator paragraph",
+      "normalized": "line separator paragraph",
+      "hash": "77dad497cdc185e980db8db47f8baf904453da4c70e1d6fcd42cead7125f8dd0"
+    },
+    {
+      "text": "emoji 👍🏽 and maths x² ≥ 0",
+      "normalized": "emoji 👍🏽 and maths x² ≥ 0",
+      "hash": "23684d4c673dbf0c0ecd2c37f18a0ebcd6dfc46cbc3f38e7fb05d71051445f80"
+    },
+    {
+      "text": "मराठी: प्रकाशसंश्लेषण म्हणजे काय?",
+      "normalized": "मराठी: प्रकाशसंश्लेषण म्हणजे काय?",
+      "hash": "ef32136bf37282313d47441f0733a076a4121cf158a8e148185290e078ad239e"
+    },
+    {
+      "text": "",
+      "normalized": "",
+      "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "canonical": [
+    {
+      "value": {
+        "b": 1,
+        "a": {
+          "d": 2,
+          "c": [
+            3,
+            "x",
+            null
+          ]
+        }
+      },
+      "canonical": "{\"a\":{\"c\":[3,\"x\",null],\"d\":2},\"b\":1}",
+      "sha256": "8dad73b0e6038b75661dc6ba5c5312f054a97836d295f567f7d0985f28ddc877"
+    },
+    {
+      "value": {
+        "text": "tab\there \"quote\" \\ slash / done",
+        "n": null,
+        "list": []
+      },
+      "canonical": "{\"list\":[],\"n\":null,\"text\":\"tab\\there \\\"quote\\\" \\\\ slash / done\"}",
+      "sha256": "053adfa300bc40affe89bf0f69ee1826f62b1ea5faddd401e84b8f01a42d27e8"
+    },
+    {
+      "value": {
+        "hindi": "भोजन",
+        "emoji": "👍",
+        "control": "\u0000\u0007\u001f",
+        "del": ""
+      },
+      "canonical": "{\"control\":\"\\u0000\\u0007\\u001f\",\"del\":\"\",\"emoji\":\"👍\",\"hindi\":\"भोजन\"}",
+      "sha256": "3d897436910cf03b0f6cc98ceeb283eab728fe8dd226cd924e48a132352b2b30"
+    },
+    {
+      "value": {
+        "nested": {
+          "z": {
+            "y": {
+              "x": "deep"
+            }
+          }
+        },
+        "seq": 42,
+        "zero": 0
+      },
+      "canonical": "{\"nested\":{\"z\":{\"y\":{\"x\":\"deep\"}}},\"seq\":42,\"zero\":0}",
+      "sha256": "872536c6239835b98e6e43b7edb64520348900e9b147c0a09bd42cad3297702d"
+    }
+  ],
+  "chain": [
+    {
+      "op": "session_start",
+      "sentenceId": null,
+      "textHash": null,
+      "audioHash": null,
+      "source": "system",
+      "detail": null,
+      "clientTime": "2026-11-28T10:00:00.000Z",
+      "sessionId": "6dc6ffe8-9757-40b3-b628-cd9f100fa81e",
+      "seq": 0,
+      "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "entryHash": "96bc9689b717d379f6b6d036ca396f888b458f3bb4dbc1788cda9f806ff9f0ea"
+    },
+    {
+      "op": "insert",
+      "sentenceId": "q1-s1",
+      "textHash": "0011433a6ae810e0fd050eee6f983d7f691b5667cb5ec2143e0e79db664052ba",
+      "audioHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "source": "voice",
+      "detail": null,
+      "clientTime": "2026-11-28T10:00:05.123Z",
+      "sessionId": "6dc6ffe8-9757-40b3-b628-cd9f100fa81e",
+      "seq": 1,
+      "prevHash": "96bc9689b717d379f6b6d036ca396f888b458f3bb4dbc1788cda9f806ff9f0ea",
+      "entryHash": "b4d63436e4ddf9343f3635e2af835a35957e7d3fa7e6d84625e3f2b50ec2c232"
+    },
+    {
+      "op": "replace",
+      "sentenceId": "q1-s1",
+      "textHash": "df6ff6c69ab717bf904b59f7267fb089504afe1063c06f91cda3eaaa4b31e7ac",
+      "audioHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "source": "command",
+      "detail": null,
+      "clientTime": "2026-11-28T10:00:09.000Z",
+      "sessionId": "6dc6ffe8-9757-40b3-b628-cd9f100fa81e",
+      "seq": 2,
+      "prevHash": "b4d63436e4ddf9343f3635e2af835a35957e7d3fa7e6d84625e3f2b50ec2c232",
+      "entryHash": "7f8bf270dd684d559f1533b658e398aa8c8485b925f52063fc57ac1ab88557c8"
+    },
+    {
+      "op": "event",
+      "sentenceId": null,
+      "textHash": null,
+      "audioHash": null,
+      "source": "system",
+      "detail": "focus_lost \"quoted\" भोजन",
+      "clientTime": "2026-11-28T10:01:00.000Z",
+      "sessionId": "6dc6ffe8-9757-40b3-b628-cd9f100fa81e",
+      "seq": 3,
+      "prevHash": "7f8bf270dd684d559f1533b658e398aa8c8485b925f52063fc57ac1ab88557c8",
+      "entryHash": "a24a75496e757c3bf8c11350f214e547be65532a788682534b5b6f4bf7d898be"
+    },
+    {
+      "op": "insert",
+      "sentenceId": "q2-s1",
+      "textHash": "83f980e571ad80ef6e219de34c59df51c6988ac0136acc65c088ea56331042c6",
+      "audioHash": null,
+      "source": "keyboard",
+      "detail": "formula",
+      "clientTime": "2026-11-28T10:02:00.000Z",
+      "sessionId": "6dc6ffe8-9757-40b3-b628-cd9f100fa81e",
+      "seq": 4,
+      "prevHash": "a24a75496e757c3bf8c11350f214e547be65532a788682534b5b6f4bf7d898be",
+      "entryHash": "0e2165897db9db024bcd07aaafbbdf550317409299a8afd1fdb58a545a094030"
+    },
+    {
+      "op": "delete",
+      "sentenceId": "q1-s1",
+      "textHash": null,
+      "audioHash": null,
+      "source": "command",
+      "detail": null,
+      "clientTime": "2026-11-28T10:03:00.000Z",
+      "sessionId": "6dc6ffe8-9757-40b3-b628-cd9f100fa81e",
+      "seq": 5,
+      "prevHash": "0e2165897db9db024bcd07aaafbbdf550317409299a8afd1fdb58a545a094030",
+      "entryHash": "e8b0e6c37ce7b7808e2beeb57b7f5b1d34218ed8aa87fbeced84094442828e00"
+    },
+    {
+      "op": "submit",
+      "sentenceId": null,
+      "textHash": null,
+      "audioHash": null,
+      "source": "system",
+      "detail": "time_up",
+      "clientTime": "2026-11-28T10:04:00.000Z",
+      "sessionId": "6dc6ffe8-9757-40b3-b628-cd9f100fa81e",
+      "seq": 6,
+      "prevHash": "e8b0e6c37ce7b7808e2beeb57b7f5b1d34218ed8aa87fbeced84094442828e00",
+      "entryHash": "7e29c9ae5e26e78f8a8bb5464a963fc8846ea57c8efb1c680e2bcab3928016bf"
+    }
+  ],
+  "bodyHashes": [
+    "96bc9689b717d379f6b6d036ca396f888b458f3bb4dbc1788cda9f806ff9f0ea",
+    "b4d63436e4ddf9343f3635e2af835a35957e7d3fa7e6d84625e3f2b50ec2c232",
+    "7f8bf270dd684d559f1533b658e398aa8c8485b925f52063fc57ac1ab88557c8",
+    "a24a75496e757c3bf8c11350f214e547be65532a788682534b5b6f4bf7d898be",
+    "0e2165897db9db024bcd07aaafbbdf550317409299a8afd1fdb58a545a094030",
+    "e8b0e6c37ce7b7808e2beeb57b7f5b1d34218ed8aa87fbeced84094442828e00",
+    "7e29c9ae5e26e78f8a8bb5464a963fc8846ea57c8efb1c680e2bcab3928016bf"
+  ],
+  "braille": [
+    {
+      "text": "Hello World 42.",
+      "braille": "⠠⠓⠑⠇⠇⠕ ⠠⠺⠕⠗⠇⠙ ⠼⠙⠃⠲",
+      "brf": ",HELLO ,WORLD #DB4"
+    },
+    {
+      "text": "प्रकाश संश्लेषण क्या है? २०२६",
+      "braille": "⠏⠈⠗⠅⠜⠩ ⠎⠰⠩⠈⠇⠑⠯⠼ ⠅⠈⠽⠜ ⠓⠌⠦ ⠼⠃⠚⠃⠋",
+      "brf": "P@RK>% S;%@LE&# K@Y> H/8 #BJBF"
+    },
+    {
+      "text": "Q1. Give two reasons (2 marks).",
+      "braille": "⠠⠟⠼⠁⠲ ⠠⠛⠊⠧⠑ ⠞⠺⠕ ⠗⠑⠁⠎⠕⠝⠎ ⠐⠣⠼⠃ ⠍⠁⠗⠅⠎⠐⠜⠲",
+      "brf": ",Q#A4 ,GIVE TWO REASONS \"<#B MARKS\">4"
+    },
+    {
+      "text": "Aarti Sharma\nRoll 12",
+      "braille": "⠠⠁⠁⠗⠞⠊ ⠠⠎⠓⠁⠗⠍⠁\n⠠⠗⠕⠇⠇ ⠼⠁⠃",
+      "brf": ",AARTI ,SHARMA\r\n,ROLL #AB"
+    }
+  ]
+}

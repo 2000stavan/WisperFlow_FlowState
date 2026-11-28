@@ -1,0 +1,527 @@
+"""Pydantic schemas: the same contracts as packages/contracts (TypeScript), field for field.
+
+Python attributes are snake_case; the JSON on the wire is camelCase, exactly as the web app sends and expects.
+"""
+
+import re
+from typing import Annotated, Literal
+
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
+from pydantic.alias_generators import to_camel
+
+
+class Model(BaseModel):
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+        serialize_by_alias=True,
+        # Responses always include defaulted fields, so the generated TypeScript marks them required.
+        json_schema_serialization_defaults_required=True,
+    )
+
+    def wire(self) -> dict:
+        """The camelCase JSON form, as the browser sees it."""
+        return self.model_dump(by_alias=True, mode="json")
+
+
+Hash = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
+Language = Literal["en-IN", "hi-IN", "mr-IN", "bn-IN", "gu-IN", "kn-IN", "ml-IN", "od-IN", "pa-IN", "ta-IN", "te-IN"]
+LANGUAGES: tuple[str, ...] = Language.__args__  # type: ignore[attr-defined]
+LANGUAGE_NAMES = {
+    "en-IN": "English", "hi-IN": "Hindi", "mr-IN": "Marathi", "bn-IN": "Bengali", "gu-IN": "Gujarati", "kn-IN": "Kannada",
+    "ml-IN": "Malayalam", "od-IN": "Odia", "pa-IN": "Punjabi", "ta-IN": "Tamil", "te-IN": "Telugu",
+}  # fmt: skip
+Term = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
+InputMode = Literal["dictation", "command"]
+
+# ── Speech ────────────────────────────────────────────────
+
+
+class TranscriptWord(Model):
+    w: str
+    conf: Annotated[float, Field(ge=0, le=1)] | None
+    start: float | None
+    end: float | None
+
+
+class SttResult(Model):
+    text: str
+    words: list[TranscriptWord]
+    language_code: str | None
+    provider: str
+
+
+# ── Edit actions (contract 2) ─────────────────────────────
+
+
+class SentenceRef(Model):
+    kind: Literal["sentence"]
+    ref: str
+
+
+class ParagraphRef(Model):
+    kind: Literal["paragraph"]
+    ref: str
+
+
+class AnswerRef(Model):
+    kind: Literal["answer"]
+
+
+EditTarget = Annotated[SentenceRef | ParagraphRef | AnswerRef, Field(discriminator="kind")]
+
+
+class _Action(Model):
+    type: Literal["action"] = "action"
+
+
+class DeleteAction(_Action):
+    action: Literal["delete"]
+    target: Annotated[SentenceRef | ParagraphRef, Field(discriminator="kind")]
+
+
+class ReplaceAction(_Action):
+    action: Literal["replace"]
+    find: Annotated[str, StringConstraints(min_length=1)]
+    replace_with: str
+
+
+class SpellAction(_Action):
+    action: Literal["spell"]
+    letters: Annotated[str, StringConstraints(min_length=1)]
+
+
+class FormulaAction(_Action):
+    action: Literal["write_formula"]
+    spoken: Annotated[str, StringConstraints(min_length=1)]
+
+
+class ReadAction(_Action):
+    action: Literal["read"]
+    target: EditTarget
+
+
+class GoToQuestionAction(_Action):
+    action: Literal["go_to_question"]
+    number: Annotated[int, Field(gt=0)]
+
+
+class SimpleAction(_Action):
+    action: Literal[
+        "new_paragraph", "undo", "read_question", "next_question", "previous_question", "where_am_i",
+        "time_left", "check_unsure", "help", "submit", "confirm", "cancel",
+    ]  # fmt: skip
+
+
+EditAction = Annotated[
+    DeleteAction | ReplaceAction | SpellAction | FormulaAction | ReadAction | GoToQuestionAction | SimpleAction,
+    Field(discriminator="action"),
+]
+
+# ── Answer document (contract 3) ──────────────────────────
+
+
+class Sentence(Model):
+    id: str
+    text: str
+    kind: Literal["text", "formula"] = "text"
+    source: Literal["voice", "keyboard"]
+    audio_id: str | None
+
+
+class Paragraph(Model):
+    id: str
+    sentences: list[Sentence]
+
+
+class QuestionAnswer(Model):
+    question_id: str
+    number: Annotated[int, Field(gt=0)]
+    paragraphs: list[Paragraph]
+
+
+class AnswerDocument(Model):
+    session_id: str
+    paper_id: str
+    answers: list[QuestionAnswer]
+    current_question: Annotated[int, Field(gt=0)]
+    submitted: bool
+
+    def sentences(self) -> list[Sentence]:
+        return [s for a in self.answers for p in a.paragraphs for s in p.sentences]
+
+
+class Question(Model):
+    id: str
+    number: Annotated[int, Field(gt=0)]
+    text: Annotated[str, StringConstraints(min_length=1)]
+    marks: Annotated[float, Field(ge=0)]
+    lang: Language
+    terms: Annotated[list[Annotated[str, StringConstraints(max_length=64)]], Field(max_length=50)]
+
+
+class QuestionPaper(Model):
+    id: str
+    title: Annotated[str, StringConstraints(min_length=1)]
+    subject: str
+    questions: Annotated[list[Question], Field(min_length=1)]
+
+
+# ── Integrity log (contract 4) ────────────────────────────
+
+LogOp = Literal["session_start", "insert", "replace", "delete", "event", "submit"]
+
+
+class LogEntry(Model):
+    session_id: str
+    seq: Annotated[int, Field(ge=0)]
+    op: LogOp
+    sentence_id: str | None
+    text_hash: Hash | None
+    audio_hash: Hash | None
+    source: Literal["voice", "keyboard", "command", "system"]
+    detail: Annotated[str, StringConstraints(max_length=200)] | None
+    client_time: str
+    prev_hash: Hash
+    entry_hash: Hash
+
+
+class WitnessReceipt(Model):
+    session_id: str
+    seq: int
+    entry_hash: Hash
+    received_at: str
+
+
+class WitnessRecord(Model):
+    entry: LogEntry
+    receipt: WitnessReceipt
+
+
+class VerifyRequest(Model):
+    document: AnswerDocument
+    chain: list[LogEntry] | None = None
+
+
+class SentenceVerdict(Model):
+    sentence_id: str
+    status: Literal["ok", "modified", "not_witnessed", "missing"]
+    witnessed_at: str | None
+    audio_hash: Hash | None
+
+
+class VerifyResult(Model):
+    session_id: str
+    ok: bool
+    server_chain_intact: bool
+    entries: int
+    sentences: list[SentenceVerdict]
+    chain_diverges_at: int | None
+    checked_at: str
+
+
+# ── Teachers and students ─────────────────────────────────
+
+
+# The same pattern zod's .email() uses in the TypeScript contracts, so both sides accept the same addresses
+# (including school intranet domains such as .test or .local, which strict validators reject).
+_EMAIL = re.compile(r"^(?!\.)(?!.*\.\.)([A-Z0-9_'+\-\.]*)[A-Z0-9_+-]@([A-Z0-9][A-Z0-9\-]*\.)+[A-Z]{2,}$", re.IGNORECASE)
+
+
+def _email(value: str) -> str:
+    value = value.strip().lower()
+    if not _EMAIL.match(value):
+        raise ValueError("Invalid email")
+    return value
+
+
+Email = Annotated[str, AfterValidator(_email)]
+
+
+class Teacher(Model):
+    id: str
+    name: str
+    email: str
+    school: str | None
+
+
+class SignupRequest(Model):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+    email: Email
+    password: Annotated[str, StringConstraints(min_length=8, max_length=200)]
+    school: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] | None = None
+
+
+class LoginRequest(Model):
+    email: Email
+    password: Annotated[str, StringConstraints(min_length=1)]
+
+
+class StudentInput(Model):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+    roll_number: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
+    language: Language
+    needs: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] = ""
+    keyterms: Annotated[list[Term], Field(max_length=50)] = []
+
+
+class Student(StudentInput):
+    id: str
+    created_at: str
+
+
+# ── Papers ────────────────────────────────────────────────
+
+
+class QuestionInput(Model):
+    text: Annotated[str, StringConstraints(min_length=1)]
+    marks: Annotated[float, Field(ge=0)]
+    lang: Language
+    terms: Annotated[list[Term], Field(max_length=50)] = []
+
+
+class PaperDraft(Model):
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    subject: Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)] = ""
+    questions: Annotated[list[QuestionInput], Field(min_length=1, max_length=100)]
+
+
+class PaperInput(PaperDraft):
+    generate_terms: bool = True
+
+
+class Paper(QuestionPaper):
+    created_at: str
+    updated_at: str
+
+
+class PaperImport(Model):
+    id: str
+    status: Literal["reading", "structuring", "done", "failed"]
+    file_name: str
+    error: str | None
+    draft: PaperDraft | None
+    created_at: str
+
+
+# ── Exams ─────────────────────────────────────────────────
+
+
+class ExamRules(Model):
+    duration_minutes: Annotated[int, Field(ge=1, le=600)]
+    extra_time_minutes: Annotated[int, Field(ge=0, le=300)]
+    strict_mode: bool
+    allow_keyboard: bool
+    allow_formulas: bool
+    lock_screen: bool
+    practice: bool
+
+
+class RulesProfileInput(Model):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+    rules: ExamRules
+
+
+class RulesProfile(RulesProfileInput):
+    id: str
+    created_at: str
+
+
+ExamStatus = Literal["draft", "open", "closed"]
+
+
+class ExamInput(Model):
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    paper_id: str
+    rules: ExamRules
+
+
+class Exam(Model):
+    id: str
+    title: str
+    paper_id: str
+    paper_title: str
+    join_code: str
+    status: ExamStatus
+    rules: ExamRules
+    created_at: str
+    candidates: int
+    submitted: int
+
+
+class ExamDetail(Exam):
+    paper: QuestionPaper
+
+
+class StatusRequest(Model):
+    status: ExamStatus
+
+
+# ── Candidates ────────────────────────────────────────────
+
+
+class JoinRequest(Model):
+    join_code: Annotated[str, StringConstraints(strip_whitespace=True, to_upper=True, min_length=4, max_length=12)]
+    roll_number: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
+
+
+class CandidateExam(Model):
+    id: str
+    title: str
+    rules: ExamRules
+    status: ExamStatus
+
+
+class CandidateStudent(Model):
+    name: str
+    roll_number: str
+    language: Language
+    keyterms: list[str]
+
+
+class CandidateSession(Model):
+    session_id: str
+    exam: CandidateExam
+    paper: QuestionPaper
+    student: CandidateStudent
+    started_at: str
+    deadline: str
+    server_time: str
+    submitted_at: str | None
+    document: AnswerDocument | None
+    chain: list[WitnessRecord]
+
+
+class CandidateStatus(Model):
+    session_id: str
+    student_name: str
+    roll_number: str
+    state: Literal["writing", "submitted", "time_over"]
+    questions_answered: int
+    words: int
+    entries: int
+    integrity_events: int
+    last_activity_at: str | None
+    started_at: str
+    deadline: str
+    verified: bool | None
+
+
+class LiveSnapshot(Model):
+    type: Literal["snapshot"] = "snapshot"
+    candidates: list[CandidateStatus]
+
+
+class LiveCandidate(Model):
+    type: Literal["candidate"] = "candidate"
+    candidate: CandidateStatus
+
+
+class AudioInfo(Model):
+    audio_hash: str
+    bytes: int
+
+
+class ReviewExam(Model):
+    id: str
+    title: str
+    rules: ExamRules
+
+
+class SessionReview(Model):
+    session_id: str
+    exam: ReviewExam
+    student: Student
+    paper: QuestionPaper
+    started_at: str
+    deadline: str
+    submitted_at: str | None
+    document: AnswerDocument | None
+    verify: VerifyResult | None
+    records: list[WitnessRecord]
+    audio: list[AudioInfo]
+
+
+class SnapshotRequest(Model):
+    document: AnswerDocument
+
+
+class SubmitRequest(Model):
+    document: AnswerDocument
+    chain: list[LogEntry]
+
+
+class SubmitResponse(Model):
+    submitted_at: str | None
+
+
+class AudioReceipt(Model):
+    audio_hash: str
+
+
+# ── AI helpers ────────────────────────────────────────────
+
+
+class SentenceText(Model):
+    id: str
+    text: str
+
+
+class CommandRequest(Model):
+    text: Annotated[str, StringConstraints(min_length=1, max_length=500)]
+    sentences: Annotated[list[SentenceText], Field(max_length=400)]
+    question_number: Annotated[int, Field(gt=0)]
+    question_count: Annotated[int, Field(gt=0)]
+
+
+class CommandOutcome(Model):
+    action: EditAction | None
+    say: str | None
+
+
+class FormulaRequest(Model):
+    spoken: Annotated[str, StringConstraints(min_length=1, max_length=500)]
+
+
+class FormulaResult(Model):
+    latex: str
+    read_back: str
+
+
+class UnsureRequest(Model):
+    question: str
+    sentences: Annotated[list[SentenceText], Field(max_length=400)]
+
+
+class UnsureWord(Model):
+    sentence_id: str
+    word: str
+    reason: str
+
+
+class UnsureResult(Model):
+    words: list[UnsureWord]
+
+
+class CleanupRequest(Model):
+    text: Annotated[str, StringConstraints(min_length=1, max_length=8000)]
+    language: Language
+
+
+class CleanupResult(Model):
+    text: str
+
+
+class SpeechRequest(Model):
+    text: Annotated[str, StringConstraints(min_length=1, max_length=2500)]
+    language: Language
+
+
+class Ok(Model):
+    ok: bool = True
+
+
+class Health(Model):
+    ok: bool
+    sarvam: bool
+    backend: str

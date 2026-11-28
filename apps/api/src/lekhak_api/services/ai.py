@@ -1,0 +1,448 @@
+"""Every AI feature, each held to a JSON schema and then checked by code.
+
+The AI may interpret what the student said, but it can never add words they didn't say.
+"""
+
+import math
+import re
+import unicodedata
+from typing import Literal
+
+from pydantic import BaseModel, TypeAdapter
+
+from ..schemas import (
+    LANGUAGE_NAMES,
+    LANGUAGES,
+    CommandOutcome,
+    CommandRequest,
+    EditAction,
+    FormulaResult,
+    PaperDraft,
+    QuestionInput,
+    SentenceText,
+    UnsureWord,
+)
+from .hashing import normalize_text
+from .sarvam import Sarvam
+
+ACTIONS = (
+    "delete", "replace", "spell", "write_formula", "new_paragraph", "undo", "read", "read_question",
+    "go_to_question", "next_question", "previous_question", "where_am_i", "time_left", "check_unsure", "help",
+    "submit", "confirm", "cancel", "unknown",
+)  # fmt: skip
+
+_EDIT_ACTION = TypeAdapter(EditAction)
+
+
+def _nullable(kind: str) -> dict:
+    return {"type": [kind, "null"]}
+
+
+COMMAND_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["action", "target", "find", "replaceWith", "letters", "spoken", "number", "say"],
+    "properties": {
+        "action": {"type": "string", "enum": list(ACTIONS)},
+        "target": {"type": ["string", "null"], "enum": ["sentence", "paragraph", "answer", None]},
+        "find": _nullable("string"),
+        "replaceWith": _nullable("string"),
+        "letters": _nullable("string"),
+        "spoken": _nullable("string"),
+        "number": _nullable("integer"),
+        "say": _nullable("string"),
+    },
+}
+
+
+class _CommandJson(BaseModel):
+    action: Literal[ACTIONS]  # type: ignore[valid-type]
+    target: Literal["sentence", "paragraph", "answer"] | None
+    find: str | None
+    replaceWith: str | None  # noqa: N815 - mirrors the AI's JSON keys
+    letters: str | None
+    spoken: str | None
+    number: int | None
+    say: str | None
+
+
+# ── Text helpers (code, not AI) ───────────────────────────
+
+
+def _is_word_char(c: str) -> bool:
+    return unicodedata.category(c)[0] in "LNM"
+
+
+def words(text: str) -> list[str]:
+    """Lower-cased words: runs of letters, digits and combining marks (so Devanagari stays whole)."""
+    out: list[str] = []
+    current: list[str] = []
+    for c in normalize_text(text).lower():
+        if _is_word_char(c):
+            current.append(c)
+        elif current:
+            out.append("".join(current))
+            current = []
+    if current:
+        out.append("".join(current))
+    return out
+
+
+def edit_distance(a: str, b: str) -> int:
+    row = list(range(len(b) + 1))
+    for i in range(1, len(a) + 1):
+        prev, row[0] = row[0], i
+        for j in range(1, len(b) + 1):
+            prev, row[j] = row[j], min(row[j] + 1, row[j - 1] + 1, prev + (a[i - 1] != b[j - 1]))
+    return row[len(b)]
+
+
+def comes_from_speech(candidate: str, spoken: str) -> bool:
+    """True if every word in `candidate` is (close to) a word the student actually said."""
+    said = words(spoken)
+    return all(
+        any(s == w or edit_distance(s, w) <= max(1, math.floor(max(len(s), len(w)) * 0.34)) for s in said)
+        for w in words(candidate)
+    )
+
+
+def sound_key(word: str) -> str:
+    """Rough sound-alike key for misheard words: g/k, b/p, d/t merge; vowels after the first drop. "Agba" → "akp"."""
+    w = re.sub(r"[^a-z]", "", unicodedata.normalize("NFKD", word.lower()))
+    if not w:
+        return ""
+    for pattern, repl in (
+        (r"ph", "f"),
+        (r"(sh|ch|zh)", "s"),
+        (r"[gqc]", "k"),
+        (r"b", "p"),
+        (r"d", "t"),
+        (r"w", "v"),
+        (r"[zjx]", "s"),
+        (r"h", ""),
+    ):
+        w = re.sub(pattern, repl, w)
+    if not w:
+        return ""
+    return re.sub(r"(.)\1+", r"\1", w[0] + re.sub(r"[aeiouy]", "", w[1:]))
+
+
+def _trim_token(token: str) -> str:
+    start, end = 0, len(token)
+    while start < end and not _is_word_char(token[start]):
+        start += 1
+    while end > start and not _is_word_char(token[end - 1]):
+        end -= 1
+    return token[start:end]
+
+
+def closest_phrase(misheard: str, sentences: list[SentenceText]) -> str | None:
+    """The phrase in the answer that best matches a misheard one, by sound and spelling, exactly as written."""
+    target = misheard.split()
+    if not target or len(target) > 5:
+        return None
+    target_key = " ".join(sound_key(t) for t in target)
+    target_lower = " ".join(target).lower()
+    best: tuple[str, float] | None = None
+    for sentence in sentences:
+        tokens = [t for t in (_trim_token(x) for x in sentence.text.split()) if t]
+        for i in range(len(tokens) - len(target) + 1):
+            window = tokens[i : i + len(target)]
+            phrase = " ".join(window)
+            key = " ".join(sound_key(t) for t in window)
+            sound_distance = edit_distance(key, target_key) / max(1, max(len(key), len(target_key)))
+            spell_distance = edit_distance(phrase.lower(), target_lower) / max(len(phrase), len(target_lower))
+            same_start = bool(key) and bool(target_key) and key[0] == target_key[0]
+            score = min(sound_distance, spell_distance) + (0 if same_start else 0.3)
+            if score <= 0.4 and (best is None or score < best[1]):
+                best = (phrase, score)
+    return best[0] if best else None
+
+
+def repair_latex(latex: str) -> str:
+    """Restore LaTeX commands that JSON turned into control characters (\\r, \\t, \\f, \\b, \\v, \\n)."""
+    for char, command in (("\r", "\\r"), ("\t", "\\t"), ("\f", "\\f"), ("\b", "\\b"), ("\v", "\\v"), ("\n", "\\n")):
+        latex = latex.replace(char, command)
+    return latex.strip()
+
+
+_QUESTION_PREFIX = re.compile(r"^(?:q(?:uestion)?\.?\s*\d+[a-z]?|प्रश्न\s*\d+|\d+)\s*[.):-]?\s*", re.IGNORECASE)
+_MARKS_SUFFIX = re.compile(r"\s*[(\[]\s*\d+(?:\.\d+)?\s*(?:marks?|m|अंक)\s*[)\]]\s*$", re.IGNORECASE)
+
+
+def clean_question_text(text: str) -> str:
+    """ "Q1. What is X? (3 marks)" → "What is X?": numbering and marks have their own fields."""
+    return _MARKS_SUFFIX.sub("", _QUESTION_PREFIX.sub("", text.strip())).strip()
+
+
+# ── AI features ───────────────────────────────────────────
+
+
+class _Formula(BaseModel):
+    latex: str
+    readBack: str  # noqa: N815
+
+
+class _Unsure(BaseModel):
+    words: list[UnsureWord]
+
+
+class _Terms(BaseModel):
+    terms: list[str]
+
+
+class _PaperQuestion(BaseModel):
+    text: str
+    marks: float
+    lang: Literal[LANGUAGES]  # type: ignore[valid-type]
+
+
+class _Paper(BaseModel):
+    title: str
+    subject: str
+    questions: list[_PaperQuestion]
+
+
+class _Cleanup(BaseModel):
+    text: str
+
+
+class Ai:
+    def __init__(self, sarvam: Sarvam):
+        self.sarvam = sarvam
+
+    async def interpret_command(self, req: CommandRequest) -> CommandOutcome:
+        """Fallback when fixed rules don't understand a command, or a replace can't find its (misheard) words."""
+        answer = "\n".join(f"[{s.id}] {s.text}" for s in req.sentences) or "(empty)"
+        system = " ".join(
+            [
+                "You turn a spoken exam command into one structured action for a voice scribe used by students who cannot write.",
+                "The command was transcribed by speech recognition and may contain misheard words. Commands may be in English, Hindi or Marathi.",
+                "Actions: delete (target sentence|paragraph), replace (find, replaceWith), spell (letters: the word spelled out, joined),",
+                "write_formula (spoken: the maths as said), new_paragraph, undo, read (target sentence|paragraph|answer), read_question,",
+                "go_to_question (number), next_question, previous_question, where_am_i, time_left, check_unsure, help, submit,",
+                'confirm (yes), cancel (no). Use "unknown" if the command is unclear, with a short question in "say".',
+                'Rules: NEVER write answer content. For replace, "find" must be copied EXACTLY from the answer below, character for character.',
+                'The command\'s words may be misheard (for example the student said "Akbar" but it was transcribed as "Agba"), so choose the',
+                'words IN THE ANSWER that sound most like what was said — never copy a word that is not in the answer; "replaceWith" must be',
+                "the student's own replacement words. Set unused fields to null.",
+            ]
+        )
+        user = f'Question {req.question_number} of {req.question_count}.\nCurrent answer:\n{answer}\n\nSpoken command: "{req.text}"'
+        result = await self.sarvam.chat_json(
+            "edit_command",
+            COMMAND_SCHEMA,
+            [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            _CommandJson,
+            600,
+        )
+
+        def reject(say: str) -> CommandOutcome:
+            return CommandOutcome(action=None, say=say)
+
+        def action(**fields) -> CommandOutcome:
+            return CommandOutcome(action=_EDIT_ACTION.validate_python({"type": "action", **fields}), say=None)
+
+        match result.action:
+            case "unknown":
+                return reject(result.say or f"Sorry, I didn't understand: {req.text}")
+            case "replace":
+                find = (result.find or "").strip()
+                replace_with = (result.replaceWith or "").strip()
+
+                def in_answer(phrase: str) -> bool:
+                    return any(phrase.lower() in s.text.lower() for s in req.sentences)
+
+                # The model sometimes copies the misheard word; resolve it to what is really in the answer.
+                if find and not in_answer(find):
+                    find = closest_phrase(find, req.sentences) or ""
+                if not find or not in_answer(find):
+                    return reject(
+                        "I couldn't find those words in your answer. Try spelling the word, or say the whole sentence again."
+                    )
+                if not replace_with or not comes_from_speech(replace_with, req.text):
+                    return reject("Please say the replacement words again.")
+                return action(action="replace", find=find, replaceWith=replace_with)
+            case "spell":
+                letters = "".join(c for c in (result.letters or "") if _is_word_char(c))
+                if not letters or len(letters) > 40:
+                    return reject("Please spell the word again, letter by letter.")
+                return action(action="spell", letters=letters)
+            case "write_formula":
+                spoken = (result.spoken or "").strip()
+                if not spoken or not comes_from_speech(spoken, req.text):
+                    return reject("Please say the formula again.")
+                return action(action="write_formula", spoken=spoken)
+            case "delete":
+                kind = "paragraph" if result.target == "paragraph" else "sentence"
+                return action(action="delete", target={"kind": kind, "ref": "last"})
+            case "read":
+                target = (
+                    {"kind": "answer"} if result.target in (None, "answer") else {"kind": result.target, "ref": "last"}
+                )
+                return action(action="read", target=target)
+            case "go_to_question":
+                if not result.number or not 1 <= result.number <= req.question_count:
+                    return reject("Which question number?")
+                return action(action="go_to_question", number=result.number)
+            case other:
+                return action(action=other)
+
+    async def formula(self, spoken: str) -> FormulaResult:
+        """Spoken maths → LaTeX, plus a plain-words read-back so the student can confirm it."""
+        result = await self.sarvam.chat_json(
+            "formula",
+            {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["latex", "readBack"],
+                "properties": {"latex": {"type": "string"}, "readBack": {"type": "string"}},
+            },
+            [
+                {
+                    "role": "system",
+                    "content": "Convert spoken mathematics into LaTeX exactly as said, without solving, simplifying or adding anything. "
+                    'Return "latex" (no $ delimiters) and "readBack": the formula read aloud in plain English words, so a blind student can check it.',
+                },
+                {"role": "user", "content": spoken},
+            ],
+            _Formula,
+            400,
+        )
+        return FormulaResult(latex=repair_latex(result.latex)[:500], read_back=result.readBack[:500])
+
+    async def unsure_words(self, question: str, sentences: list[SentenceText]) -> list[UnsureWord]:
+        """Words speech recognition probably got wrong. The student checks each one."""
+        if not sentences:
+            return []
+        item = {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["sentenceId", "word", "reason"],
+            "properties": {"sentenceId": {"type": "string"}, "word": {"type": "string"}, "reason": {"type": "string"}},
+        }
+        result = await self.sarvam.chat_json(
+            "unsure_words",
+            {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["words"],
+                "properties": {"words": {"type": "array", "items": item}},
+            },
+            [
+                {
+                    "role": "system",
+                    "content": "A student dictated an exam answer and speech recognition transcribed it. List up to 8 words that were most likely "
+                    "MISHEARD (wrong names, wrong subject terms, words that do not fit). Do not judge whether the answer is correct, and do not "
+                    'suggest content. Copy each word exactly as it appears. "reason" is a few words, e.g. "unusual name here".',
+                },
+                {
+                    "role": "user",
+                    "content": f"Question: {question}\nAnswer:\n" + "\n".join(f"[{s.id}] {s.text}" for s in sentences),
+                },
+            ],
+            _Unsure,
+            800,
+        )
+        by_id = {s.id: s.text.lower() for s in sentences}
+        return [w for w in result.words if w.word.lower() in by_id.get(w.sentence_id, "")][:8]
+
+    async def terms_for(self, question: str, subject: str, language: str) -> list[str]:
+        """Subject vocabulary that helps speech recognition for one question."""
+        schema = {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["terms"],
+            "properties": {"terms": {"type": "array", "items": {"type": "string"}}},
+        }
+        system = (
+            "List up to 15 specific words or short phrases (names, technical terms, places) a student is likely to SAY when "
+            "answering this exam question. These tune speech recognition. Include the spelling in the question's script and, for "
+            "Indian-language questions, common English terms too. No generic words."
+        )
+        user = (
+            f"Subject: {subject or 'unknown'}\nLanguage: {LANGUAGE_NAMES.get(language, language)}\nQuestion: {question}"
+        )
+        # The model occasionally answers with an empty list (even at temperature 0); one firmer retry fixes it.
+        for nudge in ("", "\nReturn at least 5 terms."):
+            result = await self.sarvam.chat_json(
+                "terms",
+                schema,
+                [{"role": "system", "content": system + nudge}, {"role": "user", "content": user}],
+                _Terms,
+                500,
+            )
+            terms = list(dict.fromkeys(t.strip() for t in result.terms if t.strip() and len(t.strip()) <= 64))[:15]
+            if terms:
+                return terms
+        return []
+
+    async def structure_paper(self, text: str) -> PaperDraft:
+        """Text read from a scanned paper → editable questions."""
+        question = {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["text", "marks", "lang"],
+            "properties": {
+                "text": {"type": "string"},
+                "marks": {"type": "number"},
+                "lang": {"type": "string", "enum": list(LANGUAGES)},
+            },
+        }
+        result = await self.sarvam.chat_json(
+            "question_paper",
+            {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["title", "subject", "questions"],
+                "properties": {
+                    "title": {"type": "string"},
+                    "subject": {"type": "string"},
+                    "questions": {"type": "array", "items": question},
+                },
+            },
+            [
+                {
+                    "role": "system",
+                    "content": "Extract the exam questions from this text, read from a scanned question paper. Keep each question's wording "
+                    "exactly, in its original language and script. Merge sub-parts into one question only if they share a single mark total. "
+                    "Use 0 marks when none are shown. Ignore instructions, headers and page numbers. Give a short title and the subject.",
+                },
+                {"role": "user", "content": text[:30_000]},
+            ],
+            _Paper,
+            4000,
+        )
+        questions = [
+            QuestionInput(text=cleaned, marks=max(0.0, q.marks), lang=q.lang, terms=[])
+            for q in result.questions
+            if (cleaned := clean_question_text(q.text))
+        ]
+        if not questions:
+            raise ValueError("No questions were found in this file.")
+        return PaperDraft(
+            title=result.title.strip() or "Imported paper", subject=result.subject.strip(), questions=questions
+        )
+
+    async def cleanup(self, text: str, language: str) -> str:
+        """Study mode only (never in exams): tidy dictated notes without changing their meaning."""
+        result = await self.sarvam.chat_json(
+            "cleanup",
+            {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["text"],
+                "properties": {"text": {"type": "string"}},
+            },
+            [
+                {
+                    "role": "system",
+                    "content": f"Tidy these dictated study notes in {LANGUAGE_NAMES.get(language, language)}: fix punctuation, obvious "
+                    'recognition errors and filler words ("um", "uh"). Keep the student\'s meaning, wording and order. Do not add facts.',
+                },
+                {"role": "user", "content": text},
+            ],
+            _Cleanup,
+            3000,
+        )
+        return result.text

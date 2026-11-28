@@ -1,0 +1,122 @@
+"""Shared app state, request dependencies, errors and auth."""
+
+import asyncio
+from collections.abc import AsyncIterator
+from dataclasses import dataclass, field
+from typing import Annotated
+
+from fastapi import Depends, Request
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from .config import Settings
+from .models import ExamRow, ExamSessionRow, StudentRow, TeacherRow
+from .services.ai import Ai
+from .services.live import LiveHub, RateLimiter
+from .services.sarvam import Sarvam
+from .services.store import Store
+
+TEACHER_COOKIE = "lekhak_teacher"
+CANDIDATE_COOKIE = "lekhak_candidate"
+TEACHER_TTL_HOURS = 24 * 14
+CANDIDATE_TTL_HOURS = 24
+
+
+class ApiError(Exception):
+    """An error the web app shows to the user: {"error": message} with this status."""
+
+    def __init__(self, status: int, message: str):
+        super().__init__(message)
+        self.status = status
+        self.message = message
+
+
+@dataclass
+class AppState:
+    settings: Settings
+    sessions: async_sessionmaker[AsyncSession]
+    sarvam: Sarvam
+    ai: Ai
+    live: LiveHub = field(default_factory=LiveHub)
+    ai_limiter: RateLimiter = field(default_factory=lambda: RateLimiter(60, 60))
+    public_limiter: RateLimiter = field(default_factory=lambda: RateLimiter(30, 60))
+    background: set[asyncio.Task] = field(default_factory=set)
+
+    def spawn(self, coroutine) -> None:
+        """Run work after the response, keeping a reference so it isn't garbage-collected."""
+        task = asyncio.create_task(coroutine)
+        self.background.add(task)
+        task.add_done_callback(self.background.discard)
+
+
+def get_state(request: Request) -> AppState:
+    return request.app.state.lekhak
+
+
+State = Annotated[AppState, Depends(get_state)]
+
+
+async def get_store(state: State) -> AsyncIterator[Store]:
+    async with state.sessions() as session:
+        yield Store(session)
+
+
+StoreDep = Annotated[Store, Depends(get_store)]
+
+
+def cookie_options(settings: Settings, hours: int) -> dict:
+    return {
+        "httponly": True,
+        "samesite": "lax",
+        "secure": settings.secure_cookies,
+        "path": "/",
+        "max_age": hours * 3600,
+    }
+
+
+def rate_limit(limiter: RateLimiter, key: str) -> None:
+    if not limiter.allow(key):
+        raise ApiError(429, "Too many requests. Wait a minute and try again.")
+
+
+def client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for")
+    return forwarded.split(",")[0].strip() if forwarded else (request.client.host if request.client else "unknown")
+
+
+async def current_teacher(request: Request, store: StoreDep) -> TeacherRow:
+    token = request.cookies.get(TEACHER_COOKIE)
+    teacher_id = await store.resolve_token("teacher", token) if token else None
+    teacher = await store.teacher(teacher_id) if teacher_id else None
+    if not teacher:
+        raise ApiError(401, "Please sign in.")
+    return teacher
+
+
+@dataclass
+class Candidate:
+    session: ExamSessionRow
+    exam: ExamRow
+    student: StudentRow
+
+
+async def current_candidate(request: Request, store: StoreDep) -> Candidate:
+    token = request.cookies.get(CANDIDATE_COOKIE)
+    session_id = await store.resolve_token("candidate", token) if token else None
+    session = await store.session(session_id) if session_id else None
+    exam = await store.exam(session.exam_id) if session else None
+    student = await store.student(exam.teacher_id, session.student_id) if session and exam else None
+    if not (session and exam and student):
+        raise ApiError(401, "Join the exam with your code first.")
+    return Candidate(session=session, exam=exam, student=student)
+
+
+TeacherDep = Annotated[TeacherRow, Depends(current_teacher)]
+CandidateDep = Annotated[Candidate, Depends(current_candidate)]
+
+
+async def is_signed_in(request: Request, store: Store) -> bool:
+    for kind, cookie in (("teacher", TEACHER_COOKIE), ("candidate", CANDIDATE_COOKIE)):
+        token = request.cookies.get(cookie)
+        if token and await store.resolve_token(kind, token):
+            return True
+    return False

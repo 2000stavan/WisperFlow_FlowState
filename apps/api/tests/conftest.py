@@ -1,0 +1,84 @@
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
+from typing import Any
+
+import httpx
+import pytest
+from fastapi import FastAPI
+from pydantic import BaseModel
+
+from lekhak_api.config import Settings
+from lekhak_api.main import create_app
+from lekhak_api.schemas import SttResult
+
+
+class FakeSarvam:
+    """Stands in for Sarvam: no network, configurable AI replies."""
+
+    def __init__(self, chat_reply: Any = None, document_text: str = "Q1. What is photosynthesis? (2 marks)"):
+        self.chat_reply = chat_reply or {}
+        self.document_text = document_text
+        self.calls: list[str] = []
+
+    @property
+    def configured(self) -> bool:
+        return True
+
+    async def stt(
+        self, audio: bytes, *, mode: str, language_code: str, keyterms: list[str], strict: bool = False
+    ) -> SttResult:
+        self.calls.append(f"stt:{mode}:{language_code}:{','.join(keyterms)}")
+        return SttResult(text="hello", words=[], language_code="en-IN", provider="fake")
+
+    async def tts(self, text: str, language_code: str) -> bytes:
+        self.calls.append("tts")
+        return b"mp3-bytes"
+
+    async def chat_json(self, name: str, schema: dict, messages: list, model: type[BaseModel], max_tokens: int = 800):
+        self.calls.append(f"chat:{name}")
+        reply = self.chat_reply(name) if callable(self.chat_reply) else self.chat_reply
+        return model.model_validate(reply)
+
+    async def parse_document(self, data: bytes, content_type: str, file_name: str, language: str | None = None) -> str:
+        self.calls.append("parse_document")
+        return self.document_text
+
+
+@pytest.fixture
+def settings(tmp_path) -> Settings:
+    """Isolated settings: temp data directory, no .env, so tests never touch real data or keys."""
+    return Settings(data_dir=tmp_path, sarvam_api_key=None, _env_file=None, web_dist=tmp_path / "no-web")
+
+
+@asynccontextmanager
+async def running(app: FastAPI) -> AsyncIterator[None]:
+    async with app.router.lifespan_context(app):
+        yield
+
+
+def make_client(app: FastAPI) -> httpx.AsyncClient:
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
+
+
+@pytest.fixture
+def sarvam() -> FakeSarvam:
+    return FakeSarvam()
+
+
+@pytest.fixture
+async def app(settings: Settings, sarvam: FakeSarvam) -> AsyncIterator[FastAPI]:
+    application = create_app(settings, sarvam=sarvam)
+    async with running(application):
+        yield application
+
+
+@pytest.fixture
+async def client(app: FastAPI) -> AsyncIterator[httpx.AsyncClient]:
+    async with make_client(app) as c:
+        yield c
+
+
+@pytest.fixture
+def new_client(app: FastAPI) -> Callable[[], httpx.AsyncClient]:
+    """A fresh browser (its own cookies): one for the teacher, one per student."""
+    return lambda: make_client(app)

@@ -1,0 +1,49 @@
+/**
+ * Compile-time guard (TASKS 1.4): every response the FastAPI server sends must fit the
+ * contract types the web app uses. If the Python schemas drift, `npm run typecheck` fails here.
+ *
+ * Regenerate the server types with:  npm run gen:api
+ */
+import type * as C from '@lekhak/contracts';
+import type { components } from './api-types';
+
+type S = components['schemas'];
+
+/** `true` when the server's type can be used wherever the web app expects the contract type. */
+type Fits<Server, Client> = [Server] extends [Client] ? true : { error: 'server response does not fit the contract'; server: Server; client: Client };
+
+export const apiCompat: {
+  teacher: Fits<S['Teacher'], C.Teacher>;
+  student: Fits<S['Student'], C.Student>;
+  paper: Fits<S['Paper'], C.Paper>;
+  paperImport: Fits<S['PaperImport'], C.PaperImport>;
+  rulesProfile: Fits<S['RulesProfile'], C.RulesProfile>;
+  exam: Fits<S['Exam'], C.Exam>;
+  examDetail: Fits<S['ExamDetail'], C.Exam & { paper: C.QuestionPaper }>;
+  candidateSession: Fits<S['CandidateSession'], C.CandidateSession>;
+  sessionReview: Fits<S['SessionReview'], C.SessionReview>;
+  witnessReceipt: Fits<S['WitnessReceipt'], C.WitnessReceipt>;
+  verifyResult: Fits<S['VerifyResult'], C.VerifyResult>;
+  sttResult: Fits<S['SttResult'], C.SttResult>;
+  formulaResult: Fits<S['FormulaResult'], C.FormulaResult>;
+  unsureWord: Fits<S['UnsureWord'], C.UnsureWord>;
+  commandAction: Fits<NonNullable<S['CommandOutcome']['action']>, C.EditAction>;
+  answerDocument: Fits<S['AnswerDocument-Output'], C.AnswerDocument>;
+} = {
+  teacher: true,
+  student: true,
+  paper: true,
+  paperImport: true,
+  rulesProfile: true,
+  exam: true,
+  examDetail: true,
+  candidateSession: true,
+  sessionReview: true,
+  witnessReceipt: true,
+  verifyResult: true,
+  sttResult: true,
+  formulaResult: true,
+  unsureWord: true,
+  commandAction: true,
+  answerDocument: true,
+};

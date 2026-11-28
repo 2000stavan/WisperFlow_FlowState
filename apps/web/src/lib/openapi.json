@@ -1,0 +1,4217 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Lekhak API",
+  "version": "0.1.0"
+ },
+ "paths": {
+  "/api/health": {
+   "get": {
+    "tags": [
+     "public"
+    ],
+    "summary": "Health",
+    "operationId": "health_api_health_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Health"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/speech": {
+   "post": {
+    "tags": [
+     "public"
+    ],
+    "summary": "Speech",
+    "description": "Text-to-speech with a disk cache. Anonymous use (study mode) is rate-limited by address.",
+    "operationId": "speech_api_speech_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SpeechRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/study/stt": {
+   "post": {
+    "tags": [
+     "public"
+    ],
+    "summary": "Study Stt",
+    "operationId": "study_stt_api_study_stt_post",
+    "parameters": [
+     {
+      "name": "lang",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "unknown",
+       "title": "Lang"
+      }
+     },
+     {
+      "name": "mode",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "dictation",
+        "command"
+       ],
+       "type": "string",
+       "default": "dictation",
+       "title": "Mode"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SttResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/study/cleanup": {
+   "post": {
+    "tags": [
+     "public"
+    ],
+    "summary": "Study Cleanup",
+    "operationId": "study_cleanup_api_study_cleanup_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CleanupRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CleanupResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/auth/signup": {
+   "post": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Signup",
+    "operationId": "signup_api_auth_signup_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SignupRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Teacher"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/auth/login": {
+   "post": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Login",
+    "operationId": "login_api_auth_login_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LoginRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Teacher"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/auth/logout": {
+   "post": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Logout",
+    "operationId": "logout_api_auth_logout_post",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/auth/me": {
+   "get": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Me",
+    "operationId": "me_api_auth_me_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Teacher"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/teacher/students": {
+   "get": {
+    "tags": [
+     "teacher"
+    ],
+    "summary": "List Students",
+    "operationId": "list_students_api_teacher_students_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/Student"
+         },
+         "type": "array",
+         "title": "Response List Students Api Teacher Students Get"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "teacher"
+    ],
+    "summary": "Create Student",
+    "operationId": "create_student_api_teacher_students_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StudentInput"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Student"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/teacher/students/{student_id}": {
+   "put": {
+    "tags": [
+     "teacher"
+    ],
+    "summary": "Update Student",
+    "operationId": "update_student_api_teacher_students__student_id__put",
+    "parameters": [
+     {
+      "name": "student_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Student Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StudentInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Student"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "teacher"
+    ],
+    "summary": "Delete Student",
+    "operationId": "delete_student_api_teacher_students__student_id__delete",
+    "parameters": [
+     {
+      "name": "student_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Student Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/teacher/papers": {
+   "get": {
+    "tags": [
+     "teacher"
+    ],
+    "summary": "List Papers",
+    "operationId": "list_papers_api_teacher_papers_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/Paper"
+         },
+         "type": "array",
+         "title": "Response List Papers Api Teacher Papers Get"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "teacher"
+    ],
+    "summary": "Create Paper",
+    "operationId": "create_paper_api_teacher_papers_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PaperInput"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Paper"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/teacher/papers/{paper_id}": {
+   "get": {
+    "tags": [
+     "teacher"
+    ],
+    "summary": "Get Paper",
+    "operationId": "get_paper_api_teacher_papers__paper_id__get",
+    "parameters": [
+     {
+      "name": "paper_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Paper Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Paper"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "tags": [
+     "teacher"
+    ],
+    "summary": "Update Paper",
+    "operationId": "update_paper_api_teacher_papers__paper_id__put",
+    "parameters": [
+     {
+      "name": "paper_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Paper Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PaperInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Paper"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "teacher"
+    ],
+    "summary": "Delete Paper",
+    "operationId": "delete_paper_api_teacher_papers__paper_id__delete",
+    "parameters": [
+     {
+      "name": "paper_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Paper Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/teacher/papers/{paper_id}/terms": {
+   "post": {
+    "tags": [
+     "teacher"
+    ],
+    "summary": "Regenerate Terms",
+    "operationId": "regenerate_terms_api_teacher_papers__paper_id__terms_post",
+    "parameters": [
+     {
+      "name": "paper_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Paper Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Paper"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/teacher/papers/import": {
+   "post": {
+    "tags": [
+     "teacher"
+    ],
+    "summary": "Import Paper",
+    "description": "Scanned paper \u2192 Sarvam Vision (text) \u2192 AI (questions). Runs in the background; poll the import.",
+    "operationId": "import_paper_api_teacher_papers_import_post",
+    "parameters": [
+     {
+      "name": "name",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200,
+       "default": "paper",
+       "title": "Name"
+      }
+     },
+     {
+      "name": "language",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Language"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PaperImport"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/teacher/imports/{import_id}": {
+   "get": {
+    "tags": [
+     "teacher"
+    ],
+    "summary": "Get Import",
+    "operationId": "get_import_api_teacher_imports__import_id__get",
+    "parameters": [
+     {
+      "name": "import_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Import Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PaperImport"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/teacher/profiles": {
+   "get": {
+    "tags": [
+     "teacher"
+    ],
+    "summary": "List Profiles",
+    "operationId": "list_profiles_api_teacher_profiles_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/RulesProfile"
+         },
+         "type": "array",
+         "title": "Response List Profiles Api Teacher Profiles Get"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "teacher"
+    ],
+    "summary": "Create Profile",
+    "operationId": "create_profile_api_teacher_profiles_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RulesProfileInput"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RulesProfile"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/teacher/profiles/{profile_id}": {
+   "delete": {
+    "tags": [
+     "teacher"
+    ],
+    "summary": "Delete Profile",
+    "operationId": "delete_profile_api_teacher_profiles__profile_id__delete",
+    "parameters": [
+     {
+      "name": "profile_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Profile Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/teacher/exams": {
+   "get": {
+    "tags": [
+     "teacher"
+    ],
+    "summary": "List Exams",
+    "operationId": "list_exams_api_teacher_exams_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/Exam"
+         },
+         "type": "array",
+         "title": "Response List Exams Api Teacher Exams Get"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "teacher"
+    ],
+    "summary": "Create Exam",
+    "operationId": "create_exam_api_teacher_exams_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ExamInput"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Exam"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/teacher/exams/{exam_id}": {
+   "get": {
+    "tags": [
+     "teacher"
+    ],
+    "summary": "Get Exam",
+    "operationId": "get_exam_api_teacher_exams__exam_id__get",
+    "parameters": [
+     {
+      "name": "exam_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Exam Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExamDetail"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "teacher"
+    ],
+    "summary": "Delete Exam",
+    "operationId": "delete_exam_api_teacher_exams__exam_id__delete",
+    "parameters": [
+     {
+      "name": "exam_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Exam Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/teacher/exams/{exam_id}/status": {
+   "post": {
+    "tags": [
+     "teacher"
+    ],
+    "summary": "Set Exam Status",
+    "operationId": "set_exam_status_api_teacher_exams__exam_id__status_post",
+    "parameters": [
+     {
+      "name": "exam_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Exam Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StatusRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Exam"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/teacher/exams/{exam_id}/candidates": {
+   "get": {
+    "tags": [
+     "teacher"
+    ],
+    "summary": "List Candidates",
+    "operationId": "list_candidates_api_teacher_exams__exam_id__candidates_get",
+    "parameters": [
+     {
+      "name": "exam_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Exam Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {},
+         "title": "Response List Candidates Api Teacher Exams  Exam Id  Candidates Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/teacher/exams/{exam_id}/live": {
+   "get": {
+    "tags": [
+     "teacher"
+    ],
+    "summary": "Live Feed",
+    "description": "Invigilator feed: a snapshot, then one message per candidate change, and a named ping every 15 s.",
+    "operationId": "live_feed_api_teacher_exams__exam_id__live_get",
+    "parameters": [
+     {
+      "name": "exam_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Exam Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/teacher/sessions/{session_id}": {
+   "get": {
+    "tags": [
+     "teacher"
+    ],
+    "summary": "Review Session",
+    "description": "Verification page data: the answer, a fresh check against the witness, the log and the audio list.",
+    "operationId": "review_session_api_teacher_sessions__session_id__get",
+    "parameters": [
+     {
+      "name": "session_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Session Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SessionReview"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/teacher/sessions/{session_id}/audio/{audio_hash}": {
+   "get": {
+    "tags": [
+     "teacher"
+    ],
+    "summary": "Session Audio",
+    "operationId": "session_audio_api_teacher_sessions__session_id__audio__audio_hash__get",
+    "parameters": [
+     {
+      "name": "session_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Session Id"
+      }
+     },
+     {
+      "name": "audio_hash",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Audio Hash"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/teacher/sessions/{session_id}/braille": {
+   "get": {
+    "tags": [
+     "teacher"
+    ],
+    "summary": "Session Braille",
+    "operationId": "session_braille_api_teacher_sessions__session_id__braille_get",
+    "parameters": [
+     {
+      "name": "session_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Session Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/candidate/join": {
+   "post": {
+    "tags": [
+     "candidate"
+    ],
+    "summary": "Join",
+    "operationId": "join_api_candidate_join_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/JoinRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CandidateSession"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/candidate/session": {
+   "get": {
+    "tags": [
+     "candidate"
+    ],
+    "summary": "Get Session",
+    "operationId": "get_session_api_candidate_session_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CandidateSession"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/candidate/leave": {
+   "post": {
+    "tags": [
+     "candidate"
+    ],
+    "summary": "Leave",
+    "operationId": "leave_api_candidate_leave_post",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/candidate/log": {
+   "post": {
+    "tags": [
+     "candidate"
+    ],
+    "summary": "Append Log",
+    "operationId": "append_log_api_candidate_log_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LogEntry"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/candidate/audio": {
+   "post": {
+    "tags": [
+     "candidate"
+    ],
+    "summary": "Upload Audio",
+    "description": "Stores the audio clip behind a sentence, encrypted, after checking its fingerprint.",
+    "operationId": "upload_audio_api_candidate_audio_post",
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AudioReceipt"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/candidate/snapshot": {
+   "post": {
+    "tags": [
+     "candidate"
+    ],
+    "summary": "Save Snapshot",
+    "operationId": "save_snapshot_api_candidate_snapshot_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SnapshotRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/candidate/submit": {
+   "post": {
+    "tags": [
+     "candidate"
+    ],
+    "summary": "Submit",
+    "operationId": "submit_api_candidate_submit_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SubmitRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SubmitResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/candidate/stt": {
+   "post": {
+    "tags": [
+     "candidate"
+    ],
+    "summary": "Speech To Text",
+    "operationId": "speech_to_text_api_candidate_stt_post",
+    "parameters": [
+     {
+      "name": "mode",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "dictation",
+        "command"
+       ],
+       "type": "string",
+       "default": "dictation",
+       "title": "Mode"
+      }
+     },
+     {
+      "name": "question",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "exclusiveMinimum": 0,
+       "default": 1,
+       "title": "Question"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SttResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/candidate/ai/command": {
+   "post": {
+    "tags": [
+     "candidate"
+    ],
+    "summary": "Ai Command",
+    "operationId": "ai_command_api_candidate_ai_command_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CommandRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CommandOutcome"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/candidate/ai/formula": {
+   "post": {
+    "tags": [
+     "candidate"
+    ],
+    "summary": "Ai Formula",
+    "operationId": "ai_formula_api_candidate_ai_formula_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FormulaRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FormulaResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/candidate/ai/unsure": {
+   "post": {
+    "tags": [
+     "candidate"
+    ],
+    "summary": "Ai Unsure",
+    "operationId": "ai_unsure_api_candidate_ai_unsure_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UnsureRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UnsureResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "AnswerDocument-Input": {
+    "properties": {
+     "sessionId": {
+      "type": "string",
+      "title": "Sessionid"
+     },
+     "paperId": {
+      "type": "string",
+      "title": "Paperid"
+     },
+     "answers": {
+      "items": {
+       "$ref": "#/components/schemas/QuestionAnswer-Input"
+      },
+      "type": "array",
+      "title": "Answers"
+     },
+     "currentQuestion": {
+      "type": "integer",
+      "exclusiveMinimum": 0.0,
+      "title": "Currentquestion"
+     },
+     "submitted": {
+      "type": "boolean",
+      "title": "Submitted"
+     }
+    },
+    "type": "object",
+    "required": [
+     "sessionId",
+     "paperId",
+     "answers",
+     "currentQuestion",
+     "submitted"
+    ],
+    "title": "AnswerDocument"
+   },
+   "AnswerDocument-Output": {
+    "properties": {
+     "sessionId": {
+      "type": "string",
+      "title": "Sessionid"
+     },
+     "paperId": {
+      "type": "string",
+      "title": "Paperid"
+     },
+     "answers": {
+      "items": {
+       "$ref": "#/components/schemas/QuestionAnswer-Output"
+      },
+      "type": "array",
+      "title": "Answers"
+     },
+     "currentQuestion": {
+      "type": "integer",
+      "exclusiveMinimum": 0.0,
+      "title": "Currentquestion"
+     },
+     "submitted": {
+      "type": "boolean",
+      "title": "Submitted"
+     }
+    },
+    "type": "object",
+    "required": [
+     "sessionId",
+     "paperId",
+     "answers",
+     "currentQuestion",
+     "submitted"
+    ],
+    "title": "AnswerDocument"
+   },
+   "AnswerRef": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "const": "answer",
+      "title": "Kind"
+     }
+    },
+    "type": "object",
+    "required": [
+     "kind"
+    ],
+    "title": "AnswerRef"
+   },
+   "AudioInfo": {
+    "properties": {
+     "audioHash": {
+      "type": "string",
+      "title": "Audiohash"
+     },
+     "bytes": {
+      "type": "integer",
+      "title": "Bytes"
+     }
+    },
+    "type": "object",
+    "required": [
+     "audioHash",
+     "bytes"
+    ],
+    "title": "AudioInfo"
+   },
+   "AudioReceipt": {
+    "properties": {
+     "audioHash": {
+      "type": "string",
+      "title": "Audiohash"
+     }
+    },
+    "type": "object",
+    "required": [
+     "audioHash"
+    ],
+    "title": "AudioReceipt"
+   },
+   "CandidateExam": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "rules": {
+      "$ref": "#/components/schemas/ExamRules"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "draft",
+       "open",
+       "closed"
+      ],
+      "title": "Status"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "rules",
+     "status"
+    ],
+    "title": "CandidateExam"
+   },
+   "CandidateSession": {
+    "properties": {
+     "sessionId": {
+      "type": "string",
+      "title": "Sessionid"
+     },
+     "exam": {
+      "$ref": "#/components/schemas/CandidateExam"
+     },
+     "paper": {
+      "$ref": "#/components/schemas/QuestionPaper"
+     },
+     "student": {
+      "$ref": "#/components/schemas/CandidateStudent"
+     },
+     "startedAt": {
+      "type": "string",
+      "title": "Startedat"
+     },
+     "deadline": {
+      "type": "string",
+      "title": "Deadline"
+     },
+     "serverTime": {
+      "type": "string",
+      "title": "Servertime"
+     },
+     "submittedAt": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Submittedat"
+     },
+     "document": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/AnswerDocument-Output"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "chain": {
+      "items": {
+       "$ref": "#/components/schemas/WitnessRecord"
+      },
+      "type": "array",
+      "title": "Chain"
+     }
+    },
+    "type": "object",
+    "required": [
+     "sessionId",
+     "exam",
+     "paper",
+     "student",
+     "startedAt",
+     "deadline",
+     "serverTime",
+     "submittedAt",
+     "document",
+     "chain"
+    ],
+    "title": "CandidateSession"
+   },
+   "CandidateStudent": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "rollNumber": {
+      "type": "string",
+      "title": "Rollnumber"
+     },
+     "language": {
+      "type": "string",
+      "enum": [
+       "en-IN",
+       "hi-IN",
+       "mr-IN",
+       "bn-IN",
+       "gu-IN",
+       "kn-IN",
+       "ml-IN",
+       "od-IN",
+       "pa-IN",
+       "ta-IN",
+       "te-IN"
+      ],
+      "title": "Language"
+     },
+     "keyterms": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Keyterms"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "rollNumber",
+     "language",
+     "keyterms"
+    ],
+    "title": "CandidateStudent"
+   },
+   "CleanupRequest": {
+    "properties": {
+     "text": {
+      "type": "string",
+      "maxLength": 8000,
+      "minLength": 1,
+      "title": "Text"
+     },
+     "language": {
+      "type": "string",
+      "enum": [
+       "en-IN",
+       "hi-IN",
+       "mr-IN",
+       "bn-IN",
+       "gu-IN",
+       "kn-IN",
+       "ml-IN",
+       "od-IN",
+       "pa-IN",
+       "ta-IN",
+       "te-IN"
+      ],
+      "title": "Language"
+     }
+    },
+    "type": "object",
+    "required": [
+     "text",
+     "language"
+    ],
+    "title": "CleanupRequest"
+   },
+   "CleanupResult": {
+    "properties": {
+     "text": {
+      "type": "string",
+      "title": "Text"
+     }
+    },
+    "type": "object",
+    "required": [
+     "text"
+    ],
+    "title": "CleanupResult"
+   },
+   "CommandOutcome": {
+    "properties": {
+     "action": {
+      "anyOf": [
+       {
+        "oneOf": [
+         {
+          "$ref": "#/components/schemas/DeleteAction"
+         },
+         {
+          "$ref": "#/components/schemas/ReplaceAction"
+         },
+         {
+          "$ref": "#/components/schemas/SpellAction"
+         },
+         {
+          "$ref": "#/components/schemas/FormulaAction"
+         },
+         {
+          "$ref": "#/components/schemas/ReadAction"
+         },
+         {
+          "$ref": "#/components/schemas/GoToQuestionAction"
+         },
+         {
+          "$ref": "#/components/schemas/SimpleAction"
+         }
+        ],
+        "discriminator": {
+         "propertyName": "action",
+         "mapping": {
+          "cancel": "#/components/schemas/SimpleAction",
+          "check_unsure": "#/components/schemas/SimpleAction",
+          "confirm": "#/components/schemas/SimpleAction",
+          "delete": "#/components/schemas/DeleteAction",
+          "go_to_question": "#/components/schemas/GoToQuestionAction",
+          "help": "#/components/schemas/SimpleAction",
+          "new_paragraph": "#/components/schemas/SimpleAction",
+          "next_question": "#/components/schemas/SimpleAction",
+          "previous_question": "#/components/schemas/SimpleAction",
+          "read": "#/components/schemas/ReadAction",
+          "read_question": "#/components/schemas/SimpleAction",
+          "replace": "#/components/schemas/ReplaceAction",
+          "spell": "#/components/schemas/SpellAction",
+          "submit": "#/components/schemas/SimpleAction",
+          "time_left": "#/components/schemas/SimpleAction",
+          "undo": "#/components/schemas/SimpleAction",
+          "where_am_i": "#/components/schemas/SimpleAction",
+          "write_formula": "#/components/schemas/FormulaAction"
+         }
+        }
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Action"
+     },
+     "say": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Say"
+     }
+    },
+    "type": "object",
+    "required": [
+     "action",
+     "say"
+    ],
+    "title": "CommandOutcome"
+   },
+   "CommandRequest": {
+    "properties": {
+     "text": {
+      "type": "string",
+      "maxLength": 500,
+      "minLength": 1,
+      "title": "Text"
+     },
+     "sentences": {
+      "items": {
+       "$ref": "#/components/schemas/SentenceText"
+      },
+      "type": "array",
+      "maxItems": 400,
+      "title": "Sentences"
+     },
+     "questionNumber": {
+      "type": "integer",
+      "exclusiveMinimum": 0.0,
+      "title": "Questionnumber"
+     },
+     "questionCount": {
+      "type": "integer",
+      "exclusiveMinimum": 0.0,
+      "title": "Questioncount"
+     }
+    },
+    "type": "object",
+    "required": [
+     "text",
+     "sentences",
+     "questionNumber",
+     "questionCount"
+    ],
+    "title": "CommandRequest"
+   },
+   "DeleteAction": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "action",
+      "title": "Type",
+      "default": "action"
+     },
+     "action": {
+      "type": "string",
+      "const": "delete",
+      "title": "Action"
+     },
+     "target": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/SentenceRef"
+       },
+       {
+        "$ref": "#/components/schemas/ParagraphRef"
+       }
+      ],
+      "title": "Target",
+      "discriminator": {
+       "propertyName": "kind",
+       "mapping": {
+        "paragraph": "#/components/schemas/ParagraphRef",
+        "sentence": "#/components/schemas/SentenceRef"
+       }
+      }
+     }
+    },
+    "type": "object",
+    "required": [
+     "type",
+     "action",
+     "target"
+    ],
+    "title": "DeleteAction"
+   },
+   "Exam": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "paperId": {
+      "type": "string",
+      "title": "Paperid"
+     },
+     "paperTitle": {
+      "type": "string",
+      "title": "Papertitle"
+     },
+     "joinCode": {
+      "type": "string",
+      "title": "Joincode"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "draft",
+       "open",
+       "closed"
+      ],
+      "title": "Status"
+     },
+     "rules": {
+      "$ref": "#/components/schemas/ExamRules"
+     },
+     "createdAt": {
+      "type": "string",
+      "title": "Createdat"
+     },
+     "candidates": {
+      "type": "integer",
+      "title": "Candidates"
+     },
+     "submitted": {
+      "type": "integer",
+      "title": "Submitted"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "paperId",
+     "paperTitle",
+     "joinCode",
+     "status",
+     "rules",
+     "createdAt",
+     "candidates",
+     "submitted"
+    ],
+    "title": "Exam"
+   },
+   "ExamDetail": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "paperId": {
+      "type": "string",
+      "title": "Paperid"
+     },
+     "paperTitle": {
+      "type": "string",
+      "title": "Papertitle"
+     },
+     "joinCode": {
+      "type": "string",
+      "title": "Joincode"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "draft",
+       "open",
+       "closed"
+      ],
+      "title": "Status"
+     },
+     "rules": {
+      "$ref": "#/components/schemas/ExamRules"
+     },
+     "createdAt": {
+      "type": "string",
+      "title": "Createdat"
+     },
+     "candidates": {
+      "type": "integer",
+      "title": "Candidates"
+     },
+     "submitted": {
+      "type": "integer",
+      "title": "Submitted"
+     },
+     "paper": {
+      "$ref": "#/components/schemas/QuestionPaper"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "paperId",
+     "paperTitle",
+     "joinCode",
+     "status",
+     "rules",
+     "createdAt",
+     "candidates",
+     "submitted",
+     "paper"
+    ],
+    "title": "ExamDetail"
+   },
+   "ExamInput": {
+    "properties": {
+     "title": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Title"
+     },
+     "paperId": {
+      "type": "string",
+      "title": "Paperid"
+     },
+     "rules": {
+      "$ref": "#/components/schemas/ExamRules"
+     }
+    },
+    "type": "object",
+    "required": [
+     "title",
+     "paperId",
+     "rules"
+    ],
+    "title": "ExamInput"
+   },
+   "ExamRules": {
+    "properties": {
+     "durationMinutes": {
+      "type": "integer",
+      "maximum": 600.0,
+      "minimum": 1.0,
+      "title": "Durationminutes"
+     },
+     "extraTimeMinutes": {
+      "type": "integer",
+      "maximum": 300.0,
+      "minimum": 0.0,
+      "title": "Extratimeminutes"
+     },
+     "strictMode": {
+      "type": "boolean",
+      "title": "Strictmode"
+     },
+     "allowKeyboard": {
+      "type": "boolean",
+      "title": "Allowkeyboard"
+     },
+     "allowFormulas": {
+      "type": "boolean",
+      "title": "Allowformulas"
+     },
+     "lockScreen": {
+      "type": "boolean",
+      "title": "Lockscreen"
+     },
+     "practice": {
+      "type": "boolean",
+      "title": "Practice"
+     }
+    },
+    "type": "object",
+    "required": [
+     "durationMinutes",
+     "extraTimeMinutes",
+     "strictMode",
+     "allowKeyboard",
+     "allowFormulas",
+     "lockScreen",
+     "practice"
+    ],
+    "title": "ExamRules"
+   },
+   "FormulaAction": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "action",
+      "title": "Type",
+      "default": "action"
+     },
+     "action": {
+      "type": "string",
+      "const": "write_formula",
+      "title": "Action"
+     },
+     "spoken": {
+      "type": "string",
+      "minLength": 1,
+      "title": "Spoken"
+     }
+    },
+    "type": "object",
+    "required": [
+     "type",
+     "action",
+     "spoken"
+    ],
+    "title": "FormulaAction"
+   },
+   "FormulaRequest": {
+    "properties": {
+     "spoken": {
+      "type": "string",
+      "maxLength": 500,
+      "minLength": 1,
+      "title": "Spoken"
+     }
+    },
+    "type": "object",
+    "required": [
+     "spoken"
+    ],
+    "title": "FormulaRequest"
+   },
+   "FormulaResult": {
+    "properties": {
+     "latex": {
+      "type": "string",
+      "title": "Latex"
+     },
+     "readBack": {
+      "type": "string",
+      "title": "Readback"
+     }
+    },
+    "type": "object",
+    "required": [
+     "latex",
+     "readBack"
+    ],
+    "title": "FormulaResult"
+   },
+   "GoToQuestionAction": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "action",
+      "title": "Type",
+      "default": "action"
+     },
+     "action": {
+      "type": "string",
+      "const": "go_to_question",
+      "title": "Action"
+     },
+     "number": {
+      "type": "integer",
+      "exclusiveMinimum": 0.0,
+      "title": "Number"
+     }
+    },
+    "type": "object",
+    "required": [
+     "type",
+     "action",
+     "number"
+    ],
+    "title": "GoToQuestionAction"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "type": "array",
+      "title": "Detail"
+     }
+    },
+    "type": "object",
+    "title": "HTTPValidationError"
+   },
+   "Health": {
+    "properties": {
+     "ok": {
+      "type": "boolean",
+      "title": "Ok"
+     },
+     "sarvam": {
+      "type": "boolean",
+      "title": "Sarvam"
+     },
+     "backend": {
+      "type": "string",
+      "title": "Backend"
+     }
+    },
+    "type": "object",
+    "required": [
+     "ok",
+     "sarvam",
+     "backend"
+    ],
+    "title": "Health"
+   },
+   "JoinRequest": {
+    "properties": {
+     "joinCode": {
+      "type": "string",
+      "maxLength": 12,
+      "minLength": 4,
+      "title": "Joincode"
+     },
+     "rollNumber": {
+      "type": "string",
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Rollnumber"
+     }
+    },
+    "type": "object",
+    "required": [
+     "joinCode",
+     "rollNumber"
+    ],
+    "title": "JoinRequest"
+   },
+   "LogEntry": {
+    "properties": {
+     "sessionId": {
+      "type": "string",
+      "title": "Sessionid"
+     },
+     "seq": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Seq"
+     },
+     "op": {
+      "type": "string",
+      "enum": [
+       "session_start",
+       "insert",
+       "replace",
+       "delete",
+       "event",
+       "submit"
+      ],
+      "title": "Op"
+     },
+     "sentenceId": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sentenceid"
+     },
+     "textHash": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Texthash"
+     },
+     "audioHash": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Audiohash"
+     },
+     "source": {
+      "type": "string",
+      "enum": [
+       "voice",
+       "keyboard",
+       "command",
+       "system"
+      ],
+      "title": "Source"
+     },
+     "detail": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Detail"
+     },
+     "clientTime": {
+      "type": "string",
+      "title": "Clienttime"
+     },
+     "prevHash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Prevhash"
+     },
+     "entryHash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Entryhash"
+     }
+    },
+    "type": "object",
+    "required": [
+     "sessionId",
+     "seq",
+     "op",
+     "sentenceId",
+     "textHash",
+     "audioHash",
+     "source",
+     "detail",
+     "clientTime",
+     "prevHash",
+     "entryHash"
+    ],
+    "title": "LogEntry"
+   },
+   "LoginRequest": {
+    "properties": {
+     "email": {
+      "type": "string",
+      "format": "email",
+      "title": "Email"
+     },
+     "password": {
+      "type": "string",
+      "minLength": 1,
+      "title": "Password"
+     }
+    },
+    "type": "object",
+    "required": [
+     "email",
+     "password"
+    ],
+    "title": "LoginRequest"
+   },
+   "Ok": {
+    "properties": {
+     "ok": {
+      "type": "boolean",
+      "title": "Ok",
+      "default": true
+     }
+    },
+    "type": "object",
+    "required": [
+     "ok"
+    ],
+    "title": "Ok"
+   },
+   "Paper": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "title": {
+      "type": "string",
+      "minLength": 1,
+      "title": "Title"
+     },
+     "subject": {
+      "type": "string",
+      "title": "Subject"
+     },
+     "questions": {
+      "items": {
+       "$ref": "#/components/schemas/Question"
+      },
+      "type": "array",
+      "minItems": 1,
+      "title": "Questions"
+     },
+     "createdAt": {
+      "type": "string",
+      "title": "Createdat"
+     },
+     "updatedAt": {
+      "type": "string",
+      "title": "Updatedat"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "subject",
+     "questions",
+     "createdAt",
+     "updatedAt"
+    ],
+    "title": "Paper"
+   },
+   "PaperDraft": {
+    "properties": {
+     "title": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Title"
+     },
+     "subject": {
+      "type": "string",
+      "maxLength": 120,
+      "title": "Subject",
+      "default": ""
+     },
+     "questions": {
+      "items": {
+       "$ref": "#/components/schemas/QuestionInput-Output"
+      },
+      "type": "array",
+      "maxItems": 100,
+      "minItems": 1,
+      "title": "Questions"
+     }
+    },
+    "type": "object",
+    "required": [
+     "title",
+     "subject",
+     "questions"
+    ],
+    "title": "PaperDraft"
+   },
+   "PaperImport": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "reading",
+       "structuring",
+       "done",
+       "failed"
+      ],
+      "title": "Status"
+     },
+     "fileName": {
+      "type": "string",
+      "title": "Filename"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "draft": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PaperDraft"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "createdAt": {
+      "type": "string",
+      "title": "Createdat"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "status",
+     "fileName",
+     "error",
+     "draft",
+     "createdAt"
+    ],
+    "title": "PaperImport"
+   },
+   "PaperInput": {
+    "properties": {
+     "title": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Title"
+     },
+     "subject": {
+      "type": "string",
+      "maxLength": 120,
+      "title": "Subject",
+      "default": ""
+     },
+     "questions": {
+      "items": {
+       "$ref": "#/components/schemas/QuestionInput-Input"
+      },
+      "type": "array",
+      "maxItems": 100,
+      "minItems": 1,
+      "title": "Questions"
+     },
+     "generateTerms": {
+      "type": "boolean",
+      "title": "Generateterms",
+      "default": true
+     }
+    },
+    "type": "object",
+    "required": [
+     "title",
+     "questions"
+    ],
+    "title": "PaperInput"
+   },
+   "Paragraph-Input": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "sentences": {
+      "items": {
+       "$ref": "#/components/schemas/Sentence-Input"
+      },
+      "type": "array",
+      "title": "Sentences"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "sentences"
+    ],
+    "title": "Paragraph"
+   },
+   "Paragraph-Output": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "sentences": {
+      "items": {
+       "$ref": "#/components/schemas/Sentence-Output"
+      },
+      "type": "array",
+      "title": "Sentences"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "sentences"
+    ],
+    "title": "Paragraph"
+   },
+   "ParagraphRef": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "const": "paragraph",
+      "title": "Kind"
+     },
+     "ref": {
+      "type": "string",
+      "title": "Ref"
+     }
+    },
+    "type": "object",
+    "required": [
+     "kind",
+     "ref"
+    ],
+    "title": "ParagraphRef"
+   },
+   "Question": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "number": {
+      "type": "integer",
+      "exclusiveMinimum": 0.0,
+      "title": "Number"
+     },
+     "text": {
+      "type": "string",
+      "minLength": 1,
+      "title": "Text"
+     },
+     "marks": {
+      "type": "number",
+      "minimum": 0.0,
+      "title": "Marks"
+     },
+     "lang": {
+      "type": "string",
+      "enum": [
+       "en-IN",
+       "hi-IN",
+       "mr-IN",
+       "bn-IN",
+       "gu-IN",
+       "kn-IN",
+       "ml-IN",
+       "od-IN",
+       "pa-IN",
+       "ta-IN",
+       "te-IN"
+      ],
+      "title": "Lang"
+     },
+     "terms": {
+      "items": {
+       "type": "string",
+       "maxLength": 64
+      },
+      "type": "array",
+      "maxItems": 50,
+      "title": "Terms"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "number",
+     "text",
+     "marks",
+     "lang",
+     "terms"
+    ],
+    "title": "Question"
+   },
+   "QuestionAnswer-Input": {
+    "properties": {
+     "questionId": {
+      "type": "string",
+      "title": "Questionid"
+     },
+     "number": {
+      "type": "integer",
+      "exclusiveMinimum": 0.0,
+      "title": "Number"
+     },
+     "paragraphs": {
+      "items": {
+       "$ref": "#/components/schemas/Paragraph-Input"
+      },
+      "type": "array",
+      "title": "Paragraphs"
+     }
+    },
+    "type": "object",
+    "required": [
+     "questionId",
+     "number",
+     "paragraphs"
+    ],
+    "title": "QuestionAnswer"
+   },
+   "QuestionAnswer-Output": {
+    "properties": {
+     "questionId": {
+      "type": "string",
+      "title": "Questionid"
+     },
+     "number": {
+      "type": "integer",
+      "exclusiveMinimum": 0.0,
+      "title": "Number"
+     },
+     "paragraphs": {
+      "items": {
+       "$ref": "#/components/schemas/Paragraph-Output"
+      },
+      "type": "array",
+      "title": "Paragraphs"
+     }
+    },
+    "type": "object",
+    "required": [
+     "questionId",
+     "number",
+     "paragraphs"
+    ],
+    "title": "QuestionAnswer"
+   },
+   "QuestionInput-Input": {
+    "properties": {
+     "text": {
+      "type": "string",
+      "minLength": 1,
+      "title": "Text"
+     },
+     "marks": {
+      "type": "number",
+      "minimum": 0.0,
+      "title": "Marks"
+     },
+     "lang": {
+      "type": "string",
+      "enum": [
+       "en-IN",
+       "hi-IN",
+       "mr-IN",
+       "bn-IN",
+       "gu-IN",
+       "kn-IN",
+       "ml-IN",
+       "od-IN",
+       "pa-IN",
+       "ta-IN",
+       "te-IN"
+      ],
+      "title": "Lang"
+     },
+     "terms": {
+      "items": {
+       "type": "string",
+       "maxLength": 64,
+       "minLength": 1
+      },
+      "type": "array",
+      "maxItems": 50,
+      "title": "Terms",
+      "default": []
+     }
+    },
+    "type": "object",
+    "required": [
+     "text",
+     "marks",
+     "lang"
+    ],
+    "title": "QuestionInput"
+   },
+   "QuestionInput-Output": {
+    "properties": {
+     "text": {
+      "type": "string",
+      "minLength": 1,
+      "title": "Text"
+     },
+     "marks": {
+      "type": "number",
+      "minimum": 0.0,
+      "title": "Marks"
+     },
+     "lang": {
+      "type": "string",
+      "enum": [
+       "en-IN",
+       "hi-IN",
+       "mr-IN",
+       "bn-IN",
+       "gu-IN",
+       "kn-IN",
+       "ml-IN",
+       "od-IN",
+       "pa-IN",
+       "ta-IN",
+       "te-IN"
+      ],
+      "title": "Lang"
+     },
+     "terms": {
+      "items": {
+       "type": "string",
+       "maxLength": 64,
+       "minLength": 1
+      },
+      "type": "array",
+      "maxItems": 50,
+      "title": "Terms",
+      "default": []
+     }
+    },
+    "type": "object",
+    "required": [
+     "text",
+     "marks",
+     "lang",
+     "terms"
+    ],
+    "title": "QuestionInput"
+   },
+   "QuestionPaper": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "title": {
+      "type": "string",
+      "minLength": 1,
+      "title": "Title"
+     },
+     "subject": {
+      "type": "string",
+      "title": "Subject"
+     },
+     "questions": {
+      "items": {
+       "$ref": "#/components/schemas/Question"
+      },
+      "type": "array",
+      "minItems": 1,
+      "title": "Questions"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "subject",
+     "questions"
+    ],
+    "title": "QuestionPaper"
+   },
+   "ReadAction": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "action",
+      "title": "Type",
+      "default": "action"
+     },
+     "action": {
+      "type": "string",
+      "const": "read",
+      "title": "Action"
+     },
+     "target": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/SentenceRef"
+       },
+       {
+        "$ref": "#/components/schemas/ParagraphRef"
+       },
+       {
+        "$ref": "#/components/schemas/AnswerRef"
+       }
+      ],
+      "title": "Target",
+      "discriminator": {
+       "propertyName": "kind",
+       "mapping": {
+        "answer": "#/components/schemas/AnswerRef",
+        "paragraph": "#/components/schemas/ParagraphRef",
+        "sentence": "#/components/schemas/SentenceRef"
+       }
+      }
+     }
+    },
+    "type": "object",
+    "required": [
+     "type",
+     "action",
+     "target"
+    ],
+    "title": "ReadAction"
+   },
+   "ReplaceAction": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "action",
+      "title": "Type",
+      "default": "action"
+     },
+     "action": {
+      "type": "string",
+      "const": "replace",
+      "title": "Action"
+     },
+     "find": {
+      "type": "string",
+      "minLength": 1,
+      "title": "Find"
+     },
+     "replaceWith": {
+      "type": "string",
+      "title": "Replacewith"
+     }
+    },
+    "type": "object",
+    "required": [
+     "type",
+     "action",
+     "find",
+     "replaceWith"
+    ],
+    "title": "ReplaceAction"
+   },
+   "ReviewExam": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "rules": {
+      "$ref": "#/components/schemas/ExamRules"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "rules"
+    ],
+    "title": "ReviewExam"
+   },
+   "RulesProfile": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "rules": {
+      "$ref": "#/components/schemas/ExamRules"
+     },
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "createdAt": {
+      "type": "string",
+      "title": "Createdat"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "rules",
+     "id",
+     "createdAt"
+    ],
+    "title": "RulesProfile"
+   },
+   "RulesProfileInput": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "rules": {
+      "$ref": "#/components/schemas/ExamRules"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "rules"
+    ],
+    "title": "RulesProfileInput"
+   },
+   "Sentence-Input": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "text": {
+      "type": "string",
+      "title": "Text"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "text",
+       "formula"
+      ],
+      "title": "Kind",
+      "default": "text"
+     },
+     "source": {
+      "type": "string",
+      "enum": [
+       "voice",
+       "keyboard"
+      ],
+      "title": "Source"
+     },
+     "audioId": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Audioid"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "text",
+     "source",
+     "audioId"
+    ],
+    "title": "Sentence"
+   },
+   "Sentence-Output": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "text": {
+      "type": "string",
+      "title": "Text"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "text",
+       "formula"
+      ],
+      "title": "Kind",
+      "default": "text"
+     },
+     "source": {
+      "type": "string",
+      "enum": [
+       "voice",
+       "keyboard"
+      ],
+      "title": "Source"
+     },
+     "audioId": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Audioid"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "text",
+     "kind",
+     "source",
+     "audioId"
+    ],
+    "title": "Sentence"
+   },
+   "SentenceRef": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "const": "sentence",
+      "title": "Kind"
+     },
+     "ref": {
+      "type": "string",
+      "title": "Ref"
+     }
+    },
+    "type": "object",
+    "required": [
+     "kind",
+     "ref"
+    ],
+    "title": "SentenceRef"
+   },
+   "SentenceText": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "text": {
+      "type": "string",
+      "title": "Text"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "text"
+    ],
+    "title": "SentenceText"
+   },
+   "SentenceVerdict": {
+    "properties": {
+     "sentenceId": {
+      "type": "string",
+      "title": "Sentenceid"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "ok",
+       "modified",
+       "not_witnessed",
+       "missing"
+      ],
+      "title": "Status"
+     },
+     "witnessedAt": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Witnessedat"
+     },
+     "audioHash": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Audiohash"
+     }
+    },
+    "type": "object",
+    "required": [
+     "sentenceId",
+     "status",
+     "witnessedAt",
+     "audioHash"
+    ],
+    "title": "SentenceVerdict"
+   },
+   "SessionReview": {
+    "properties": {
+     "sessionId": {
+      "type": "string",
+      "title": "Sessionid"
+     },
+     "exam": {
+      "$ref": "#/components/schemas/ReviewExam"
+     },
+     "student": {
+      "$ref": "#/components/schemas/Student"
+     },
+     "paper": {
+      "$ref": "#/components/schemas/QuestionPaper"
+     },
+     "startedAt": {
+      "type": "string",
+      "title": "Startedat"
+     },
+     "deadline": {
+      "type": "string",
+      "title": "Deadline"
+     },
+     "submittedAt": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Submittedat"
+     },
+     "document": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/AnswerDocument-Output"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "verify": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/VerifyResult"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "records": {
+      "items": {
+       "$ref": "#/components/schemas/WitnessRecord"
+      },
+      "type": "array",
+      "title": "Records"
+     },
+     "audio": {
+      "items": {
+       "$ref": "#/components/schemas/AudioInfo"
+      },
+      "type": "array",
+      "title": "Audio"
+     }
+    },
+    "type": "object",
+    "required": [
+     "sessionId",
+     "exam",
+     "student",
+     "paper",
+     "startedAt",
+     "deadline",
+     "submittedAt",
+     "document",
+     "verify",
+     "records",
+     "audio"
+    ],
+    "title": "SessionReview"
+   },
+   "SignupRequest": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "email": {
+      "type": "string",
+      "format": "email",
+      "title": "Email"
+     },
+     "password": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 8,
+      "title": "Password"
+     },
+     "school": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "School"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "email",
+     "password"
+    ],
+    "title": "SignupRequest"
+   },
+   "SimpleAction": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "action",
+      "title": "Type",
+      "default": "action"
+     },
+     "action": {
+      "type": "string",
+      "enum": [
+       "new_paragraph",
+       "undo",
+       "read_question",
+       "next_question",
+       "previous_question",
+       "where_am_i",
+       "time_left",
+       "check_unsure",
+       "help",
+       "submit",
+       "confirm",
+       "cancel"
+      ],
+      "title": "Action"
+     }
+    },
+    "type": "object",
+    "required": [
+     "type",
+     "action"
+    ],
+    "title": "SimpleAction"
+   },
+   "SnapshotRequest": {
+    "properties": {
+     "document": {
+      "$ref": "#/components/schemas/AnswerDocument-Input"
+     }
+    },
+    "type": "object",
+    "required": [
+     "document"
+    ],
+    "title": "SnapshotRequest"
+   },
+   "SpeechRequest": {
+    "properties": {
+     "text": {
+      "type": "string",
+      "maxLength": 2500,
+      "minLength": 1,
+      "title": "Text"
+     },
+     "language": {
+      "type": "string",
+      "enum": [
+       "en-IN",
+       "hi-IN",
+       "mr-IN",
+       "bn-IN",
+       "gu-IN",
+       "kn-IN",
+       "ml-IN",
+       "od-IN",
+       "pa-IN",
+       "ta-IN",
+       "te-IN"
+      ],
+      "title": "Language"
+     }
+    },
+    "type": "object",
+    "required": [
+     "text",
+     "language"
+    ],
+    "title": "SpeechRequest"
+   },
+   "SpellAction": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "action",
+      "title": "Type",
+      "default": "action"
+     },
+     "action": {
+      "type": "string",
+      "const": "spell",
+      "title": "Action"
+     },
+     "letters": {
+      "type": "string",
+      "minLength": 1,
+      "title": "Letters"
+     }
+    },
+    "type": "object",
+    "required": [
+     "type",
+     "action",
+     "letters"
+    ],
+    "title": "SpellAction"
+   },
+   "StatusRequest": {
+    "properties": {
+     "status": {
+      "type": "string",
+      "enum": [
+       "draft",
+       "open",
+       "closed"
+      ],
+      "title": "Status"
+     }
+    },
+    "type": "object",
+    "required": [
+     "status"
+    ],
+    "title": "StatusRequest"
+   },
+   "SttResult": {
+    "properties": {
+     "text": {
+      "type": "string",
+      "title": "Text"
+     },
+     "words": {
+      "items": {
+       "$ref": "#/components/schemas/TranscriptWord"
+      },
+      "type": "array",
+      "title": "Words"
+     },
+     "languageCode": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Languagecode"
+     },
+     "provider": {
+      "type": "string",
+      "title": "Provider"
+     }
+    },
+    "type": "object",
+    "required": [
+     "text",
+     "words",
+     "languageCode",
+     "provider"
+    ],
+    "title": "SttResult"
+   },
+   "Student": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "rollNumber": {
+      "type": "string",
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Rollnumber"
+     },
+     "language": {
+      "type": "string",
+      "enum": [
+       "en-IN",
+       "hi-IN",
+       "mr-IN",
+       "bn-IN",
+       "gu-IN",
+       "kn-IN",
+       "ml-IN",
+       "od-IN",
+       "pa-IN",
+       "ta-IN",
+       "te-IN"
+      ],
+      "title": "Language"
+     },
+     "needs": {
+      "type": "string",
+      "maxLength": 300,
+      "title": "Needs",
+      "default": ""
+     },
+     "keyterms": {
+      "items": {
+       "type": "string",
+       "maxLength": 64,
+       "minLength": 1
+      },
+      "type": "array",
+      "maxItems": 50,
+      "title": "Keyterms",
+      "default": []
+     },
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "createdAt": {
+      "type": "string",
+      "title": "Createdat"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "rollNumber",
+     "language",
+     "needs",
+     "keyterms",
+     "id",
+     "createdAt"
+    ],
+    "title": "Student"
+   },
+   "StudentInput": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "rollNumber": {
+      "type": "string",
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Rollnumber"
+     },
+     "language": {
+      "type": "string",
+      "enum": [
+       "en-IN",
+       "hi-IN",
+       "mr-IN",
+       "bn-IN",
+       "gu-IN",
+       "kn-IN",
+       "ml-IN",
+       "od-IN",
+       "pa-IN",
+       "ta-IN",
+       "te-IN"
+      ],
+      "title": "Language"
+     },
+     "needs": {
+      "type": "string",
+      "maxLength": 300,
+      "title": "Needs",
+      "default": ""
+     },
+     "keyterms": {
+      "items": {
+       "type": "string",
+       "maxLength": 64,
+       "minLength": 1
+      },
+      "type": "array",
+      "maxItems": 50,
+      "title": "Keyterms",
+      "default": []
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "rollNumber",
+     "language"
+    ],
+    "title": "StudentInput"
+   },
+   "SubmitRequest": {
+    "properties": {
+     "document": {
+      "$ref": "#/components/schemas/AnswerDocument-Input"
+     },
+     "chain": {
+      "items": {
+       "$ref": "#/components/schemas/LogEntry"
+      },
+      "type": "array",
+      "title": "Chain"
+     }
+    },
+    "type": "object",
+    "required": [
+     "document",
+     "chain"
+    ],
+    "title": "SubmitRequest"
+   },
+   "SubmitResponse": {
+    "properties": {
+     "submittedAt": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Submittedat"
+     }
+    },
+    "type": "object",
+    "required": [
+     "submittedAt"
+    ],
+    "title": "SubmitResponse"
+   },
+   "Teacher": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "email": {
+      "type": "string",
+      "title": "Email"
+     },
+     "school": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "School"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "email",
+     "school"
+    ],
+    "title": "Teacher"
+   },
+   "TranscriptWord": {
+    "properties": {
+     "w": {
+      "type": "string",
+      "title": "W"
+     },
+     "conf": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 1.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Conf"
+     },
+     "start": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Start"
+     },
+     "end": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "End"
+     }
+    },
+    "type": "object",
+    "required": [
+     "w",
+     "conf",
+     "start",
+     "end"
+    ],
+    "title": "TranscriptWord"
+   },
+   "UnsureRequest": {
+    "properties": {
+     "question": {
+      "type": "string",
+      "title": "Question"
+     },
+     "sentences": {
+      "items": {
+       "$ref": "#/components/schemas/SentenceText"
+      },
+      "type": "array",
+      "maxItems": 400,
+      "title": "Sentences"
+     }
+    },
+    "type": "object",
+    "required": [
+     "question",
+     "sentences"
+    ],
+    "title": "UnsureRequest"
+   },
+   "UnsureResult": {
+    "properties": {
+     "words": {
+      "items": {
+       "$ref": "#/components/schemas/UnsureWord"
+      },
+      "type": "array",
+      "title": "Words"
+     }
+    },
+    "type": "object",
+    "required": [
+     "words"
+    ],
+    "title": "UnsureResult"
+   },
+   "UnsureWord": {
+    "properties": {
+     "sentenceId": {
+      "type": "string",
+      "title": "Sentenceid"
+     },
+     "word": {
+      "type": "string",
+      "title": "Word"
+     },
+     "reason": {
+      "type": "string",
+      "title": "Reason"
+     }
+    },
+    "type": "object",
+    "required": [
+     "sentenceId",
+     "word",
+     "reason"
+    ],
+    "title": "UnsureWord"
+   },
+   "ValidationError": {
+    "properties": {
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "type": "array",
+      "title": "Location"
+     },
+     "msg": {
+      "type": "string",
+      "title": "Message"
+     },
+     "type": {
+      "type": "string",
+      "title": "Error Type"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "ctx": {
+      "type": "object",
+      "title": "Context"
+     }
+    },
+    "type": "object",
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError"
+   },
+   "VerifyResult": {
+    "properties": {
+     "sessionId": {
+      "type": "string",
+      "title": "Sessionid"
+     },
+     "ok": {
+      "type": "boolean",
+      "title": "Ok"
+     },
+     "serverChainIntact": {
+      "type": "boolean",
+      "title": "Serverchainintact"
+     },
+     "entries": {
+      "type": "integer",
+      "title": "Entries"
+     },
+     "sentences": {
+      "items": {
+       "$ref": "#/components/schemas/SentenceVerdict"
+      },
+      "type": "array",
+      "title": "Sentences"
+     },
+     "chainDivergesAt": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Chaindivergesat"
+     },
+     "checkedAt": {
+      "type": "string",
+      "title": "Checkedat"
+     }
+    },
+    "type": "object",
+    "required": [
+     "sessionId",
+     "ok",
+     "serverChainIntact",
+     "entries",
+     "sentences",
+     "chainDivergesAt",
+     "checkedAt"
+    ],
+    "title": "VerifyResult"
+   },
+   "WitnessReceipt": {
+    "properties": {
+     "sessionId": {
+      "type": "string",
+      "title": "Sessionid"
+     },
+     "seq": {
+      "type": "integer",
+      "title": "Seq"
+     },
+     "entryHash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Entryhash"
+     },
+     "receivedAt": {
+      "type": "string",
+      "title": "Receivedat"
+     }
+    },
+    "type": "object",
+    "required": [
+     "sessionId",
+     "seq",
+     "entryHash",
+     "receivedAt"
+    ],
+    "title": "WitnessReceipt"
+   },
+   "WitnessRecord": {
+    "properties": {
+     "entry": {
+      "$ref": "#/components/schemas/LogEntry"
+     },
+     "receipt": {
+      "$ref": "#/components/schemas/WitnessReceipt"
+     }
+    },
+    "type": "object",
+    "required": [
+     "entry",
+     "receipt"
+    ],
+    "title": "WitnessRecord"
+   }
+  }
+ }
+}

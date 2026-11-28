@@ -1,0 +1,104 @@
+"""FastAPI application factory."""
+
+import asyncio
+import logging
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
+
+from . import __version__
+from .config import Settings, get_settings
+from .db import create_engine, session_factory, upgrade_database
+from .deps import ApiError, AppState
+from .routers import auth, candidate, public, teacher
+from .services.ai import Ai
+from .services.sarvam import Sarvam, SarvamClient, SarvamError
+
+log = logging.getLogger("lekhak")
+
+
+def create_app(settings: Settings | None = None, sarvam: Sarvam | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    settings.ensure_dirs()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        url = settings.resolved_database_url
+        await asyncio.to_thread(upgrade_database, url)
+        engine = create_engine(url)
+        client = sarvam or SarvamClient(
+            settings.sarvam_api_key,
+            llm_model=settings.sarvam_llm_model,
+            tts_model=settings.sarvam_tts_model,
+            tts_speaker=settings.sarvam_tts_speaker,
+            dictation_mode=settings.sarvam_dictation_mode,
+        )
+        app.state.lekhak = AppState(settings=settings, sessions=session_factory(engine), sarvam=client, ai=Ai(client))
+        _ = settings.secret_key  # create the encryption key at start-up, not on the first request
+        if not client.configured:
+            log.warning("SARVAM_API_KEY is not set: speech and AI are off; typing still works.")
+        try:
+            yield
+        finally:
+            for task in list(app.state.lekhak.background):
+                task.cancel()
+            if isinstance(client, SarvamClient):
+                await client.aclose()
+            await engine.dispose()
+
+    app = FastAPI(
+        title="Lekhak API",
+        version=__version__,
+        docs_url="/api/docs",
+        redoc_url=None,
+        openapi_url="/api/openapi.json",
+        lifespan=lifespan,
+    )
+
+    # Every error reaches the browser as {"error": "..."}, which the web app shows as is.
+    @app.exception_handler(ApiError)
+    async def api_error(_: Request, err: ApiError) -> JSONResponse:
+        return JSONResponse({"error": err.message}, status_code=err.status)
+
+    @app.exception_handler(SarvamError)
+    async def sarvam_error(_: Request, err: SarvamError) -> JSONResponse:
+        return JSONResponse({"error": str(err), "code": err.code}, status_code=err.status)
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(_: Request, err: RequestValidationError) -> JSONResponse:
+        first = err.errors()[0] if err.errors() else {}
+        where = ".".join(str(p) for p in first.get("loc", ()) if p not in ("body", "query", "path"))
+        message = f"{where}: {first.get('msg', 'invalid')}" if where else first.get("msg", "Invalid request.")
+        return JSONResponse({"error": message}, status_code=400)
+
+    @app.exception_handler(HTTPException)
+    async def http_error(_: Request, err: HTTPException) -> JSONResponse:
+        return JSONResponse({"error": str(err.detail)}, status_code=err.status_code)
+
+    @app.exception_handler(Exception)
+    async def unexpected(_: Request, err: Exception) -> JSONResponse:
+        log.exception("Unhandled error", exc_info=err)
+        return JSONResponse({"error": "Something went wrong on the server."}, status_code=500)
+
+    for router in (public.router, auth.router, teacher.router, candidate.router):
+        app.include_router(router)
+
+    if settings.web_dist_ready:
+        dist = settings.web_dist.resolve()
+
+        @app.get("/{path:path}", include_in_schema=False)
+        async def web_app(path: str):
+            if path.startswith("api/"):
+                return JSONResponse({"error": "Not found."}, status_code=404)
+            file = (dist / path).resolve()
+            if path and file.is_file() and Path(dist) in file.parents:
+                return FileResponse(file)
+            return FileResponse(dist / "index.html")
+
+    return app
+
+
+app = create_app()

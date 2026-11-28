@@ -7,9 +7,14 @@
     "apps/*"
   ],
   "scripts": {
-    "dev": "concurrently -n server,web -c blue,magenta \"npm run dev -w @lekhak/server\" \"npm run dev -w @lekhak/web\"",
+    "setup": "npm install && uv --directory apps/api sync",
+    "dev": "concurrently -n api,web -c blue,magenta \"npm run dev:api\" \"npm run dev -w @lekhak/web\"",
+    "dev:api": "uv --directory apps/api run uvicorn lekhak_api.main:app --reload --host 127.0.0.1 --port 8787",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "npm test --workspaces --if-present"
+    "test": "npm test --workspaces --if-present && npm run test:api",
+    "test:api": "uv --directory apps/api run pytest -q",
+    "lint:api": "uv --directory apps/api run ruff check . && uv --directory apps/api run ruff format --check .",
+    "gen:api": "uv --directory apps/api run python -c \"import json; from lekhak_api.config import Settings; from lekhak_api.main import create_app; print(json.dumps(create_app(Settings(_env_file=None)).openapi(), indent=1))\" > apps/web/src/lib/openapi.json && npx -w @lekhak/web openapi-typescript src/lib/openapi.json -o src/lib/api-types.ts"
   },
   "devDependencies": {
     "@types/node": "^22.9.0",
