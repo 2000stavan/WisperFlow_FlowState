@@ -29,6 +29,7 @@ from ..schemas import (
     LogEntry,
     Ok,
     SnapshotRequest,
+    SpeechSettings,
     SubmitRequest,
     SubmitResponse,
     UnsureRequest,
@@ -42,7 +43,7 @@ from ..security import decrypt, encrypt, encrypt_json, now_iso
 from ..services import attest, voice, witness
 from ..services.files import write_once
 from ..services.hashing import sha256_hex
-from ..services.sessions import candidate_session, document_stats, live_status
+from ..services.sessions import candidate_session, document_stats, live_status, speech_settings
 from ..services.store import Store, exam_paper, exam_rules
 
 router = APIRouter(prefix="/api/candidate", tags=["candidate"])
@@ -95,6 +96,17 @@ async def voice_consent(
     voice.set_consent(candidate.student, body.accepted, body.version)
     await store.commit()
     return voice.setup_for(state.ml, candidate.student)
+
+
+@router.post("/voice/settings")
+async def speech_settings_update(body: SpeechSettings, candidate: CandidateDep, store: StoreDep) -> SpeechSettings:
+    """Speak faster / slower, change voice, be brief (TASKS 4.5): saved on the student, so every exam starts with them."""
+    student = candidate.student
+    student.tts_pace = body.pace
+    student.tts_speaker = body.speaker
+    student.verbosity = body.verbosity
+    await store.commit()
+    return speech_settings(student)
 
 
 @router.post("/voice/enrol")

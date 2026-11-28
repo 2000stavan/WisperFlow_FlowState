@@ -3,18 +3,31 @@ import {
   normalizeText,
   type AnswerDocument,
   type EditAction,
+  type Paragraph,
   type Question,
   type QuestionAnswer,
   type QuestionPaper,
   type Sentence,
+  type SpeechSettings,
 } from '@lekhak/contracts';
 
 /** Next free sentence/paragraph number per question, so ids are never reused. */
 export type IdCounters = Record<number, { s: number; p: number }>;
 
+/**
+ * Where the student is in an answer (TASKS 4.1), and so where dictation goes (4.3).
+ * end: after the last sentence, following the answer as it grows (the default, and the only
+ * behaviour before Phase 4). sentence: on that sentence; new words go right after it.
+ * paragraph: at the start of that paragraph; new words go before its first sentence.
+ */
+export type Cursor = { at: 'end' } | { at: 'sentence'; id: string } | { at: 'paragraph'; id: string };
+const END: Cursor = { at: 'end' };
+
 export interface EditorState {
   doc: AnswerDocument;
   counters: IdCounters;
+  /** One cursor per question number. Missing means `end`, so saved states from before Phase 4 still load. */
+  cursors?: Record<number, Cursor>;
 }
 
 export interface SentenceMeta {
@@ -22,8 +35,15 @@ export interface SentenceMeta {
   audioId: string | null;
 }
 
+export type Verbosity = SpeechSettings['verbosity'];
+
+export interface EditOptions {
+  /** How much is said after a command: brief says only where you are. */
+  verbosity?: Verbosity;
+}
+
 export type EditOutcome =
-  | { kind: 'changed'; state: EditorState; say: string }
+  | { kind: 'changed'; state: EditorState; say: string; detail?: string; movedId?: string }
   | { kind: 'navigate'; state: EditorState; say: string; lang: Question['lang'] }
   | { kind: 'say'; say: string; lang: Question['lang'] }
   | { kind: 'noop'; say: string };
@@ -66,6 +86,90 @@ export function currentQuestion(doc: AnswerDocument, paper: QuestionPaper): Ques
   return q;
 }
 
+// ── The cursor ─────────────────────────────────────────────
+
+export function cursorOf(state: EditorState): Cursor {
+  return state.cursors?.[state.doc.currentQuestion] ?? END;
+}
+
+function setCursor(state: EditorState, cursor: Cursor): void {
+  state.cursors = { ...(state.cursors ?? {}), [state.doc.currentQuestion]: cursor };
+}
+
+/** A concrete place: paragraph index, and the sentence index the cursor is on (-1: before the first). */
+interface Spot {
+  p: number;
+  s: number;
+}
+
+function spotOf(answer: QuestionAnswer, cursor: Cursor): Spot {
+  if (cursor.at === 'sentence') {
+    for (const [p, paragraph] of answer.paragraphs.entries()) {
+      const s = paragraph.sentences.findIndex((x) => x.id === cursor.id);
+      if (s >= 0) return { p, s };
+    }
+  } else if (cursor.at === 'paragraph') {
+    const p = answer.paragraphs.findIndex((x) => x.id === cursor.id);
+    if (p >= 0) return { p, s: -1 };
+  }
+  const p = answer.paragraphs.length - 1;
+  return { p, s: answer.paragraphs[p]!.sentences.length - 1 };
+}
+
+/** Every sentence of the answer in reading order, with where it is. */
+function flat(answer: QuestionAnswer): Array<{ sentence: Sentence; p: number; s: number }> {
+  return answer.paragraphs.flatMap((paragraph, p) => paragraph.sentences.map((sentence, s) => ({ sentence, p, s })));
+}
+
+/** The sentence the cursor is on, if any ("this"). */
+function focusOf(answer: QuestionAnswer, cursor: Cursor): Sentence | null {
+  const { p, s } = spotOf(answer, cursor);
+  return s >= 0 ? answer.paragraphs[p]!.sentences[s]! : null;
+}
+
+/** A 1-based position written as digits ("3"), as cursor commands send it. */
+function position(ref: string): number | null {
+  return /^\d+$/.test(ref) ? Number(ref) : null;
+}
+
+/** Removes empty paragraphs, except the first, the one the cursor is in, and a trailing one the cursor is at. */
+function tidy(state: EditorState): void {
+  const answer = currentAnswer(state.doc);
+  const cursor = cursorOf(state);
+  const keep = (paragraph: Paragraph, index: number) =>
+    paragraph.sentences.length > 0 ||
+    index === 0 ||
+    (cursor.at === 'paragraph' && cursor.id === paragraph.id) ||
+    (cursor.at === 'end' && index === answer.paragraphs.length - 1);
+  answer.paragraphs = answer.paragraphs.filter(keep);
+}
+
+/** Spoken landmark (TASKS 4.4), e.g. "Paragraph 2, sentence 3 of 4." */
+export function landmark(state: EditorState): string {
+  const answer = currentAnswer(state.doc);
+  const cursor = cursorOf(state);
+  if (!answer.paragraphs.some((p) => p.sentences.length > 0)) return 'The answer is empty.';
+  const { p, s } = spotOf(answer, cursor);
+  const paragraph = answer.paragraphs[p]!;
+  const count = paragraph.sentences.length;
+  if (s < 0) {
+    if (count === 0) return `Paragraph ${p + 1}, empty.`;
+    return p === 0 ? 'Start of the answer.' : `Start of paragraph ${p + 1}.`;
+  }
+  const where = `Paragraph ${p + 1}, sentence ${s + 1} of ${count}.`;
+  return cursor.at === 'end' ? `End of the answer. ${where}` : where;
+}
+
+function spoken(sentence: Sentence): string {
+  return sentence.kind === 'formula' ? 'A formula.' : sentence.text;
+}
+
+/** The landmark, plus the sentence the cursor is on unless the student asked for brief speech. */
+function arrived(state: EditorState, verbosity: Verbosity): string {
+  const focus = focusOf(currentAnswer(state.doc), cursorOf(state));
+  return verbosity === 'brief' || !focus ? landmark(state) : `${landmark(state)} ${spoken(focus)}`;
+}
+
 /** Splits on sentence-ending punctuation, including the Devanagari danda (।). */
 export function splitSentences(text: string): string[] {
   const clean = normalizeText(text);
@@ -98,29 +202,37 @@ export function strictTranscript(text: string): string {
   return normalizeText(out.replace(/\s+([.,!?;:।])/gu, '$1'));
 }
 
-/** Adds dictated or typed text, word for word, to the end of the current answer. */
-export function appendText(state: EditorState, text: string, meta: SentenceMeta): EditorState {
-  const parts = splitSentences(text);
-  if (parts.length === 0) return state;
+/** Puts new sentences at the cursor (TASKS 4.3). At the end the cursor keeps following the answer. */
+function insertAtCursor(state: EditorState, make: (id: string) => Sentence[]): EditorState {
   const next = structuredClone(state);
   const answer = currentAnswer(next.doc);
-  const paragraph = answer.paragraphs.at(-1)!;
+  const cursor = cursorOf(next);
+  const { p, s } = spotOf(answer, cursor);
   const counter = next.counters[answer.number]!;
-  for (const part of parts) {
+  const sentences = make('').map((sentence) => {
     counter.s += 1;
-    paragraph.sentences.push({ id: `q${answer.number}-s${counter.s}`, text: part, kind: 'text', ...meta });
-  }
+    return { ...sentence, id: `q${answer.number}-s${counter.s}` };
+  });
+  answer.paragraphs[p]!.sentences.splice(s + 1, 0, ...sentences);
+  if (cursor.at !== 'end' && sentences.length > 0) setCursor(next, { at: 'sentence', id: sentences.at(-1)!.id });
   return next;
 }
 
-/** Adds a confirmed formula (LaTeX) as its own sentence. */
+/** Adds dictated or typed text, word for word, at the cursor (the end of the answer unless the student moved). */
+export function appendText(state: EditorState, text: string, meta: SentenceMeta): EditorState {
+  const parts = splitSentences(text);
+  if (parts.length === 0) return state;
+  return insertAtCursor(state, () => parts.map((part) => ({ id: '', text: part, kind: 'text' as const, ...meta })));
+}
+
+/** Adds a confirmed formula (LaTeX) as its own sentence, at the cursor. */
 export function appendFormula(state: EditorState, latex: string, meta: SentenceMeta): EditorState {
-  const next = structuredClone(state);
-  const answer = currentAnswer(next.doc);
-  const counter = next.counters[answer.number]!;
-  counter.s += 1;
-  answer.paragraphs.at(-1)!.sentences.push({ id: `q${answer.number}-s${counter.s}`, text: latex.trim(), kind: 'formula', ...meta });
-  return next;
+  return insertAtCursor(state, () => [{ id: '', text: latex.trim(), kind: 'formula' as const, ...meta }]);
+}
+
+/** True when the cursor isn't simply following the end of the answer. */
+export function insertsInMiddle(state: EditorState): boolean {
+  return cursorOf(state).at !== 'end';
 }
 
 export function questionIntro(q: Question): string {
@@ -148,50 +260,91 @@ function matchCase(found: string, replacement: string): string {
 
 export type EditorAction = Exclude<
   EditAction,
-  { action: 'undo' | 'submit' | 'confirm' | 'cancel' | 'write_formula' | 'check_unsure' | 'time_left' | 'help' }
+  { action: 'undo' | 'submit' | 'confirm' | 'cancel' | 'write_formula' | 'check_unsure' | 'time_left' | 'help' | 'set_voice' }
 >;
 
-export function applyEdit(state: EditorState, action: EditorAction, paper: QuestionPaper, meta: SentenceMeta): EditOutcome {
+/** The sentence a delete or read refers to: 'this', 'last', a position in the current paragraph, or an id. */
+function findSentence(answer: QuestionAnswer, cursor: Cursor, ref: string): Sentence | null {
+  if (ref === 'this') return focusOf(answer, cursor);
+  if (ref === 'last') return answer.paragraphs.flatMap((p) => p.sentences).at(-1) ?? null;
+  const n = position(ref);
+  if (n !== null) return answer.paragraphs[spotOf(answer, cursor).p]!.sentences[n - 1] ?? null;
+  return answer.paragraphs.flatMap((p) => p.sentences).find((s) => s.id === ref) ?? null;
+}
+
+/** The paragraph index a delete or read refers to, or -1. */
+function findParagraph(answer: QuestionAnswer, cursor: Cursor, ref: string): number {
+  if (ref === 'this') return spotOf(answer, cursor).p;
+  if (ref === 'last') return answer.paragraphs.findLastIndex((p) => p.sentences.length > 0);
+  const n = position(ref);
+  if (n !== null) return n <= answer.paragraphs.length ? n - 1 : -1;
+  return answer.paragraphs.findIndex((p) => p.id === ref);
+}
+
+export function applyEdit(
+  state: EditorState,
+  action: EditorAction,
+  paper: QuestionPaper,
+  meta: SentenceMeta,
+  options: EditOptions = {},
+): EditOutcome {
   const q = currentQuestion(state.doc, paper);
+  const verbosity = options.verbosity ?? 'normal';
+  const cursor = cursorOf(state);
   switch (action.action) {
     case 'delete': {
       const next = structuredClone(state);
       const answer = currentAnswer(next.doc);
       if (action.target.kind === 'sentence') {
-        for (let i = answer.paragraphs.length - 1; i >= 0; i--) {
-          const paragraph = answer.paragraphs[i]!;
-          const index =
-            action.target.ref === 'last'
-              ? paragraph.sentences.length - 1
-              : paragraph.sentences.findIndex((s) => s.id === action.target.ref);
-          if (index < 0) continue;
-          const [removed] = paragraph.sentences.splice(index, 1);
-          if (paragraph.sentences.length === 0 && i > 0) answer.paragraphs.splice(i, 1);
-          return { kind: 'changed', state: next, say: `Deleted: ${removed!.kind === 'formula' ? 'the formula' : removed!.text}` };
+        const target = findSentence(answer, cursor, action.target.ref);
+        if (!target) {
+          const n = position(action.target.ref);
+          return { kind: 'noop', say: n ? `There is no sentence ${n} in this paragraph.` : 'There is no sentence to delete.' };
         }
-        return { kind: 'noop', say: 'There is no sentence to delete.' };
+        const order = flat(answer);
+        const index = order.findIndex((x) => x.sentence.id === target.id);
+        const { p, s } = order[index]!;
+        answer.paragraphs[p]!.sentences.splice(s, 1);
+        // The cursor was on the deleted sentence: it moves back to the sentence before.
+        if (cursor.at === 'sentence' && cursor.id === target.id) {
+          const before = order[index - 1];
+          setCursor(next, before ? { at: 'sentence', id: before.sentence.id } : { at: 'paragraph', id: answer.paragraphs[0]!.id });
+        }
+        tidy(next);
+        return {
+          kind: 'changed',
+          state: next,
+          say: verbosity === 'brief' ? 'Deleted.' : `Deleted: ${target.kind === 'formula' ? 'the formula' : target.text}`,
+        };
       }
-      for (let i = answer.paragraphs.length - 1; i >= 0; i--) {
-        const paragraph = answer.paragraphs[i]!;
-        const matches = action.target.ref === 'last' ? paragraph.sentences.length > 0 : paragraph.id === action.target.ref;
-        if (!matches) continue;
-        if (i > 0) answer.paragraphs.splice(i, 1);
-        else paragraph.sentences = [];
-        return { kind: 'changed', state: next, say: 'Deleted the paragraph.' };
+      const p = findParagraph(answer, cursor, action.target.ref);
+      if (p < 0 || answer.paragraphs[p]!.sentences.length === 0) {
+        const n = position(action.target.ref);
+        return { kind: 'noop', say: n ? `There is no paragraph ${n}.` : 'There is no paragraph to delete.' };
       }
-      return { kind: 'noop', say: 'There is no paragraph to delete.' };
+      const removed = answer.paragraphs[p]!;
+      if (answer.paragraphs.length > 1) answer.paragraphs.splice(p, 1);
+      else removed.sentences = [];
+      const inRemoved = (c: Cursor) =>
+        (c.at === 'paragraph' && c.id === removed.id) || (c.at === 'sentence' && removed.sentences.some((s) => s.id === c.id));
+      if (inRemoved(cursor)) setCursor(next, END);
+      tidy(next);
+      return { kind: 'changed', state: next, say: 'Deleted the paragraph.' };
     }
 
     case 'replace': {
       const find = normalizeText(action.find);
       const pattern = new RegExp(`(?<![\\p{L}\\p{N}\\p{M}])${escapeRegExp(find)}(?![\\p{L}\\p{N}\\p{M}])`, 'iu');
       const next = structuredClone(state);
-      const sentences = currentAnswer(next.doc).paragraphs.flatMap((p) => p.sentences).filter((s) => s.kind !== 'formula');
-      for (let i = sentences.length - 1; i >= 0; i--) {
-        const sentence = sentences[i]!;
+      const answer = currentAnswer(next.doc);
+      const sentences = answer.paragraphs.flatMap((p) => p.sentences).filter((s) => s.kind !== 'formula');
+      // The sentence at the cursor first, then from the end of the answer backwards.
+      const focus = focusOf(answer, cursorOf(next));
+      const order = [...(focus && focus.kind !== 'formula' ? [focus] : []), ...sentences.reverse().filter((s) => s !== focus)];
+      for (const sentence of order) {
         if (!pattern.test(sentence.text)) continue;
         sentence.text = sentence.text.replace(pattern, (found) => matchCase(found, normalizeText(action.replaceWith)));
-        return { kind: 'changed', state: next, say: `Replaced. ${sentence.text}` };
+        return { kind: 'changed', state: next, say: verbosity === 'brief' ? 'Replaced.' : `Replaced. ${sentence.text}` };
       }
       return { kind: 'noop', say: `I couldn't find "${find}" in this answer.` };
     }
@@ -205,11 +358,34 @@ export function applyEdit(state: EditorState, action: EditorAction, paper: Quest
     case 'new_paragraph': {
       const next = structuredClone(state);
       const answer = currentAnswer(next.doc);
-      if (answer.paragraphs.at(-1)!.sentences.length === 0) return { kind: 'noop', say: 'You are already on a new paragraph.' };
       const counter = next.counters[answer.number]!;
-      counter.p += 1;
-      answer.paragraphs.push({ id: `q${answer.number}-p${counter.p}`, sentences: [] });
-      return { kind: 'changed', state: next, say: 'New paragraph.' };
+      const fresh = (): Paragraph => {
+        counter.p += 1;
+        return { id: `q${answer.number}-p${counter.p}`, sentences: [] };
+      };
+      const { p, s } = spotOf(answer, cursor);
+      const paragraph = answer.paragraphs[p]!;
+      const atEnd = cursor.at === 'end' || (p === answer.paragraphs.length - 1 && s === paragraph.sentences.length - 1);
+      if (atEnd) {
+        if (paragraph.sentences.length === 0) return { kind: 'noop', say: 'You are already on a new paragraph.' };
+        answer.paragraphs.push(fresh());
+        setCursor(next, END);
+        return { kind: 'changed', state: next, say: 'New paragraph.' };
+      }
+      if (s < 0 && paragraph.sentences.length === 0) return { kind: 'noop', say: 'You are already on a new paragraph.' };
+      const created = fresh();
+      if (s < 0) {
+        // At the start of a paragraph: an empty paragraph goes before it.
+        answer.paragraphs.splice(p, 0, created);
+      } else {
+        // In the middle: the sentences after the cursor move into the new paragraph, and what
+        // the student says next starts it.
+        created.sentences = paragraph.sentences.splice(s + 1);
+        answer.paragraphs.splice(p + 1, 0, created);
+      }
+      setCursor(next, { at: 'paragraph', id: created.id });
+      const number = answer.paragraphs.findIndex((x) => x.id === created.id) + 1;
+      return { kind: 'changed', state: next, say: `New paragraph. What you say now starts paragraph ${number}.`, detail: 'new_paragraph' };
     }
 
     case 'read': {
@@ -217,11 +393,26 @@ export function applyEdit(state: EditorState, action: EditorAction, paper: Quest
       if (action.target.kind === 'answer') {
         return { kind: 'say', say: answerText(answer) || 'Your answer to this question is empty.', lang: q.lang };
       }
-      const paragraphs = answer.paragraphs.filter((p) => p.sentences.length > 0);
       if (action.target.kind === 'paragraph') {
-        return { kind: 'say', say: paragraphs.at(-1)?.sentences.map((s) => s.text).join(' ') || 'There is no paragraph yet.', lang: q.lang };
+        const p = findParagraph(answer, cursor, action.target.ref);
+        const text = p >= 0 ? answer.paragraphs[p]!.sentences.map(spoken).join(' ') : '';
+        const n = position(action.target.ref);
+        return { kind: 'say', say: text || (n ? `There is no paragraph ${n}.` : 'There is no paragraph yet.'), lang: q.lang };
       }
-      return { kind: 'say', say: paragraphs.at(-1)?.sentences.at(-1)?.text || 'There is no sentence yet.', lang: q.lang };
+      const sentence = findSentence(answer, cursor, action.target.ref);
+      const n = position(action.target.ref);
+      return {
+        kind: 'say',
+        say: sentence ? spoken(sentence) : n ? `There is no sentence ${n} in this paragraph.` : 'There is no sentence here yet.',
+        lang: q.lang,
+      };
+    }
+
+    case 'read_from_here': {
+      const answer = currentAnswer(state.doc);
+      const { p, s } = spotOf(answer, cursor);
+      const rest = flat(answer).filter((x) => x.p > p || (x.p === p && x.s >= Math.max(s, 0)));
+      return { kind: 'say', say: rest.map((x) => spoken(x.sentence)).join(' ') || 'There is nothing after here.', lang: q.lang };
     }
 
     case 'read_question':
@@ -239,13 +430,99 @@ export function applyEdit(state: EditorState, action: EditorAction, paper: Quest
       return { kind: 'navigate', state: next, say: questionIntro(question), lang: question.lang };
     }
 
+    case 'go_to_sentence':
+    case 'go_to_paragraph':
+    case 'go_to': {
+      const answer = currentAnswer(state.doc);
+      if (!answer.paragraphs.some((p) => p.sentences.length > 0)) return { kind: 'noop', say: 'The answer is empty. Start speaking to write.' };
+      let target: Cursor | string;
+      if (action.action === 'go_to_sentence') {
+        const p = action.paragraph ? action.paragraph - 1 : spotOf(answer, cursor).p;
+        const paragraph = answer.paragraphs[p];
+        if (!paragraph) target = `There is no paragraph ${action.paragraph}. This answer has ${answer.paragraphs.length}.`;
+        else {
+          const sentence = paragraph.sentences[action.number - 1];
+          target = sentence
+            ? { at: 'sentence', id: sentence.id }
+            : `Paragraph ${p + 1} has ${paragraph.sentences.length} ${paragraph.sentences.length === 1 ? 'sentence' : 'sentences'}.`;
+        }
+      } else if (action.action === 'go_to_paragraph') {
+        const paragraph = answer.paragraphs[action.number - 1];
+        target = !paragraph
+          ? `There is no paragraph ${action.number}. This answer has ${answer.paragraphs.length}.`
+          : paragraph.sentences[0]
+            ? { at: 'sentence', id: paragraph.sentences[0].id }
+            : { at: 'paragraph', id: paragraph.id };
+      } else {
+        const order = flat(answer);
+        const { p, s } = spotOf(answer, cursor);
+        // Index in reading order of the sentence the cursor is on; for "start of paragraph", half a
+        // step before the next sentence (or after the last one, for an empty paragraph at the end).
+        const following = order.findIndex((x) => x.p >= p);
+        const here = s >= 0 ? order.findIndex((x) => x.p === p && x.s === s) : (following < 0 ? order.length : following) - 0.5;
+        const start: Cursor = { at: 'paragraph', id: answer.paragraphs[0]!.id };
+        if (action.place === 'start') target = start;
+        else if (action.place === 'end') target = END;
+        else if (action.place === 'next') {
+          const after = order[Math.floor(here) + 1];
+          target = after ? { at: 'sentence', id: after.sentence.id } : END;
+        } else {
+          const before = order[Math.ceil(here) - 1];
+          target = before ? { at: 'sentence', id: before.sentence.id } : start;
+        }
+      }
+      if (typeof target === 'string') return { kind: 'noop', say: target };
+      const next = structuredClone(state);
+      setCursor(next, target);
+      return { kind: 'navigate', state: next, say: arrived(next, verbosity), lang: q.lang };
+    }
+
+    case 'insert_after_this': {
+      const answer = currentAnswer(state.doc);
+      const focus = focusOf(answer, cursor);
+      const { p } = spotOf(answer, cursor);
+      const say =
+        cursor.at === 'end'
+          ? 'You are at the end. What you say is added at the end.'
+          : !focus
+            ? `What you say now goes at the start of paragraph ${p + 1}.`
+            : verbosity === 'brief'
+              ? `What you say now goes after ${landmark(state).replace(/\.$/, '').toLowerCase()}.`
+              : `What you say now goes after: ${spoken(focus)}`;
+      return { kind: 'say', say, lang: q.lang };
+    }
+
+    case 'move_sentence': {
+      const next = structuredClone(state);
+      const answer = currentAnswer(next.doc);
+      const { p, s } = spotOf(answer, cursor);
+      const paragraph = answer.paragraphs[p]!;
+      const sentence = paragraph.sentences[s];
+      if (!sentence) return { kind: 'noop', say: 'Go to a sentence first, then move it.' };
+      if (action.direction === 'up') {
+        if (s > 0) [paragraph.sentences[s - 1], paragraph.sentences[s]] = [sentence, paragraph.sentences[s - 1]!];
+        else if (p > 0) {
+          paragraph.sentences.splice(s, 1);
+          answer.paragraphs[p - 1]!.sentences.push(sentence);
+        } else return { kind: 'noop', say: 'This is already the first sentence.' };
+      } else {
+        if (s < paragraph.sentences.length - 1) [paragraph.sentences[s + 1], paragraph.sentences[s]] = [sentence, paragraph.sentences[s + 1]!];
+        else if (p < answer.paragraphs.length - 1 && answer.paragraphs[p + 1]!.sentences.length > 0) {
+          paragraph.sentences.splice(s, 1);
+          answer.paragraphs[p + 1]!.sentences.unshift(sentence);
+        } else return { kind: 'noop', say: 'This is already the last sentence.' };
+      }
+      setCursor(next, { at: 'sentence', id: sentence.id });
+      tidy(next);
+      return { kind: 'changed', state: next, say: `Moved ${action.direction}. ${landmark(next)}`, detail: `move_${action.direction}`, movedId: sentence.id };
+    }
+
     case 'where_am_i': {
       const answer = currentAnswer(state.doc);
       const words = answerText(answer).split(/\s+/).filter(Boolean).length;
-      const sentences = answer.paragraphs.at(-1)!.sentences.length;
       return {
         kind: 'say',
-        say: `Question ${q.number} of ${paper.questions.length}. Paragraph ${answer.paragraphs.length}, with ${sentences} ${sentences === 1 ? 'sentence' : 'sentences'}. ${words} words in this answer.`,
+        say: `Question ${q.number} of ${paper.questions.length}. ${landmark(state)} ${words} words in this answer.`,
         lang: 'en-IN',
       };
     }

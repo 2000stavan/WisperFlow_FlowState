@@ -33,7 +33,7 @@ class Sarvam(Protocol):
         self, audio: bytes, *, mode: str, language_code: str, keyterms: list[str], strict: bool = False
     ) -> SttResult: ...
 
-    async def tts(self, text: str, language_code: str) -> bytes: ...
+    async def tts(self, text: str, language_code: str, *, pace: float = 1.0, speaker: str | None = None) -> bytes: ...
 
     async def chat_json(
         self, name: str, schema: dict[str, Any], messages: list[dict[str, str]], model: type[T], max_tokens: int = 800
@@ -119,7 +119,7 @@ class SarvamClient:
             provider="sarvam:saaras:v4",
         )
 
-    async def tts(self, text: str, language_code: str) -> bytes:
+    async def tts(self, text: str, language_code: str, *, pace: float = 1.0, speaker: str | None = None) -> bytes:
         response = await self._call(
             "POST",
             "/text-to-speech",
@@ -127,9 +127,10 @@ class SarvamClient:
                 "text": text,
                 "language_code": language_code,
                 "model": self._tts_model,
-                "speaker": self._tts_speaker,
+                "speaker": speaker or self._tts_speaker,
                 "output_audio_codec": "mp3",
-                "pace": 1.0,
+                # bulbul:v3 accepts 0.5 to 2.0 (checked against the live API).
+                "pace": min(2.0, max(0.5, pace)),
             },
         )
         audios = response.json().get("audios") or []

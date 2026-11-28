@@ -1,6 +1,9 @@
 """Settings from the environment and apps/api/.env, with safe defaults."""
 
+import getpass
+import os
 import secrets
+import subprocess
 from functools import lru_cache
 from pathlib import Path
 
@@ -9,6 +12,26 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 API_ROOT = Path(__file__).resolve().parents[2]
 REPO_ROOT = API_ROOT.parents[1]
+
+
+def write_private(path: Path, data: str | bytes) -> None:
+    """Writes a secret file readable only by the current user.
+
+    POSIX: mode 600. Windows has no file modes (chmod only toggles read-only), so the
+    inherited ACL is replaced by one that grants the current user alone full control.
+    """
+    if isinstance(data, bytes):
+        path.write_bytes(data)
+    else:
+        path.write_text(data)
+    if os.name == "nt":
+        subprocess.run(
+            ["icacls", str(path), "/inheritance:r", "/grant:r", f"{getpass.getuser()}:F"],
+            check=False,
+            capture_output=True,
+        )
+    else:
+        path.chmod(0o600)
 
 
 class Settings(BaseSettings):
@@ -77,8 +100,7 @@ class Settings(BaseSettings):
         self.ensure_dirs()
         path = self.data_dir / "secret.key"
         if not path.exists():
-            path.write_text(secrets.token_hex(32))
-            path.chmod(0o600)
+            write_private(path, secrets.token_hex(32))
         return bytes.fromhex(path.read_text().strip())
 
     @property

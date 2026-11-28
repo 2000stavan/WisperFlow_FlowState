@@ -14,6 +14,7 @@ A running log of what has been built in Lekhak, written so that anyone (includin
 | [02-phase-1-fastapi-parity.md](02-phase-1-fastapi-parity.md) | Phase 1: FastAPI backend with full feature parity, Node server removed (commit `3648b52`) |
 | [03-phase-2-attested-transcription.md](03-phase-2-attested-transcription.md) | Phase 2: the server records what it heard; verification checks every sentence's words against it (commit `03c4da0`) |
 | [04-phase-3-ml-models.md](04-phase-3-ml-models.md) | Phase 3: voiceprints, anti-spoofing, browser VAD, consent; with the measurements behind each threshold |
+| [05-phase-4-voice-cursor.md](05-phase-4-voice-cursor.md) | Phase 4: a cursor, spoken landmarks and voice settings for students who can't see the screen; sentence order is now witnessed |
 | [decisions-and-lessons.md](decisions-and-lessons.md) | Design decisions with reasons, and bugs found with their fixes |
 
 ## Status at a glance (28 Nov 2026)
@@ -25,7 +26,7 @@ A running log of what has been built in Lekhak, written so that anyone (includin
 | 1. FastAPI parity | ✅ Done |
 | 2. Server-attested transcription | ✅ Done |
 | 3. ML models (VAD, noise, voiceprint, diarization, anti-spoofing) | ⚠️ Mostly done: 3.3 failed its A/B, 3.6 needs a token, 3.7 needs a mic test |
-| 4. Cursor-based voice editing | Not started |
+| 4. Cursor-based voice editing | ✅ Done (no live-mic test of spoken commands yet) |
 | 5. Local Whisper, offline mode, multilingual commands | Not started |
 | 6. Signed receipts and QR verification | Not started |
 | 7. Invigilator and teacher tools | Not started |

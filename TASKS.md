@@ -158,14 +158,22 @@ Notes from Phase 3:
 
 ## Phase 4 — Cursor-based voice editing (for students who can't see the screen)
 
-- [ ] **4.1** Add a cursor to the editor model: current question, paragraph and sentence.
-- [ ] **4.2** New commands: go to sentence N / paragraph N / start / end; read from here; read sentence N; read paragraph N; insert after this; move this sentence up/down; delete sentence N / paragraph N.
-- [ ] **4.3** Dictation inserts at the cursor, not only at the end.
-- [ ] **4.4** Spoken landmarks: "paragraph 2, sentence 3 of 4" after every move.
-- [ ] **4.5** Voice settings: "speak faster" or "slower", voice choice, verbosity; saved per student.
-- [ ] **4.6** Unit tests for every new command (English and Hindi).
+- [x] **4.1** Add a cursor to the editor model: current question, paragraph and sentence.
+- [x] **4.2** New commands: go to sentence N / paragraph N / start / end; read from here; read sentence N; read paragraph N; insert after this; move this sentence up/down; delete sentence N / paragraph N.
+- [x] **4.3** Dictation inserts at the cursor, not only at the end.
+- [x] **4.4** Spoken landmarks: "paragraph 2, sentence 3 of 4" after every move.
+- [x] **4.5** Voice settings: "speak faster" or "slower", voice choice, verbosity; saved per student.
+- [x] **4.6** Unit tests for every new command (English and Hindi).
 
-**Phase check:** a full answer can be written, reordered and corrected with the screen off.
+**Phase check:** a full answer can be written, reordered and corrected with the screen off. ✅ (scripted screen-off test in `apps/web/test/cursor.test.ts`, plus a live typed-command run in the browser that verified with order "ok")
+
+Notes from Phase 4:
+- Order is now witnessed. Every insert / replace / delete carries `layoutHash` (the answer's paragraphs as lists of sentence ids, empty paragraphs left out), and a new `move` op logs changes of order with no change of words. The witness refuses structural entries without a layout. Verification compares the submitted layout with the last witnessed one: `ok`, `modified` (fails verification), or `unchecked` for chains from before Phase 4 (still verify). Optional field, hashed only when present: old vectors are unchanged.
+- 4.1–4.3: the cursor is kept per question; dictation and formulas insert after the cursor sentence. "Move up / down" crosses paragraph boundaries. "Delete that" now means the sentence at the cursor, not the last one.
+- 4.4: landmarks are spoken in English only, also during Hindi answers.
+- 4.5: pace 0.5–2.0 in steps of 0.25, six voices to cycle through (all 37 bulbul:v3 voices are accepted by the API), verbosity brief / normal / detailed. Saved on the student (migration 0004), so the next exam starts the same. The TTS cache key now includes pace and speaker.
+- 4.6: every command is in a table test in English and Hindi. Not measured with real speech: no live microphone was used, so spoken-command recognition rates are unknown.
+- Windows set-up fixes found on the way: the secret key file is now private on Windows too (`icacls`), `deepfilternet` is skipped on Windows (no wheel), `dev:api` reloads only `src`, ECAPA copies its weights instead of symlinking.
 
 ---
 

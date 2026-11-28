@@ -4,8 +4,12 @@ import { AnswerDocument } from './document';
 export const GENESIS_HASH = '0'.repeat(64);
 export const Hash = z.string().regex(/^[0-9a-f]{64}$/, 'expected a lowercase SHA-256 hex digest');
 
-/** `event` records exam-integrity events (focus lost, full screen left) inside the chain. */
-export const LogOp = z.enum(['session_start', 'insert', 'replace', 'delete', 'event', 'submit']);
+/**
+ * `event` records exam-integrity events (focus lost, full screen left) inside the chain.
+ * `move` (Phase 4) records a change of order or paragraphs with no change of text: a sentence
+ * moved up or down, or a paragraph split. Its `layoutHash` carries the new structure.
+ */
+export const LogOp = z.enum(['session_start', 'insert', 'replace', 'delete', 'event', 'submit', 'move']);
 export type LogOp = z.infer<typeof LogOp>;
 
 /**
@@ -31,6 +35,13 @@ export const LogEntryBody = z.object({
    * Left out of the fingerprint when absent, so entries written before it existed still verify.
    */
   transcriptId: z.string().max(64).nullish(),
+  /**
+   * Fingerprint of the answer's structure after this change (`hashLayout`: which sentences, in
+   * which order, in which paragraph of which question). Required on insert, replace, delete and
+   * move since Phase 4, so the order of sentences is witnessed too. Left out of the fingerprint
+   * when absent, so entries written before it existed still verify.
+   */
+  layoutHash: Hash.nullish(),
   clientTime: z.string(),
   /** entryHash of entry seq-1, or GENESIS_HASH for seq 0. */
   prevHash: Hash,
@@ -100,6 +111,11 @@ export const VerifyResult = z.object({
   serverChainIntact: z.boolean(),
   entries: z.number().int().nonnegative(),
   sentences: z.array(SentenceVerdict),
+  /**
+   * Is the submitted order of sentences and paragraphs the witnessed one? ok / modified (reordered,
+   * moved to another paragraph or question) / unchecked (a chain written before order was witnessed).
+   */
+  layout: z.enum(['ok', 'modified', 'unchecked']).default('unchecked'),
   /** First seq where the client's chain differs from the server's; null if it matches or wasn't sent. */
   chainDivergesAt: z.number().int().nonnegative().nullable(),
   checkedAt: z.string(),

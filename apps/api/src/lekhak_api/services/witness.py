@@ -14,7 +14,16 @@ from ..models import LogEntryRow
 from ..schemas import AnswerDocument, LogEntry, SentenceVerdict, VerifyRequest, VerifyResult, WitnessReceipt
 from ..security import now_iso, parse_iso
 from . import attest
-from .hashing import GENESIS_HASH, check_chain, compute_entry_hash, hash_text, replay_text_hashes
+from .hashing import (
+    GENESIS_HASH,
+    STRUCTURAL_OPS,
+    check_chain,
+    compute_entry_hash,
+    hash_layout,
+    hash_text,
+    latest_layout_hash,
+    replay_text_hashes,
+)
 from .store import Store
 from .voice import Policy, sentence_voice
 
@@ -49,7 +58,7 @@ async def append(store: Store, session_id: str, entry: LogEntry, *, deadline: st
         return AppendResult(ok=False, status=400, error="entry belongs to another session")
     if entry.entry_hash != compute_entry_hash(wire):
         return AppendResult(ok=False, status=400, error="entryHash does not match the entry")
-    problem = await _transcript_problem(store, session_id, entry)
+    problem = _layout_problem(entry) or await _transcript_problem(store, session_id, entry)
     if problem:
         return AppendResult(ok=False, status=400, error=problem)
 
@@ -101,6 +110,18 @@ async def append(store: Store, session_id: str, entry: LogEntry, *, deadline: st
             session_id=session_id, seq=entry.seq, entry_hash=entry.entry_hash, received_at=received_at
         )
         return AppendResult(ok=True, status=201, receipt=receipt)
+
+
+def _layout_problem(entry: LogEntry) -> str | None:
+    """Every change must say what the answer's structure is afterwards, so order is witnessed too (Phase 4).
+
+    Without this a modified browser could leave layoutHash out and reorder sentences unchecked.
+    """
+    if entry.op in STRUCTURAL_OPS and entry.layout_hash is None:
+        return "changes must carry the answer's layoutHash"
+    if entry.op == "move" and entry.text_hash is not None:
+        return "a move changes no text, so it carries no textHash"
+    return None
 
 
 async def _transcript_problem(store: Store, session_id: str, entry: LogEntry) -> str | None:
@@ -185,6 +206,16 @@ async def verify(
                 )
             )
 
+    # Order (Phase 4): the submitted structure must be the last one the witness was told about.
+    # A chain with changes but no layoutHash at all predates order witnessing: reported, not failed.
+    witnessed_layout, changed = latest_layout_hash(server_entries)
+    submitted_layout = hash_layout(document.wire())
+    if witnessed_layout is None and changed:
+        layout = "unchecked"
+    else:
+        expected = witnessed_layout or hash_layout({"answers": []})
+        layout = "ok" if submitted_layout == expected else "modified"
+
     diverges_at: int | None = None
     if request.chain is not None:
         client = [e.entry_hash for e in request.chain]
@@ -196,10 +227,14 @@ async def verify(
 
     return VerifyResult(
         session_id=session_id,
-        ok=document.session_id == session_id and intact and all(s.status == "ok" for s in sentences),
+        ok=document.session_id == session_id
+        and intact
+        and layout != "modified"
+        and all(s.status == "ok" for s in sentences),
         server_chain_intact=intact,
         entries=len(server_entries),
         sentences=sentences,
+        layout=layout,
         chain_diverges_at=diverges_at,
         checked_at=now_iso(),
     )

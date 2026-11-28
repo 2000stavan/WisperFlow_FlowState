@@ -242,6 +242,64 @@
       "seq": 8,
       "prevHash": "bce596a870f4af13068ddb8576ae2e5322e03fb4cf9977664c5874d67117f1bd",
       "entryHash": "03eb5c2ee2959a021cfda7e347547f10fa17fc759f4e655a6900c3f06ebe2e4b"
+    },
+    {
+      "op": "insert",
+      "sentenceId": "q1-s4",
+      "textHash": "0011433a6ae810e0fd050eee6f983d7f691b5667cb5ec2143e0e79db664052ba",
+      "audioHash": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "source": "voice",
+      "detail": null,
+      "clientTime": "2026-11-28T10:05:00.000Z",
+      "transcriptId": "t-77aa",
+      "layoutHash": "13bcf9275b88cf2cb0bafe9ff91258d0d47bf9c9c040cdfe11cb502c2790881c",
+      "sessionId": "6dc6ffe8-9757-40b3-b628-cd9f100fa81e",
+      "seq": 9,
+      "prevHash": "03eb5c2ee2959a021cfda7e347547f10fa17fc759f4e655a6900c3f06ebe2e4b",
+      "entryHash": "074413dc035100bfeb9e2e6d2caac72aaeadca8e47bb8c358ed930b4b2a6e796"
+    },
+    {
+      "op": "move",
+      "sentenceId": "q1-s4",
+      "textHash": null,
+      "audioHash": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "source": "command",
+      "detail": "move_up",
+      "clientTime": "2026-11-28T10:05:10.000Z",
+      "transcriptId": "t-77ab",
+      "layoutHash": "e1f8943cae77a22180f00c478b52f0c0c91e53e8cea1d1c914d70e3007096e3c",
+      "sessionId": "6dc6ffe8-9757-40b3-b628-cd9f100fa81e",
+      "seq": 10,
+      "prevHash": "074413dc035100bfeb9e2e6d2caac72aaeadca8e47bb8c358ed930b4b2a6e796",
+      "entryHash": "57a43f126bda9f4923711d7ef1dda81046ee00b2c71290965cb9f2300c01c48f"
+    },
+    {
+      "op": "move",
+      "sentenceId": null,
+      "textHash": null,
+      "audioHash": null,
+      "source": "command",
+      "detail": "new_paragraph",
+      "clientTime": "2026-11-28T10:05:20.000Z",
+      "layoutHash": "993da782b9a36ef85fc5b5f5ed97259c1dfc7bf340b55321b559679f5acd260d",
+      "sessionId": "6dc6ffe8-9757-40b3-b628-cd9f100fa81e",
+      "seq": 11,
+      "prevHash": "57a43f126bda9f4923711d7ef1dda81046ee00b2c71290965cb9f2300c01c48f",
+      "entryHash": "47c48acc127125e7d32bf811951f6d471e005bf2e8ebd510c6aff246d2df3040"
+    },
+    {
+      "op": "delete",
+      "sentenceId": "q1-s4",
+      "textHash": null,
+      "audioHash": null,
+      "source": "keyboard",
+      "detail": null,
+      "clientTime": "2026-11-28T10:05:30.000Z",
+      "layoutHash": "97fab9db8ab9f6a00fcf7954a130f8e2d347d6877029caa552087d4898b20f28",
+      "sessionId": "6dc6ffe8-9757-40b3-b628-cd9f100fa81e",
+      "seq": 12,
+      "prevHash": "47c48acc127125e7d32bf811951f6d471e005bf2e8ebd510c6aff246d2df3040",
+      "entryHash": "822357f020a9cfad819bb61beda1b0ef117eeedb3787a68bcb5088b86c9d026c"
     }
   ],
   "bodyHashes": [
@@ -253,7 +311,11 @@
     "e8b0e6c37ce7b7808e2beeb57b7f5b1d34218ed8aa87fbeced84094442828e00",
     "024d11a1a77d0f5bc566574500877e0038edb02bcf8d1c78f51965043878a3d2",
     "bce596a870f4af13068ddb8576ae2e5322e03fb4cf9977664c5874d67117f1bd",
-    "03eb5c2ee2959a021cfda7e347547f10fa17fc759f4e655a6900c3f06ebe2e4b"
+    "03eb5c2ee2959a021cfda7e347547f10fa17fc759f4e655a6900c3f06ebe2e4b",
+    "074413dc035100bfeb9e2e6d2caac72aaeadca8e47bb8c358ed930b4b2a6e796",
+    "57a43f126bda9f4923711d7ef1dda81046ee00b2c71290965cb9f2300c01c48f",
+    "47c48acc127125e7d32bf811951f6d471e005bf2e8ebd510c6aff246d2df3040",
+    "822357f020a9cfad819bb61beda1b0ef117eeedb3787a68bcb5088b86c9d026c"
   ],
   "braille": [
     {
@@ -275,6 +337,258 @@
       "text": "Aarti Sharma\nRoll 12",
       "braille": "⠠⠁⠁⠗⠞⠊ ⠠⠎⠓⠁⠗⠍⠁\n⠠⠗⠕⠇⠇ ⠼⠁⠃",
       "brf": ",AARTI ,SHARMA\r\n,ROLL #AB"
+    }
+  ],
+  "layouts": [
+    {
+      "document": {
+        "answers": []
+      },
+      "canonical": "{}",
+      "hash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    },
+    {
+      "document": {
+        "answers": [
+          {
+            "questionId": "q1",
+            "number": 1,
+            "paragraphs": [
+              {
+                "id": "q1-p1",
+                "sentences": [
+                  {
+                    "id": "q1-s1",
+                    "text": "text of q1-s1",
+                    "kind": "text",
+                    "source": "voice",
+                    "audioId": null
+                  },
+                  {
+                    "id": "q1-s2",
+                    "text": "text of q1-s2",
+                    "kind": "text",
+                    "source": "voice",
+                    "audioId": null
+                  },
+                  {
+                    "id": "q1-s3",
+                    "text": "text of q1-s3",
+                    "kind": "text",
+                    "source": "voice",
+                    "audioId": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "questionId": "q2",
+            "number": 2,
+            "paragraphs": [
+              {
+                "id": "q2-p1",
+                "sentences": []
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "{\"1\":[[\"q1-s1\",\"q1-s2\",\"q1-s3\"]]}",
+      "hash": "97fab9db8ab9f6a00fcf7954a130f8e2d347d6877029caa552087d4898b20f28"
+    },
+    {
+      "document": {
+        "answers": [
+          {
+            "questionId": "q1",
+            "number": 1,
+            "paragraphs": [
+              {
+                "id": "q1-p1",
+                "sentences": [
+                  {
+                    "id": "q1-s1",
+                    "text": "text of q1-s1",
+                    "kind": "text",
+                    "source": "voice",
+                    "audioId": null
+                  },
+                  {
+                    "id": "q1-s2",
+                    "text": "text of q1-s2",
+                    "kind": "text",
+                    "source": "voice",
+                    "audioId": null
+                  },
+                  {
+                    "id": "q1-s3",
+                    "text": "text of q1-s3",
+                    "kind": "text",
+                    "source": "voice",
+                    "audioId": null
+                  },
+                  {
+                    "id": "q1-s4",
+                    "text": "text of q1-s4",
+                    "kind": "text",
+                    "source": "voice",
+                    "audioId": null
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "{\"1\":[[\"q1-s1\",\"q1-s2\",\"q1-s3\",\"q1-s4\"]]}",
+      "hash": "13bcf9275b88cf2cb0bafe9ff91258d0d47bf9c9c040cdfe11cb502c2790881c"
+    },
+    {
+      "document": {
+        "answers": [
+          {
+            "questionId": "q1",
+            "number": 1,
+            "paragraphs": [
+              {
+                "id": "q1-p1",
+                "sentences": [
+                  {
+                    "id": "q1-s1",
+                    "text": "text of q1-s1",
+                    "kind": "text",
+                    "source": "voice",
+                    "audioId": null
+                  },
+                  {
+                    "id": "q1-s2",
+                    "text": "text of q1-s2",
+                    "kind": "text",
+                    "source": "voice",
+                    "audioId": null
+                  },
+                  {
+                    "id": "q1-s4",
+                    "text": "text of q1-s4",
+                    "kind": "text",
+                    "source": "voice",
+                    "audioId": null
+                  },
+                  {
+                    "id": "q1-s3",
+                    "text": "text of q1-s3",
+                    "kind": "text",
+                    "source": "voice",
+                    "audioId": null
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "{\"1\":[[\"q1-s1\",\"q1-s2\",\"q1-s4\",\"q1-s3\"]]}",
+      "hash": "e1f8943cae77a22180f00c478b52f0c0c91e53e8cea1d1c914d70e3007096e3c"
+    },
+    {
+      "document": {
+        "answers": [
+          {
+            "questionId": "q1",
+            "number": 1,
+            "paragraphs": [
+              {
+                "id": "q1-p1",
+                "sentences": [
+                  {
+                    "id": "q1-s1",
+                    "text": "text of q1-s1",
+                    "kind": "text",
+                    "source": "voice",
+                    "audioId": null
+                  },
+                  {
+                    "id": "q1-s2",
+                    "text": "text of q1-s2",
+                    "kind": "text",
+                    "source": "voice",
+                    "audioId": null
+                  }
+                ]
+              },
+              {
+                "id": "q1-p2",
+                "sentences": []
+              },
+              {
+                "id": "q1-p3",
+                "sentences": [
+                  {
+                    "id": "q1-s4",
+                    "text": "text of q1-s4",
+                    "kind": "text",
+                    "source": "voice",
+                    "audioId": null
+                  },
+                  {
+                    "id": "q1-s3",
+                    "text": "text of q1-s3",
+                    "kind": "text",
+                    "source": "voice",
+                    "audioId": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "questionId": "q10",
+            "number": 10,
+            "paragraphs": [
+              {
+                "id": "q10-p1",
+                "sentences": [
+                  {
+                    "id": "q10-s1",
+                    "text": "text of q10-s1",
+                    "kind": "text",
+                    "source": "voice",
+                    "audioId": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "questionId": "q2",
+            "number": 2,
+            "paragraphs": [
+              {
+                "id": "q2-p1",
+                "sentences": [
+                  {
+                    "id": "q2-s2",
+                    "text": "text of q2-s2",
+                    "kind": "text",
+                    "source": "voice",
+                    "audioId": null
+                  },
+                  {
+                    "id": "q2-s1",
+                    "text": "text of q2-s1",
+                    "kind": "text",
+                    "source": "voice",
+                    "audioId": null
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "{\"1\":[[\"q1-s1\",\"q1-s2\"],[\"q1-s4\",\"q1-s3\"]],\"10\":[[\"q10-s1\"]],\"2\":[[\"q2-s2\",\"q2-s1\"]]}",
+      "hash": "993da782b9a36ef85fc5b5f5ed97259c1dfc7bf340b55321b559679f5acd260d"
     }
   ]
 }

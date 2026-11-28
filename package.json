@@ -9,7 +9,7 @@
   "scripts": {
     "setup": "npm install && uv --directory apps/api sync",
     "dev": "concurrently -n api,web -c blue,magenta \"npm run dev:api\" \"npm run dev -w @lekhak/web\"",
-    "dev:api": "uv --directory apps/api run uvicorn lekhak_api.main:app --reload --host 127.0.0.1 --port 8787",
+    "dev:api": "uv --directory apps/api run uvicorn lekhak_api.main:app --reload --reload-dir src --host 127.0.0.1 --port 8787",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm test --workspaces --if-present && npm run test:api",
     "test:api": "uv --directory apps/api run pytest -q",

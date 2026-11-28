@@ -31,6 +31,9 @@ ENTRY_FIELDS = (
     "prevHash",
 )
 
+#: Fingerprinted only when present (added in later phases; older chains don't have them).
+OPTIONAL_FIELDS = ("transcriptId", "layoutHash")
+
 
 def normalize_text(text: str) -> str:
     """NFC, every whitespace run → one space, trimmed (JS: normalize('NFC').replace(/\\s+/g,' ').trim())."""
@@ -76,12 +79,46 @@ def hash_text(text: str) -> str:
 def compute_entry_hash(entry: dict[str, Any]) -> str:
     """Hash of a log entry's body fields only (camelCase keys, as sent over the wire).
 
-    transcriptId is included only when present, so entries written before Phase 2 still verify.
+    transcriptId and layoutHash are included only when present, so entries written before
+    Phase 2 (transcripts) and Phase 4 (order) still verify.
     """
     body = {field: entry.get(field) for field in ENTRY_FIELDS}
-    if entry.get("transcriptId") is not None:
-        body["transcriptId"] = entry["transcriptId"]
+    for optional in OPTIONAL_FIELDS:
+        if entry.get(optional) is not None:
+            body[optional] = entry[optional]
     return sha256_hex(canonical_json(body))
+
+
+def layout_of(document: dict[str, Any]) -> dict[str, list[list[str]]]:
+    """The answer's structure without text (JS layoutOf): per answered question, its non-empty
+    paragraphs in order, each the ids of its sentences in order. Takes the camelCase document."""
+    layout: dict[str, list[list[str]]] = {}
+    for answer in document.get("answers", []):
+        paragraphs = [[s["id"] for s in p["sentences"]] for p in answer["paragraphs"]]
+        paragraphs = [ids for ids in paragraphs if ids]
+        if paragraphs:
+            layout[str(answer["number"])] = paragraphs
+    return layout
+
+
+def hash_layout(document: dict[str, Any]) -> str:
+    return sha256_hex(canonical_json(layout_of(document)))
+
+
+#: Ops that change the answer, so they must say what its structure is afterwards (Phase 4).
+STRUCTURAL_OPS = ("insert", "replace", "delete", "move")
+
+
+def latest_layout_hash(entries: Iterable[dict[str, Any]]) -> tuple[str | None, bool]:
+    """(the last layoutHash in the chain, whether any entry changed the answer at all)."""
+    latest: str | None = None
+    changed = False
+    for entry in entries:
+        if entry.get("op") in STRUCTURAL_OPS:
+            changed = True
+            if entry.get("layoutHash"):
+                latest = entry["layoutHash"]
+    return latest, changed
 
 
 def check_chain(entries: Iterable[dict[str, Any]]) -> tuple[bool, int | None]:

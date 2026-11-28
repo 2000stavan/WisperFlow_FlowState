@@ -8,12 +8,16 @@ import type { EditAction } from '@lekhak/contracts';
 
 const NUMBER_WORDS: Record<string, number> = {
   one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
-  eleven: 11, twelve: 12, first: 1, second: 2, third: 3, fourth: 4, fifth: 5,
+  eleven: 11, twelve: 12, first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8,
+  ninth: 9, tenth: 10, to: 2, too: 2, for: 4, won: 1,
   एक: 1, दो: 2, तीन: 3, चार: 4, पांच: 5, पाँच: 5, छह: 6, सात: 7, आठ: 8, नौ: 9, दस: 10,
+  पहला: 1, पहले: 1, दूसरा: 2, दूसरे: 2, तीसरा: 3, तीसरे: 3, चौथा: 4, चौथे: 4, पांचवां: 5, पाँचवाँ: 5,
 };
 
+/** "3", "३", "three", "third", "तीसरा" → 3. Also the usual mishearings ("to", "for"). */
 function toNumber(word: string): number | null {
-  const n = Number(word);
+  const digits = word.replace(/[०-९]/gu, (d) => String(d.charCodeAt(0) - 0x966));
+  const n = Number(digits);
   if (Number.isInteger(n) && n > 0) return n;
   return NUMBER_WORDS[word.toLowerCase()] ?? null;
 }
@@ -37,11 +41,34 @@ type Rule = [RegExp, (m: RegExpMatchArray) => EditAction | null];
 type ActionBody = EditAction extends infer A ? (A extends EditAction ? Omit<A, 'type'> : never) : never;
 const act = (a: ActionBody) => ({ type: 'action', ...a }) as EditAction;
 
+/** Builds an action from a spoken number, or gives up (null: the AI fallback tries). */
+const numbered = (word: string | undefined, build: (n: number) => ActionBody) => {
+  const n = word ? toNumber(word) : null;
+  return n ? act(build(n)) : null;
+};
+
+const GO = String.raw`(?:go\s+(?:to|back\s+to)|goto|jump\s+to|move\s+to|take\s+me\s+to)`;
+const READ_HI = '(?:पढ़ो|पढो|पढ़िए|सुनाओ)';
+const GO_HI = '(?:पर\\s+|में\\s+)?(?:जाओ|चलो|जाइए)';
+const DELETE_HI = '(?:हटाओ|हटा\\s+दो|मिटाओ|डिलीट\\s+करो)';
+const PARA_HI = '(?:पैराग्राफ|पैरा|अनुच्छेद)';
+const hi = (pattern: string) => new RegExp(`^${pattern}$`, 'u');
+
 const RULES: Rule[] = [
   // Editing
   [/^(?:replace|change)\s+(.+?)\s+(?:with|to|by)\s+(.+)$/iu, (m) => act({ action: 'replace', find: m[1]!, replaceWith: m[2]! })],
-  [/^(?:delete|remove|erase)\s+(?:the\s+|this\s+|that\s+)?(?:last\s+)?paragraph$/iu, () => act({ action: 'delete', target: { kind: 'paragraph', ref: 'last' } })],
-  [/^(?:delete|remove|erase|scratch)(?:\s+(?:that|this|it))?(?:\s+(?:the\s+)?last)?(?:\s+(?:sentence|line))?$/iu, () => act({ action: 'delete', target: { kind: 'sentence', ref: 'last' } })],
+  [/^(?:delete|remove|erase)\s+paragraph\s+(?:number\s+)?(\S+)$/iu, (m) => numbered(m[1], (n) => ({ action: 'delete', target: { kind: 'paragraph', ref: String(n) } }))],
+  [/^(?:delete|remove|erase)\s+(?:the\s+)?(\S+)\s+paragraph$/iu, (m) =>
+    /^(?:last|this|that)$/i.test(m[1]!)
+      ? act({ action: 'delete', target: { kind: 'paragraph', ref: m[1]!.toLowerCase() === 'last' ? 'last' : 'this' } })
+      : numbered(m[1], (n) => ({ action: 'delete', target: { kind: 'paragraph', ref: String(n) } }))],
+  [/^(?:delete|remove|erase)\s+paragraph$/iu, () => act({ action: 'delete', target: { kind: 'paragraph', ref: 'this' } })],
+  [/^(?:delete|remove|erase)\s+sentence\s+(?:number\s+)?(\S+)$/iu, (m) => numbered(m[1], (n) => ({ action: 'delete', target: { kind: 'sentence', ref: String(n) } }))],
+  [/^(?:delete|remove|erase)\s+(?:the\s+)?(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)\s+sentence$/iu, (m) =>
+    numbered(m[1], (n) => ({ action: 'delete', target: { kind: 'sentence', ref: String(n) } }))],
+  // "delete that" / "delete this sentence": the sentence at the cursor. "delete the last sentence": the last one.
+  [/^(?:delete|remove|erase|scratch)(?:\s+(?:that|this|it))?(?:\s+(?:the\s+)?last)?(?:\s+(?:sentence|line))?$/iu, (m) =>
+    act({ action: 'delete', target: { kind: 'sentence', ref: /\blast\b/i.test(m[0]) ? 'last' : 'this' } })],
   [/^(?:new|next)\s+(?:paragraph|para)$/iu, () => act({ action: 'new_paragraph' })],
   [/^undo(?:\s+that)?$/iu, () => act({ action: 'undo' })],
   [/^spell(?:\s+it)?\s+(.+)$/iu, (m) => {
@@ -50,11 +77,45 @@ const RULES: Rule[] = [
   }],
   [/^(?:write\s+)?(?:a\s+)?(?:formula|equation)\s+(.+)$/iu, (m) => act({ action: 'write_formula', spoken: m[1]! })],
 
+  // Moving around the answer (Phase 4)
+  [new RegExp(String.raw`^${GO}\s+(?:the\s+)?(start|beginning|top)(?:\s+of\s+(?:the\s+|my\s+)?answer)?$`, 'iu'), () => act({ action: 'go_to', place: 'start' })],
+  [new RegExp(String.raw`^${GO}\s+(?:the\s+)?(end|bottom)(?:\s+of\s+(?:the\s+|my\s+)?answer)?$`, 'iu'), () => act({ action: 'go_to', place: 'end' })],
+  [new RegExp(String.raw`^(?:${GO}\s+(?:the\s+)?)?(next|previous)\s+(?:sentence|line)$`, 'iu'), (m) => act({ action: 'go_to', place: m[1]!.toLowerCase() as 'next' | 'previous' })],
+  [/^(?:go\s+)?(?:back|up)\s+(?:a|one)\s+sentence$/iu, () => act({ action: 'go_to', place: 'previous' })],
+  [/^(?:go\s+)?(?:forward|down)\s+(?:a|one)\s+sentence$/iu, () => act({ action: 'go_to', place: 'next' })],
+  [new RegExp(String.raw`^${GO}\s+paragraph\s+(?:number\s+)?(\S+)(?:\s+sentence\s+(?:number\s+)?(\S+))?$`, 'iu'), (m) => {
+    const p = toNumber(m[1]!);
+    if (!p) return null;
+    if (!m[2]) return act({ action: 'go_to_paragraph', number: p });
+    return numbered(m[2], (n) => ({ action: 'go_to_sentence', number: n, paragraph: p }));
+  }],
+  [new RegExp(String.raw`^${GO}\s+sentence\s+(?:number\s+)?(\S+)(?:\s+(?:of|in)\s+paragraph\s+(\S+))?$`, 'iu'), (m) => {
+    const p = m[2] ? toNumber(m[2]) : null;
+    if (m[2] && !p) return null;
+    return numbered(m[1], (n) => ({ action: 'go_to_sentence', number: n, ...(p ? { paragraph: p } : {}) }));
+  }],
+  [/^read\s+(?:on|from\s+here|from\s+the\s+cursor)$|^(?:continue|keep)\s+reading$/iu, () => act({ action: 'read_from_here' })],
+  [/^(?:insert|write|add|continue)\s+(?:after\s+(?:this|that|it|here)|here)$/iu, () => act({ action: 'insert_after_this' })],
+  [/^move\s+(?:this\s+|that\s+|the\s+)?(?:sentence\s+|line\s+|it\s+)?(up|down)$/iu, (m) => act({ action: 'move_sentence', direction: m[1]!.toLowerCase() as 'up' | 'down' })],
+
   // Reading back
   [/^read\s+(?:me\s+)?(?:my\s+|the\s+)?(?:whole\s+|full\s+)?answer$/iu, () => act({ action: 'read', target: { kind: 'answer' } })],
   [/^read\s+(?:me\s+)?(?:my\s+|the\s+)?last\s+(?:line|sentence)$/iu, () => act({ action: 'read', target: { kind: 'sentence', ref: 'last' } })],
-  [/^read\s+(?:me\s+)?(?:my\s+|the\s+)?(?:last\s+)?paragraph$/iu, () => act({ action: 'read', target: { kind: 'paragraph', ref: 'last' } })],
+  [/^read\s+(?:me\s+)?(?:my\s+|the\s+)?last\s+paragraph$/iu, () => act({ action: 'read', target: { kind: 'paragraph', ref: 'last' } })],
+  [/^read\s+(?:me\s+)?(?:this\s+|the\s+current\s+|current\s+)?(?:sentence|line)$|^read\s+(?:it|that)(?:\s+again)?$/iu, () => act({ action: 'read', target: { kind: 'sentence', ref: 'this' } })],
+  [/^read\s+(?:me\s+)?(?:my\s+|this\s+|the\s+current\s+|current\s+|the\s+)?paragraph$/iu, () => act({ action: 'read', target: { kind: 'paragraph', ref: 'this' } })],
+  [/^read\s+(?:me\s+)?sentence\s+(?:number\s+)?(\S+)$/iu, (m) => numbered(m[1], (n) => ({ action: 'read', target: { kind: 'sentence', ref: String(n) } }))],
+  [/^read\s+(?:me\s+)?paragraph\s+(?:number\s+)?(\S+)$/iu, (m) => numbered(m[1], (n) => ({ action: 'read', target: { kind: 'paragraph', ref: String(n) } }))],
   [/^check(?:\s+(?:my|the))?(?:\s+unsure)?\s+words$|^check\s+unsure(?:\s+words)?$/iu, () => act({ action: 'check_unsure' })],
+
+  // Voice settings (Phase 4)
+  [/^(?:speak|talk|read)\s+(?:a\s+(?:bit|little)\s+)?(faster|quicker|slower)$|^(faster|quicker|slower)(?:\s+please)?$/iu, (m) =>
+    act({ action: 'set_voice', change: /slower/i.test(m[0]) ? 'slower' : 'faster' })],
+  [/^(?:normal|reset(?:\s+the)?)\s+(?:speed|pace)$|^speak\s+(?:at\s+)?normal\s+speed$/iu, () => act({ action: 'set_voice', change: 'reset_speed' })],
+  [/^(?:change|next|different|another|switch)\s+(?:the\s+)?voice$|^(?:use\s+)?(?:a\s+)?(?:different|another)\s+voice$/iu, () => act({ action: 'set_voice', change: 'next_voice' })],
+  [/^(?:be\s+)?(?:brief|shorter)$|^less\s+detail$|^(?:say|speak|talk)\s+less$/iu, () => act({ action: 'set_voice', change: 'brief' })],
+  [/^(?:more|full)\s+detail$|^(?:be\s+)?detailed$|^(?:say|speak|talk)\s+more$/iu, () => act({ action: 'set_voice', change: 'detailed' })],
+  [/^normal\s+(?:detail|verbosity)$/iu, () => act({ action: 'set_voice', change: 'normal' })],
 
   // The paper and the clock
   [/^(?:read|repeat)(?:\s+the)?\s+question$|^repeat(?:\s+that)?$/iu, () => act({ action: 'read_question' })],
@@ -75,6 +136,10 @@ const RULES: Rule[] = [
 
   // Hindi
   [/^(?:आखिरी|आख़िरी|पिछला|अंतिम)\s+(?:वाक्य|लाइन)\s+(?:हटाओ|हटा\s+दो|मिटाओ|डिलीट\s+करो)$/u, () => act({ action: 'delete', target: { kind: 'sentence', ref: 'last' } })],
+  [hi(`(?:यह|ये|इस)\\s+वाक्य\\s+(?:को\\s+)?${DELETE_HI}`), () => act({ action: 'delete', target: { kind: 'sentence', ref: 'this' } })],
+  [hi(`वाक्य\\s+(?:नंबर\\s+|संख्या\\s+)?(\\S+)\\s+(?:को\\s+)?${DELETE_HI}`), (m) => numbered(m[1], (n) => ({ action: 'delete', target: { kind: 'sentence', ref: String(n) } }))],
+  [hi(`(?:यह|ये|इस)\\s+${PARA_HI}\\s+(?:को\\s+)?${DELETE_HI}`), () => act({ action: 'delete', target: { kind: 'paragraph', ref: 'this' } })],
+  [hi(`${PARA_HI}\\s+(?:नंबर\\s+|संख्या\\s+)?(\\S+)\\s+(?:को\\s+)?${DELETE_HI}`), (m) => numbered(m[1], (n) => ({ action: 'delete', target: { kind: 'paragraph', ref: String(n) } }))],
   [/^(?:अगला|अगले)\s+(?:प्रश्न|सवाल)$/u, () => act({ action: 'next_question' })],
   [/^पिछला\s+(?:प्रश्न|सवाल)$/u, () => act({ action: 'previous_question' })],
   [/^(?:उत्तर|जवाब)\s+(?:पढ़ो|पढो)$/u, () => act({ action: 'read', target: { kind: 'answer' } })],
@@ -84,6 +149,28 @@ const RULES: Rule[] = [
   [/^(?:मदद|सहायता)$/u, () => act({ action: 'help' })],
   [/^(?:जमा\s+करो|सबमिट\s+करो|सबमिट)$/u, () => act({ action: 'submit' })],
   [/^(?:वापस\s+करो|अनडू)$/u, () => act({ action: 'undo' })],
+  // Hindi: the cursor
+  [hi(`(?:शुरू|शुरुआत|शुरूआत|आरंभ)\\s+${GO_HI}`), () => act({ action: 'go_to', place: 'start' })],
+  [hi(`(?:अंत|आखिर|आख़िर|आखिरी)\\s+${GO_HI}`), () => act({ action: 'go_to', place: 'end' })],
+  [hi(`(?:अगला\\s+वाक्य|अगले\\s+वाक्य\\s+${GO_HI})`), () => act({ action: 'go_to', place: 'next' })],
+  [hi(`(?:पिछला\\s+वाक्य|पिछले\\s+वाक्य\\s+${GO_HI})`), () => act({ action: 'go_to', place: 'previous' })],
+  [hi(`वाक्य\\s+(?:नंबर\\s+|संख्या\\s+)?(\\S+)\\s+${GO_HI}`), (m) => numbered(m[1], (n) => ({ action: 'go_to_sentence', number: n }))],
+  [hi(`${PARA_HI}\\s+(?:नंबर\\s+|संख्या\\s+)?(\\S+)\\s+${GO_HI}`), (m) => numbered(m[1], (n) => ({ action: 'go_to_paragraph', number: n }))],
+  [hi(`(?:यहाँ|यहां)\\s+से\\s+${READ_HI}`), () => act({ action: 'read_from_here' })],
+  [hi(`(?:यह|ये)\\s+वाक्य\\s+${READ_HI}`), () => act({ action: 'read', target: { kind: 'sentence', ref: 'this' } })],
+  [hi(`(?:यह|ये)\\s+${PARA_HI}\\s+${READ_HI}`), () => act({ action: 'read', target: { kind: 'paragraph', ref: 'this' } })],
+  [hi(`वाक्य\\s+(?:नंबर\\s+|संख्या\\s+)?(\\S+)\\s+${READ_HI}`), (m) => numbered(m[1], (n) => ({ action: 'read', target: { kind: 'sentence', ref: String(n) } }))],
+  [hi(`${PARA_HI}\\s+(?:नंबर\\s+|संख्या\\s+)?(\\S+)\\s+${READ_HI}`), (m) => numbered(m[1], (n) => ({ action: 'read', target: { kind: 'paragraph', ref: String(n) } }))],
+  [hi('(?:इसके|इस\\s+वाक्य\\s+के)\\s+बाद\\s+(?:लिखो|जोड़ो|जोडो|लिखना\\s+है)'), () => act({ action: 'insert_after_this' })],
+  [hi('(?:(?:यह|ये|इस)\\s+)?(?:वाक्य\\s+)?(?:को\\s+)?(ऊपर|नीचे)\\s+(?:करो|ले\\s+जाओ|खिसकाओ|कर\\s+दो)'), (m) =>
+    act({ action: 'move_sentence', direction: m[1] === 'ऊपर' ? 'up' : 'down' })],
+  // Hindi: voice settings
+  [hi('(?:तेज़|तेज|जल्दी)\\s+(?:बोलो|पढ़ो|पढो|बोलिए)'), () => act({ action: 'set_voice', change: 'faster' })],
+  [hi('(?:धीरे|धीमे|धीमा)\\s+(?:बोलो|पढ़ो|पढो|बोलिए)'), () => act({ action: 'set_voice', change: 'slower' })],
+  [hi('(?:सामान्य|नॉर्मल)\\s+(?:गति|स्पीड)'), () => act({ action: 'set_voice', change: 'reset_speed' })],
+  [hi('(?:आवाज़|आवाज)\\s+बदलो'), () => act({ action: 'set_voice', change: 'next_voice' })],
+  [hi('(?:कम|संक्षेप\\s+में)\\s+(?:बोलो|बताओ)'), () => act({ action: 'set_voice', change: 'brief' })],
+  [hi('(?:ज़्यादा|ज्यादा|विस्तार\\s+से)\\s+(?:बोलो|बताओ)'), () => act({ action: 'set_voice', change: 'detailed' })],
 ];
 
 export function parseCommand(text: string): EditAction | null {
@@ -99,4 +186,6 @@ export function parseCommand(text: string): EditAction | null {
 export const HELP_TEXT =
   'Hold the command key and say: delete that, replace a word with another, spell it, new paragraph, undo, ' +
   'read my answer, read the question, next question, question two, check words, formula followed by the maths, ' +
-  'how much time is left, where am I, or submit.';
+  'how much time is left, where am I, or submit. To move around: go to sentence two, go to paragraph one, ' +
+  'next sentence, previous sentence, go to the start or end, read from here, insert after this, ' +
+  'move this sentence up or down, delete sentence three. Say speak faster, slower, change voice, or be brief.';

@@ -53,6 +53,13 @@ class StudentRow(Base):
     voiceprint_at: Mapped[str | None] = mapped_column(String(32))
     voiceprint_seconds: Mapped[float | None] = mapped_column(Float)
     voiceprint_spoof: Mapped[float | None] = mapped_column(Float)
+    # ── Speech settings (Phase 4): how the exam speaks to this student ──
+    #: Sarvam TTS pace, 0.5 to 2.0. None: normal speed.
+    tts_pace: Mapped[float | None] = mapped_column(Float)
+    #: A bulbul:v3 voice; None: the server's default.
+    tts_speaker: Mapped[str | None] = mapped_column(String(32))
+    #: brief / normal / detailed; None: normal.
+    verbosity: Mapped[str | None] = mapped_column(String(16))
 
 
 class PaperRow(Base):

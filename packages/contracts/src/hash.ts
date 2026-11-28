@@ -1,3 +1,4 @@
+import type { AnswerDocument } from './document';
 import { GENESIS_HASH, type LogEntry, type LogEntryBody } from './log';
 
 /** The form of a sentence that gets fingerprinted: NFC, single spaces, trimmed. */
@@ -33,15 +34,34 @@ export function hashText(text: string): Promise<string> {
   return sha256Hex(normalizeText(text));
 }
 
-/** Only the body fields are hashed, in canonical order. `transcriptId` only when present. */
+/** Only the body fields are hashed, in canonical order. `transcriptId` and `layoutHash` only when present. */
 export function computeEntryHash(body: LogEntryBody): Promise<string> {
-  const { sessionId, seq, op, sentenceId, textHash, audioHash, source, detail, clientTime, prevHash, transcriptId } = body;
+  const { sessionId, seq, op, sentenceId, textHash, audioHash, source, detail, clientTime, prevHash, transcriptId, layoutHash } = body;
   return sha256Hex(
     canonicalJson({
       sessionId, seq, op, sentenceId, textHash, audioHash, source, detail, clientTime, prevHash,
       ...(transcriptId != null ? { transcriptId } : {}),
+      ...(layoutHash != null ? { layoutHash } : {}),
     }),
   );
+}
+
+/**
+ * The answer's structure, without any text: for each answered question (keyed by its number),
+ * its non-empty paragraphs in order, each the ids of its sentences in order. Empty paragraphs
+ * are left out, so "new paragraph" with nothing said yet changes nothing.
+ */
+export function layoutOf(doc: Pick<AnswerDocument, 'answers'>): Record<string, string[][]> {
+  const layout: Record<string, string[][]> = {};
+  for (const answer of doc.answers) {
+    const paragraphs = answer.paragraphs.map((p) => p.sentences.map((s) => s.id)).filter((ids) => ids.length > 0);
+    if (paragraphs.length > 0) layout[String(answer.number)] = paragraphs;
+  }
+  return layout;
+}
+
+export function hashLayout(doc: Pick<AnswerDocument, 'answers'>): Promise<string> {
+  return sha256Hex(canonicalJson(layoutOf(doc)));
 }
 
 export async function sealEntry(body: LogEntryBody): Promise<LogEntry> {

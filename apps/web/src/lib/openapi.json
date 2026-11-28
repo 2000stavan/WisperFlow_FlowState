@@ -1413,6 +1413,48 @@
     }
    }
   },
+  "/api/candidate/voice/settings": {
+   "post": {
+    "tags": [
+     "candidate"
+    ],
+    "summary": "Speech Settings Update",
+    "description": "Speak faster / slower, change voice, be brief (TASKS 4.5): saved on the student, so every exam starts with them.",
+    "operationId": "speech_settings_update_api_candidate_voice_settings_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SpeechSettings-Input"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SpeechSettings-Output"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/candidate/voice/enrol": {
    "post": {
     "tags": [
@@ -2036,6 +2078,9 @@
      },
      "voice": {
       "$ref": "#/components/schemas/VoiceSetup"
+     },
+     "speech": {
+      "$ref": "#/components/schemas/SpeechSettings-Output"
      }
     },
     "type": "object",
@@ -2050,7 +2095,8 @@
      "submittedAt",
      "document",
      "chain",
-     "voice"
+     "voice",
+     "speech"
     ],
     "title": "CandidateSession"
    },
@@ -2262,6 +2308,21 @@
          },
          {
           "$ref": "#/components/schemas/SimpleAction"
+         },
+         {
+          "$ref": "#/components/schemas/GoToSentenceAction"
+         },
+         {
+          "$ref": "#/components/schemas/GoToParagraphAction"
+         },
+         {
+          "$ref": "#/components/schemas/GoToAction"
+         },
+         {
+          "$ref": "#/components/schemas/MoveSentenceAction"
+         },
+         {
+          "$ref": "#/components/schemas/SetVoiceAction"
          }
         ],
         "discriminator": {
@@ -2271,14 +2332,21 @@
           "check_unsure": "#/components/schemas/SimpleAction",
           "confirm": "#/components/schemas/SimpleAction",
           "delete": "#/components/schemas/DeleteAction",
+          "go_to": "#/components/schemas/GoToAction",
+          "go_to_paragraph": "#/components/schemas/GoToParagraphAction",
           "go_to_question": "#/components/schemas/GoToQuestionAction",
+          "go_to_sentence": "#/components/schemas/GoToSentenceAction",
           "help": "#/components/schemas/SimpleAction",
+          "insert_after_this": "#/components/schemas/SimpleAction",
+          "move_sentence": "#/components/schemas/MoveSentenceAction",
           "new_paragraph": "#/components/schemas/SimpleAction",
           "next_question": "#/components/schemas/SimpleAction",
           "previous_question": "#/components/schemas/SimpleAction",
           "read": "#/components/schemas/ReadAction",
+          "read_from_here": "#/components/schemas/SimpleAction",
           "read_question": "#/components/schemas/SimpleAction",
           "replace": "#/components/schemas/ReplaceAction",
+          "set_voice": "#/components/schemas/SetVoiceAction",
           "spell": "#/components/schemas/SpellAction",
           "submit": "#/components/schemas/SimpleAction",
           "time_left": "#/components/schemas/SimpleAction",
@@ -2660,6 +2728,65 @@
     ],
     "title": "FormulaResult"
    },
+   "GoToAction": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "action",
+      "title": "Type",
+      "default": "action"
+     },
+     "action": {
+      "type": "string",
+      "const": "go_to",
+      "title": "Action"
+     },
+     "place": {
+      "type": "string",
+      "enum": [
+       "start",
+       "end",
+       "next",
+       "previous"
+      ],
+      "title": "Place"
+     }
+    },
+    "type": "object",
+    "required": [
+     "type",
+     "action",
+     "place"
+    ],
+    "title": "GoToAction"
+   },
+   "GoToParagraphAction": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "action",
+      "title": "Type",
+      "default": "action"
+     },
+     "action": {
+      "type": "string",
+      "const": "go_to_paragraph",
+      "title": "Action"
+     },
+     "number": {
+      "type": "integer",
+      "exclusiveMinimum": 0.0,
+      "title": "Number"
+     }
+    },
+    "type": "object",
+    "required": [
+     "type",
+     "action",
+     "number"
+    ],
+    "title": "GoToParagraphAction"
+   },
    "GoToQuestionAction": {
     "properties": {
      "type": {
@@ -2686,6 +2813,47 @@
      "number"
     ],
     "title": "GoToQuestionAction"
+   },
+   "GoToSentenceAction": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "action",
+      "title": "Type",
+      "default": "action"
+     },
+     "action": {
+      "type": "string",
+      "const": "go_to_sentence",
+      "title": "Action"
+     },
+     "number": {
+      "type": "integer",
+      "exclusiveMinimum": 0.0,
+      "title": "Number"
+     },
+     "paragraph": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "exclusiveMinimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Paragraph"
+     }
+    },
+    "type": "object",
+    "required": [
+     "type",
+     "action",
+     "number",
+     "paragraph"
+    ],
+    "title": "GoToSentenceAction",
+    "description": "Sentence N of the current paragraph, or of paragraph `paragraph` when given."
    },
    "HTTPValidationError": {
     "properties": {
@@ -2772,7 +2940,8 @@
        "replace",
        "delete",
        "event",
-       "submit"
+       "submit",
+       "move"
       ],
       "title": "Op"
      },
@@ -2858,6 +3027,18 @@
        }
       ],
       "title": "Transcriptid"
+     },
+     "layoutHash": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Layouthash"
      }
     },
     "type": "object",
@@ -2895,7 +3076,8 @@
        "replace",
        "delete",
        "event",
-       "submit"
+       "submit",
+       "move"
       ],
       "title": "Op"
      },
@@ -2981,6 +3163,18 @@
        }
       ],
       "title": "Transcriptid"
+     },
+     "layoutHash": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Layouthash"
      }
     },
     "type": "object",
@@ -2996,7 +3190,8 @@
      "clientTime",
      "prevHash",
      "entryHash",
-     "transcriptId"
+     "transcriptId",
+     "layoutHash"
     ],
     "title": "LogEntry"
    },
@@ -3055,6 +3250,36 @@
      "description"
     ],
     "title": "ModelInfo"
+   },
+   "MoveSentenceAction": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "action",
+      "title": "Type",
+      "default": "action"
+     },
+     "action": {
+      "type": "string",
+      "const": "move_sentence",
+      "title": "Action"
+     },
+     "direction": {
+      "type": "string",
+      "enum": [
+       "up",
+       "down"
+      ],
+      "title": "Direction"
+     }
+    },
+    "type": "object",
+    "required": [
+     "type",
+     "action",
+     "direction"
+    ],
+    "title": "MoveSentenceAction"
    },
    "Ok": {
     "properties": {
@@ -4044,6 +4269,41 @@
     ],
     "title": "SessionReview"
    },
+   "SetVoiceAction": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "action",
+      "title": "Type",
+      "default": "action"
+     },
+     "action": {
+      "type": "string",
+      "const": "set_voice",
+      "title": "Action"
+     },
+     "change": {
+      "type": "string",
+      "enum": [
+       "faster",
+       "slower",
+       "reset_speed",
+       "next_voice",
+       "brief",
+       "normal",
+       "detailed"
+      ],
+      "title": "Change"
+     }
+    },
+    "type": "object",
+    "required": [
+     "type",
+     "action",
+     "change"
+    ],
+    "title": "SetVoiceAction"
+   },
    "SignupRequest": {
     "properties": {
      "name": {
@@ -4105,7 +4365,9 @@
        "help",
        "submit",
        "confirm",
-       "cancel"
+       "cancel",
+       "read_from_here",
+       "insert_after_this"
       ],
       "title": "Action"
      }
@@ -4153,6 +4415,69 @@
        "te-IN"
       ],
       "title": "Language"
+     },
+     "pace": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 2.0,
+        "minimum": 0.5
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pace"
+     },
+     "speaker": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "shubh",
+         "aditya",
+         "ritu",
+         "priya",
+         "neha",
+         "rahul",
+         "pooja",
+         "rohan",
+         "simran",
+         "kavya",
+         "amit",
+         "dev",
+         "ishita",
+         "shreya",
+         "ratan",
+         "varun",
+         "manan",
+         "sumit",
+         "roopa",
+         "kabir",
+         "aayan",
+         "ashutosh",
+         "advait",
+         "anand",
+         "tanya",
+         "tarun",
+         "sunny",
+         "mani",
+         "gokul",
+         "vijay",
+         "shruti",
+         "suhani",
+         "mohit",
+         "kavitha",
+         "rehan",
+         "soham",
+         "rupali"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Speaker"
      }
     },
     "type": "object",
@@ -4161,6 +4486,159 @@
      "language"
     ],
     "title": "SpeechRequest"
+   },
+   "SpeechSettings-Input": {
+    "properties": {
+     "pace": {
+      "type": "number",
+      "maximum": 2.0,
+      "minimum": 0.5,
+      "title": "Pace",
+      "default": 1.0
+     },
+     "speaker": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "shubh",
+         "aditya",
+         "ritu",
+         "priya",
+         "neha",
+         "rahul",
+         "pooja",
+         "rohan",
+         "simran",
+         "kavya",
+         "amit",
+         "dev",
+         "ishita",
+         "shreya",
+         "ratan",
+         "varun",
+         "manan",
+         "sumit",
+         "roopa",
+         "kabir",
+         "aayan",
+         "ashutosh",
+         "advait",
+         "anand",
+         "tanya",
+         "tarun",
+         "sunny",
+         "mani",
+         "gokul",
+         "vijay",
+         "shruti",
+         "suhani",
+         "mohit",
+         "kavitha",
+         "rehan",
+         "soham",
+         "rupali"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Speaker"
+     },
+     "verbosity": {
+      "type": "string",
+      "enum": [
+       "brief",
+       "normal",
+       "detailed"
+      ],
+      "title": "Verbosity",
+      "default": "normal"
+     }
+    },
+    "type": "object",
+    "title": "SpeechSettings",
+    "description": "How the exam speaks to this student (TASKS 4.5); saved on the student."
+   },
+   "SpeechSettings-Output": {
+    "properties": {
+     "pace": {
+      "type": "number",
+      "maximum": 2.0,
+      "minimum": 0.5,
+      "title": "Pace",
+      "default": 1.0
+     },
+     "speaker": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "shubh",
+         "aditya",
+         "ritu",
+         "priya",
+         "neha",
+         "rahul",
+         "pooja",
+         "rohan",
+         "simran",
+         "kavya",
+         "amit",
+         "dev",
+         "ishita",
+         "shreya",
+         "ratan",
+         "varun",
+         "manan",
+         "sumit",
+         "roopa",
+         "kabir",
+         "aayan",
+         "ashutosh",
+         "advait",
+         "anand",
+         "tanya",
+         "tarun",
+         "sunny",
+         "mani",
+         "gokul",
+         "vijay",
+         "shruti",
+         "suhani",
+         "mohit",
+         "kavitha",
+         "rehan",
+         "soham",
+         "rupali"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Speaker"
+     },
+     "verbosity": {
+      "type": "string",
+      "enum": [
+       "brief",
+       "normal",
+       "detailed"
+      ],
+      "title": "Verbosity",
+      "default": "normal"
+     }
+    },
+    "type": "object",
+    "required": [
+     "pace",
+     "speaker",
+     "verbosity"
+    ],
+    "title": "SpeechSettings",
+    "description": "How the exam speaks to this student (TASKS 4.5); saved on the student."
    },
    "SpellAction": {
     "properties": {
@@ -4623,6 +5101,16 @@
       "type": "array",
       "title": "Sentences"
      },
+     "layout": {
+      "type": "string",
+      "enum": [
+       "ok",
+       "modified",
+       "unchecked"
+      ],
+      "title": "Layout",
+      "default": "unchecked"
+     },
      "chainDivergesAt": {
       "anyOf": [
        {
@@ -4646,6 +5134,7 @@
      "serverChainIntact",
      "entries",
      "sentences",
+     "layout",
      "chainDivergesAt",
      "checkedAt"
     ],

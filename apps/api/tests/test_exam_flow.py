@@ -8,7 +8,7 @@ import pytest
 
 from lekhak_api.schemas import CommandRequest, SentenceText
 from lekhak_api.services.ai import Ai, closest_phrase, comes_from_speech, repair_latex
-from lekhak_api.services.hashing import GENESIS_HASH, compute_entry_hash, hash_text, sha256_hex
+from lekhak_api.services.hashing import GENESIS_HASH, compute_entry_hash, hash_layout, hash_text, sha256_hex
 from tests.conftest import FakeSarvam
 
 RULES = {
@@ -97,7 +97,9 @@ def chain_for(
         chain.append(entry)
 
     push(op="session_start", sentenceId=None, textHash=None, audioHash=None, source="system", detail=None)
+    so_far: dict[str, str] = {}
     for sentence_id, text in sentences.items():
+        so_far[sentence_id] = text
         push(
             op="insert",
             sentenceId=sentence_id,
@@ -105,6 +107,7 @@ def chain_for(
             audioHash=audio_hash,
             source=source,
             detail=None,
+            layoutHash=hash_layout(document_for(session_id, so_far)),
             **({"transcriptId": transcript_id} if transcript_id else {}),
         )
     return chain
@@ -323,9 +326,22 @@ async def test_speech_is_cached(client: httpx.AsyncClient, sarvam: FakeSarvam):
     body = {"text": "Question one.", "language": "en-IN"}
     first = await client.post("/api/speech", json=body)
     second = await client.post("/api/speech", json=body)
-    assert first.content == second.content == b"mp3-bytes"
+    assert first.content == second.content == b"mp3:1.0:shubh:Question one."
     assert first.headers["content-type"] == "audio/mpeg"
-    assert sarvam.calls.count("tts") == 1
+    assert sarvam.calls.count("tts:1.0:shubh") == 1
+
+
+async def test_speech_cache_keeps_each_pace_and_voice_apart(client: httpx.AsyncClient, sarvam: FakeSarvam):
+    """TASKS 4.5: a faster pace or another voice must never be served the cached normal-speed audio."""
+    text = {"text": "Paragraph two, sentence three of four.", "language": "en-IN"}
+    normal = (await client.post("/api/speech", json=text)).content
+    faster = (await client.post("/api/speech", json={**text, "pace": 1.5})).content
+    priya = (await client.post("/api/speech", json={**text, "pace": 1.5, "speaker": "priya"})).content
+    again = (await client.post("/api/speech", json={**text, "pace": 1.5, "speaker": "priya"})).content
+    assert len({normal, faster, priya}) == 3 and again == priya
+    assert sarvam.calls == ["tts:1.0:shubh", "tts:1.5:shubh", "tts:1.5:priya"]
+    assert (await client.post("/api/speech", json={**text, "pace": 3})).status_code == 400
+    assert (await client.post("/api/speech", json={**text, "speaker": "anushka"})).status_code == 400
 
 
 async def test_scanned_paper_import_runs_in_the_background(new_client, sarvam: FakeSarvam):

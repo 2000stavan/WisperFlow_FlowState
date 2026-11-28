@@ -35,7 +35,7 @@ function edit(state: EditorState, command: string): EditorState {
 }
 
 test('commands parse to the EditAction contract, in English and Hindi', () => {
-  assert.deepEqual(parseCommand('Delete that.'), { type: 'action', action: 'delete', target: { kind: 'sentence', ref: 'last' } });
+  assert.deepEqual(parseCommand('Delete that.'), { type: 'action', action: 'delete', target: { kind: 'sentence', ref: 'this' } });
   assert.deepEqual(parseCommand('Replace Akbar with Aurangzeb.'), { type: 'action', action: 'replace', find: 'Akbar', replaceWith: 'Aurangzeb' });
   assert.deepEqual(parseCommand('spell A K B A R'), { type: 'action', action: 'spell', letters: 'AKBAR' });
   assert.deepEqual(parseCommand('Formula x squared plus two x equals zero'), { type: 'action', action: 'write_formula', spoken: 'x squared plus two x equals zero' });

@@ -115,12 +115,57 @@ class GoToQuestionAction(_Action):
 class SimpleAction(_Action):
     action: Literal[
         "new_paragraph", "undo", "read_question", "next_question", "previous_question", "where_am_i",
-        "time_left", "check_unsure", "help", "submit", "confirm", "cancel",
+        "time_left", "check_unsure", "help", "submit", "confirm", "cancel", "read_from_here", "insert_after_this",
     ]  # fmt: skip
 
 
+# ── Phase 4: the cursor ──
+
+Place = Literal["start", "end", "next", "previous"]
+VoiceChange = Literal["faster", "slower", "reset_speed", "next_voice", "brief", "normal", "detailed"]
+
+
+class GoToSentenceAction(_Action):
+    """Sentence N of the current paragraph, or of paragraph `paragraph` when given."""
+
+    action: Literal["go_to_sentence"]
+    number: Annotated[int, Field(gt=0)]
+    paragraph: Annotated[int, Field(gt=0)] | None = None
+
+
+class GoToParagraphAction(_Action):
+    action: Literal["go_to_paragraph"]
+    number: Annotated[int, Field(gt=0)]
+
+
+class GoToAction(_Action):
+    action: Literal["go_to"]
+    place: Place
+
+
+class MoveSentenceAction(_Action):
+    action: Literal["move_sentence"]
+    direction: Literal["up", "down"]
+
+
+class SetVoiceAction(_Action):
+    action: Literal["set_voice"]
+    change: VoiceChange
+
+
 EditAction = Annotated[
-    DeleteAction | ReplaceAction | SpellAction | FormulaAction | ReadAction | GoToQuestionAction | SimpleAction,
+    DeleteAction
+    | ReplaceAction
+    | SpellAction
+    | FormulaAction
+    | ReadAction
+    | GoToQuestionAction
+    | SimpleAction
+    | GoToSentenceAction
+    | GoToParagraphAction
+    | GoToAction
+    | MoveSentenceAction
+    | SetVoiceAction,
     Field(discriminator="action"),
 ]
 
@@ -175,7 +220,8 @@ class QuestionPaper(Model):
 
 # ── Integrity log (contract 4) ────────────────────────────
 
-LogOp = Literal["session_start", "insert", "replace", "delete", "event", "submit"]
+#: `move` (Phase 4): order or paragraphs changed with no change of text; its layoutHash has the new structure.
+LogOp = Literal["session_start", "insert", "replace", "delete", "event", "submit", "move"]
 
 
 class LogEntry(Model):
@@ -192,6 +238,8 @@ class LogEntry(Model):
     entry_hash: Hash
     #: The server's transcript behind this change (TASKS 2.2); absent for typed edits.
     transcript_id: Annotated[str, StringConstraints(max_length=64)] | None = None
+    #: The answer's structure after this change (hash_layout); required on changes since Phase 4.
+    layout_hash: Hash | None = None
 
 
 class WitnessReceipt(Model):
@@ -243,6 +291,8 @@ class VerifyResult(Model):
     server_chain_intact: bool
     entries: int
     sentences: list[SentenceVerdict]
+    #: Submitted order of sentences and paragraphs vs the witnessed one; unchecked for chains from before Phase 4.
+    layout: Literal["ok", "modified", "unchecked"] = "unchecked"
     chain_diverges_at: int | None
     checked_at: str
 
@@ -409,6 +459,26 @@ class CandidateStudent(Model):
 VoiceConsent = Literal["accepted", "declined"]
 
 
+#: Sarvam bulbul:v3 voices, checked against the live API (28 Nov 2026). Same list as TTS_SPEAKERS in the contracts.
+TTS_SPEAKERS = (
+    "shubh", "aditya", "ritu", "priya", "neha", "rahul", "pooja", "rohan", "simran", "kavya", "amit", "dev", "ishita",
+    "shreya", "ratan", "varun", "manan", "sumit", "roopa", "kabir", "aayan", "ashutosh", "advait", "anand", "tanya",
+    "tarun", "sunny", "mani", "gokul", "vijay", "shruti", "suhani", "mohit", "kavitha", "rehan", "soham", "rupali",
+)  # fmt: skip
+TtsSpeaker = Literal[TTS_SPEAKERS]  # type: ignore[valid-type]
+#: Sarvam's allowed pace range for bulbul:v3.
+Pace = Annotated[float, Field(ge=0.5, le=2.0)]
+
+
+class SpeechSettings(Model):
+    """How the exam speaks to this student (TASKS 4.5); saved on the student."""
+
+    pace: Pace = 1.0
+    #: None: the server's default voice.
+    speaker: TtsSpeaker | None = None  # type: ignore[valid-type]
+    verbosity: Literal["brief", "normal", "detailed"] = "normal"
+
+
 class VoiceSetup(Model):
     """What the exam page needs to run the consent screen and the enrolment recording."""
 
@@ -441,6 +511,7 @@ class CandidateSession(Model):
     document: AnswerDocument | None
     chain: list[WitnessRecord]
     voice: VoiceSetup
+    speech: SpeechSettings
 
 
 class CandidateStatus(Model):
@@ -584,6 +655,8 @@ class CleanupResult(Model):
 class SpeechRequest(Model):
     text: Annotated[str, StringConstraints(min_length=1, max_length=2500)]
     language: Language
+    pace: Pace | None = None
+    speaker: TtsSpeaker | None = None  # type: ignore[valid-type]
 
 
 class Ok(Model):

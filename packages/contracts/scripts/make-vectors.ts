@@ -10,7 +10,9 @@ import {
   GENESIS_HASH,
   canonicalJson,
   computeEntryHash,
+  hashLayout,
   hashText,
+  layoutOf,
   normalizeText,
   sealEntry,
   sha256Hex,
@@ -56,6 +58,26 @@ async function main() {
     }),
   );
 
+  // Phase 4: answer structures. Question numbers sort as strings ("10" before "2"); empty paragraphs and
+  // empty answers are left out; only ids count, never text.
+  const sentence = (id: string) => ({ id, text: `text of ${id}`, kind: 'text' as const, source: 'voice' as const, audioId: null });
+  const answer = (number: number, paragraphs: string[][]) => ({
+    questionId: `q${number}`,
+    number,
+    paragraphs: paragraphs.map((ids, i) => ({ id: `q${number}-p${i + 1}`, sentences: ids.map(sentence) })),
+  });
+  const layoutDocs = [
+    { answers: [] },
+    { answers: [answer(1, [['q1-s1', 'q1-s2', 'q1-s3']]), answer(2, [[]])] },
+    { answers: [answer(1, [['q1-s1', 'q1-s2', 'q1-s3', 'q1-s4']])] },
+    { answers: [answer(1, [['q1-s1', 'q1-s2', 'q1-s4', 'q1-s3']])] },
+    { answers: [answer(1, [['q1-s1', 'q1-s2'], [], ['q1-s4', 'q1-s3']]), answer(10, [['q10-s1']]), answer(2, [['q2-s2', 'q2-s1']])] },
+  ];
+  const layouts = await Promise.all(
+    layoutDocs.map(async (document) => ({ document, canonical: canonicalJson(layoutOf(document)), hash: await hashLayout(document) })),
+  );
+  const L = layouts.map((l) => l.hash);
+
   const sessionId = '6dc6ffe8-9757-40b3-b628-cd9f100fa81e';
   const bodies: Array<Omit<LogEntryBody, 'seq' | 'prevHash' | 'sessionId'>> = [
     { op: 'session_start', sentenceId: null, textHash: null, audioHash: null, source: 'system', detail: null, clientTime: '2026-11-28T10:00:00.000Z' },
@@ -68,6 +90,12 @@ async function main() {
     { op: 'insert', sentenceId: 'q2-s2', textHash: texts[12]!.hash, audioHash: 'c'.repeat(64), source: 'voice', detail: null, clientTime: '2026-11-28T10:03:30.000Z', transcriptId: 't-3f9c2a7b1e' },
     { op: 'insert', sentenceId: 'q2-s3', textHash: texts[11]!.hash, audioHash: 'd'.repeat(64), source: 'command', detail: 'formula', clientTime: '2026-11-28T10:03:40.000Z', transcriptId: 'भोजन-"id"' },
     { op: 'submit', sentenceId: null, textHash: null, audioHash: null, source: 'system', detail: 'time_up', clientTime: '2026-11-28T10:04:00.000Z' },
+    // From Phase 4: entries that carry the answer's structure (included in the fingerprint), and moves.
+    // Appended after the older entries, so every earlier fingerprint stays exactly the same.
+    { op: 'insert', sentenceId: 'q1-s4', textHash: texts[0]!.hash, audioHash: 'e'.repeat(64), source: 'voice', detail: null, clientTime: '2026-11-28T10:05:00.000Z', transcriptId: 't-77aa', layoutHash: L[2] },
+    { op: 'move', sentenceId: 'q1-s4', textHash: null, audioHash: 'f'.repeat(64), source: 'command', detail: 'move_up', clientTime: '2026-11-28T10:05:10.000Z', transcriptId: 't-77ab', layoutHash: L[3] },
+    { op: 'move', sentenceId: null, textHash: null, audioHash: null, source: 'command', detail: 'new_paragraph', clientTime: '2026-11-28T10:05:20.000Z', layoutHash: L[4] },
+    { op: 'delete', sentenceId: 'q1-s4', textHash: null, audioHash: null, source: 'keyboard', detail: null, clientTime: '2026-11-28T10:05:30.000Z', layoutHash: L[1] },
   ];
   const chain: LogEntry[] = [];
   for (const [seq, body] of bodies.entries()) {
@@ -82,7 +110,7 @@ async function main() {
     },
   );
 
-  const out = { generatedBy: 'packages/contracts/scripts/make-vectors.ts', texts, canonical, chain, bodyHashes, braille };
+  const out = { generatedBy: 'packages/contracts/scripts/make-vectors.ts', texts, canonical, chain, bodyHashes, braille, layouts };
   writeFileSync(new URL('../test-vectors.json', import.meta.url), `${JSON.stringify(out, null, 2)}\n`);
   console.log(`wrote ${texts.length} texts, ${canonical.length} JSON values, ${chain.length} log entries, ${braille.length} Braille samples`);
 }

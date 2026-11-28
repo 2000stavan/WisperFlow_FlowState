@@ -97,6 +97,7 @@ export function Review() {
   const problems = verify?.sentences.filter((s) => s.status !== 'ok') ?? [];
   const changed = problems.filter((p) => p.status !== 'unattested');
   const unheard = problems.filter((p) => p.status === 'unattested');
+  const reordered = verify?.layout === 'modified';
   const voiceFlagged = verify?.sentences.filter((s) => s.voice?.speaker === 'check' || s.voice?.recording === 'suspected') ?? [];
   const vp = review.voiceProfile;
   const voiceLine =
@@ -147,14 +148,23 @@ export function Review() {
         </div>
       ) : (
         <div className="banner banner-bad" role="alert">
-          <strong>{changed.length ? 'Does not match the server copy.' : 'Has words the server never heard.'}</strong>{' '}
+          <strong>
+            {changed.length || reordered ? 'Does not match the server copy.' : 'Has words the server never heard.'}
+          </strong>{' '}
+          {reordered &&
+            'The order of sentences or paragraphs is not the order the server witnessed: sentences were moved after they were written, outside the exam. '}
           {changed.length > 0 &&
             `${changed.length} ${changed.length === 1 ? 'sentence differs' : 'sentences differ'} from what was witnessed${verify?.chainDivergesAt != null ? `; the device’s log differs from entry ${verify.chainDivergesAt}` : ''}. `}
           {unheard.length > 0 &&
             `${unheard.length} ${unheard.length === 1 ? 'sentence has' : 'sentences have'} words that are not in anything the server transcribed from the student's audio${unheard.some((u) => u.origin === 'typed') ? ' (or were typed where typing is not allowed)' : ''}. `}
-          Highlighted in red below.
+          {problems.length > 0 && 'Highlighted in red below.'}
           {!verify?.serverChainIntact && ' The server log itself failed its check.'}
         </div>
+      )}
+      {review.document && verify?.layout === 'unchecked' && (
+        <p className="small muted no-print">
+          Sentence order was not witnessed for this answer (it was written before order checks existed), so only each sentence's words are checked.
+        </p>
       )}
 
       {voiceFlagged.length > 0 && (
