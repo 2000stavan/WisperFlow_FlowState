@@ -521,3 +521,67 @@ class Ai:
             3000,
         )
         return result.text
+
+
+class _Point(BaseModel):
+    point: str
+    marks: float
+
+
+class _Mark(BaseModel):
+    points: list[_Point]
+    reason: str
+
+
+async def suggest_mark(sarvam, question: str, out_of: float, rubric: str, answer: str) -> tuple[float, str]:
+    """A suggested mark with reasons, for the teacher to accept or change (TASKS 7.6). Never shown to students.
+
+    The model lists each point of the scheme the answer earns, with its marks, and the code adds them up:
+    asked for a single number, it often wrote a total that disagreed with its own reason (seen live).
+    """
+    if not answer.strip():
+        return 0.0, "No answer."
+    point = {
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["point", "marks"],
+        "properties": {"point": {"type": "string"}, "marks": {"type": "number"}},
+    }
+    for _ in range(2):  # an empty reply (no points, no reason) was seen live; one retry
+        result = await _ask_mark(sarvam, point, question, out_of, rubric, answer)
+        if result.points or result.reason.strip():
+            break
+    total = sum(max(p.marks, 0.0) for p in result.points)
+    marks = min(round(total * 2) / 2, out_of)
+    earned = "; ".join(f"{p.point} ({p.marks:g})" for p in result.points if p.marks > 0)
+    reason = result.reason.strip() + (f" Credit: {earned}." if earned else "")
+    return marks, reason[:1000]
+
+
+async def _ask_mark(sarvam, point: dict, question: str, out_of: float, rubric: str, answer: str) -> _Mark:
+    return await sarvam.chat_json(
+        "suggest_mark",
+        {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["points", "reason"],
+            "properties": {"points": {"type": "array", "items": point}, "reason": {"type": "string"}},
+        },
+        [
+            {
+                "role": "system",
+                "content": "You help a teacher mark an exam answer. Follow the teacher's marking scheme exactly. The answer was "
+                "dictated by a student with a disability and transcribed by speech recognition: ignore spelling, punctuation and "
+                'obvious mishearings; judge the content. In "points", list each point of the scheme the answer earns credit for, '
+                'with the marks for that point (steps of 0.5); leave out points it misses. "reason" is one or two sentences for '
+                "the teacher: what the answer covers and what it misses. The teacher decides; you only suggest.",
+            },
+            {
+                "role": "user",
+                "content": f"Question ({out_of:g} marks): {question}\nMarking scheme: {rubric or '(none given: use the question)'}\n"
+                f"Answer:\n{answer}",
+            },
+        ],
+        _Mark,
+        700,
+    )

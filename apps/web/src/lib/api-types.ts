@@ -381,6 +381,147 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/teacher/exams/{exam_id}/rubric": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Rubric
+         * @description The marking scheme per question, used by the AI marking assistant (TASKS 7.6).
+         */
+        put: operations["set_rubric_api_teacher_exams__exam_id__rubric_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/teacher/exams/{exam_id}/announcements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Announcements */
+        get: operations["list_announcements_api_teacher_exams__exam_id__announcements_get"];
+        put?: never;
+        /**
+         * Announce
+         * @description Spoken to every candidate in the exam within a few seconds (TASKS 7.2).
+         */
+        post: operations["announce_api_teacher_exams__exam_id__announcements_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/teacher/sessions/{session_id}/timer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Candidate Timer
+         * @description Pause, resume or extend one candidate's time (TASKS 7.1). The candidate's page logs it in the chain.
+         */
+        post: operations["change_candidate_timer_api_teacher_sessions__session_id__timer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/teacher/students/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Students
+         * @description Roster from CSV (TASKS 7.3). Without commit, only a preview; with it, adds the rows marked new.
+         */
+        post: operations["import_students_api_teacher_students_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/teacher/exams/{exam_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Results
+         * @description Everything for the exam office (TASKS 7.4): answer sheets (HTML, print to PDF), Braille, and a summary CSV.
+         */
+        get: operations["export_results_api_teacher_exams__exam_id__export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/teacher/sessions/{session_id}/marking/suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suggest Marks
+         * @description AI-suggested marks with reasons, from the teacher's scheme (TASKS 7.6). Teacher-only; nothing is saved.
+         */
+        post: operations["suggest_marks_api_teacher_sessions__session_id__marking_suggest_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/teacher/sessions/{session_id}/marks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Marks
+         * @description The marks the teacher decided (accepted or edited); kept with what the AI had suggested.
+         */
+        put: operations["save_marks_api_teacher_sessions__session_id__marks_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/teacher/exams/{exam_id}/status": {
         parameters: {
             query?: never;
@@ -671,6 +812,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/candidate/pulse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pulse
+         * @description Polled by the exam page: the clock (paused or extended by the invigilator) and new announcements.
+         */
+        get: operations["pulse_api_candidate_pulse_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/candidate/stt": {
         parameters: {
             query?: never;
@@ -766,6 +927,20 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Announcement */
+        Announcement: {
+            /** Id */
+            id: number;
+            /** Text */
+            text: string;
+            /** Createdat */
+            createdAt: string;
+        };
+        /** AnnouncementInput */
+        AnnouncementInput: {
+            /** Text */
+            text: string;
+        };
         /** AnswerDocument */
         "AnswerDocument-Input": {
             /** Sessionid */
@@ -861,6 +1036,11 @@ export interface components {
             serverTime: string;
             /** Submittedat */
             submittedAt: string | null;
+            /**
+             * Paused
+             * @default false
+             */
+            paused: boolean;
             document: components["schemas"]["AnswerDocument-Output"] | null;
             /** Chain */
             chain: components["schemas"]["WitnessRecord"][];
@@ -880,6 +1060,13 @@ export interface components {
              * @enum {string}
              */
             state: "writing" | "submitted" | "time_over";
+            /**
+             * Paused
+             * @default false
+             */
+            paused: boolean;
+            /** Submittedby */
+            submittedBy: string | null;
             /** Questionsanswered */
             questionsAnswered: number;
             /** Words */
@@ -1012,6 +1199,11 @@ export interface components {
             /** Submitted */
             submitted: number;
             paper: components["schemas"]["QuestionPaper"];
+            /**
+             * Rubric
+             * @default []
+             */
+            rubric: components["schemas"]["RubricItem"][];
         };
         /** ExamInput */
         ExamInput: {
@@ -1242,6 +1434,41 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** MarkInput */
+        MarkInput: {
+            /** Number */
+            number: number;
+            /** Marks */
+            marks: number;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /** Suggested */
+            suggested?: number | null;
+        };
+        /** MarkSuggestion */
+        MarkSuggestion: {
+            /** Number */
+            number: number;
+            /** Marks */
+            marks: number;
+            /** Outof */
+            outOf: number;
+            /** Reason */
+            reason: string;
+        };
+        /** MarkingSuggestions */
+        MarkingSuggestions: {
+            /** Suggestions */
+            suggestions: components["schemas"]["MarkSuggestion"][];
+        };
+        /** MarksInput */
+        MarksInput: {
+            /** Marks */
+            marks: components["schemas"]["MarkInput"][];
+        };
         /** ModelInfo */
         ModelInfo: {
             /**
@@ -1378,6 +1605,24 @@ export interface components {
             /** Publickey */
             publicKey: string;
         };
+        /**
+         * Pulse
+         * @description What the exam page asks for every few seconds: the clock, a pause, and new announcements.
+         */
+        Pulse: {
+            /** Servertime */
+            serverTime: string;
+            /** Deadline */
+            deadline: string;
+            /** Paused */
+            paused: boolean;
+            /** Submittedat */
+            submittedAt: string | null;
+            /** Examstatus */
+            examStatus: string;
+            /** Announcements */
+            announcements: components["schemas"]["Announcement"][];
+        };
         /** Question */
         Question: {
             /** Id */
@@ -1448,6 +1693,22 @@ export interface components {
              */
             terms: string[];
         };
+        /** QuestionMark */
+        QuestionMark: {
+            /** Number */
+            number: number;
+            /** Marks */
+            marks: number;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /** Suggested */
+            suggested: number | null;
+            /** Outof */
+            outOf: number;
+        };
         /** QuestionPaper */
         QuestionPaper: {
             /** Id */
@@ -1500,6 +1761,55 @@ export interface components {
             /** Title */
             title: string;
             rules: components["schemas"]["ExamRules"];
+        };
+        /** RosterImport */
+        RosterImport: {
+            /** Rows */
+            rows: components["schemas"]["RosterRow"][];
+            /** Created */
+            created: number;
+        };
+        /** RosterImportRequest */
+        RosterImportRequest: {
+            /** Csv */
+            csv: string;
+            /**
+             * Commit
+             * @default false
+             */
+            commit: boolean;
+        };
+        /** RosterRow */
+        RosterRow: {
+            /** Line */
+            line: number;
+            /** Name */
+            name: string;
+            /** Rollnumber */
+            rollNumber: string;
+            /** Language */
+            language: string;
+            /** Needs */
+            needs: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "exists" | "error";
+            /** Error */
+            error: string | null;
+        };
+        /** RubricInput */
+        RubricInput: {
+            /** Questions */
+            questions: components["schemas"]["RubricItem"][];
+        };
+        /** RubricItem */
+        RubricItem: {
+            /** Number */
+            number: number;
+            /** Rubric */
+            rubric: string;
         };
         /** RulesProfile */
         RulesProfile: {
@@ -1671,6 +1981,28 @@ export interface components {
             audio: components["schemas"]["AudioInfo"][];
             voiceProfile: components["schemas"]["VoiceProfile"];
             sealed: components["schemas"]["SealedSubmission"] | null;
+            /**
+             * Paused
+             * @default false
+             */
+            paused: boolean;
+            /** Submittedby */
+            submittedBy: string | null;
+            /**
+             * Timerlog
+             * @default []
+             */
+            timerLog: components["schemas"]["TimerEvent"][];
+            /**
+             * Marks
+             * @default []
+             */
+            marks: components["schemas"]["QuestionMark"][];
+            /**
+             * Rubric
+             * @default []
+             */
+            rubric: components["schemas"]["RubricItem"][];
         };
         /** SetVoiceAction */
         SetVoiceAction: {
@@ -1908,6 +2240,28 @@ export interface components {
             email: string;
             /** School */
             school: string | null;
+        };
+        /** TimerChange */
+        TimerChange: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "pause" | "resume" | "extend";
+            /** Minutes */
+            minutes?: number | null;
+        };
+        /** TimerEvent */
+        TimerEvent: {
+            /** At */
+            at: string;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "pause" | "resume" | "extend";
+            /** Minutes */
+            minutes: number | null;
         };
         /** TranscriptWord */
         TranscriptWord: {
@@ -2892,6 +3246,272 @@ export interface operations {
             };
         };
     };
+    set_rubric_api_teacher_exams__exam_id__rubric_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RubricInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RubricItem"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_announcements_api_teacher_exams__exam_id__announcements_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Announcement"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    announce_api_teacher_exams__exam_id__announcements_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnouncementInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Announcement"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_candidate_timer_api_teacher_sessions__session_id__timer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimerChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_students_api_teacher_students_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RosterImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RosterImport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_results_api_teacher_exams__exam_id__export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suggest_marks_api_teacher_sessions__session_id__marking_suggest_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkingSuggestions"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_marks_api_teacher_sessions__session_id__marks_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarksInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionMark"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     set_exam_status_api_teacher_exams__exam_id__status_post: {
         parameters: {
             query?: never;
@@ -3348,6 +3968,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SubmitResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pulse_api_candidate_pulse_get: {
+        parameters: {
+            query?: {
+                after?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Pulse"];
                 };
             };
             /** @description Validation Error */

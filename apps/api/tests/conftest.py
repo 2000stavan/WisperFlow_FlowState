@@ -53,7 +53,14 @@ class FakeSarvam:
 @pytest.fixture
 def settings(tmp_path) -> Settings:
     """Isolated settings: temp data directory, no .env, so tests never touch real data or keys."""
-    return Settings(data_dir=tmp_path, sarvam_api_key=None, _env_file=None, web_dist=tmp_path / "no-web", ml_models="")
+    return Settings(
+        data_dir=tmp_path,
+        sarvam_api_key=None,
+        _env_file=None,
+        web_dist=tmp_path / "no-web",
+        ml_models="",
+        auto_submit_seconds=0,
+    )
 
 
 @asynccontextmanager

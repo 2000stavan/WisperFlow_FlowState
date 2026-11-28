@@ -1102,6 +1102,396 @@
     }
    }
   },
+  "/api/teacher/exams/{exam_id}/rubric": {
+   "put": {
+    "tags": [
+     "teacher"
+    ],
+    "summary": "Set Rubric",
+    "description": "The marking scheme per question, used by the AI marking assistant (TASKS 7.6).",
+    "operationId": "set_rubric_api_teacher_exams__exam_id__rubric_put",
+    "parameters": [
+     {
+      "name": "exam_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Exam Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RubricInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/RubricItem"
+         },
+         "title": "Response Set Rubric Api Teacher Exams  Exam Id  Rubric Put"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/teacher/exams/{exam_id}/announcements": {
+   "post": {
+    "tags": [
+     "teacher"
+    ],
+    "summary": "Announce",
+    "description": "Spoken to every candidate in the exam within a few seconds (TASKS 7.2).",
+    "operationId": "announce_api_teacher_exams__exam_id__announcements_post",
+    "parameters": [
+     {
+      "name": "exam_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Exam Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AnnouncementInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Announcement"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "teacher"
+    ],
+    "summary": "List Announcements",
+    "operationId": "list_announcements_api_teacher_exams__exam_id__announcements_get",
+    "parameters": [
+     {
+      "name": "exam_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Exam Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Announcement"
+         },
+         "title": "Response List Announcements Api Teacher Exams  Exam Id  Announcements Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/teacher/sessions/{session_id}/timer": {
+   "post": {
+    "tags": [
+     "teacher"
+    ],
+    "summary": "Change Candidate Timer",
+    "description": "Pause, resume or extend one candidate's time (TASKS 7.1). The candidate's page logs it in the chain.",
+    "operationId": "change_candidate_timer_api_teacher_sessions__session_id__timer_post",
+    "parameters": [
+     {
+      "name": "session_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Session Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TimerChange"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CandidateStatus"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/teacher/students/import": {
+   "post": {
+    "tags": [
+     "teacher"
+    ],
+    "summary": "Import Students",
+    "description": "Roster from CSV (TASKS 7.3). Without commit, only a preview; with it, adds the rows marked new.",
+    "operationId": "import_students_api_teacher_students_import_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RosterImportRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RosterImport"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/teacher/exams/{exam_id}/export": {
+   "get": {
+    "tags": [
+     "teacher"
+    ],
+    "summary": "Export Results",
+    "description": "Everything for the exam office (TASKS 7.4): answer sheets (HTML, print to PDF), Braille, and a summary CSV.",
+    "operationId": "export_results_api_teacher_exams__exam_id__export_get",
+    "parameters": [
+     {
+      "name": "exam_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Exam Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/teacher/sessions/{session_id}/marking/suggest": {
+   "post": {
+    "tags": [
+     "teacher"
+    ],
+    "summary": "Suggest Marks",
+    "description": "AI-suggested marks with reasons, from the teacher's scheme (TASKS 7.6). Teacher-only; nothing is saved.",
+    "operationId": "suggest_marks_api_teacher_sessions__session_id__marking_suggest_post",
+    "parameters": [
+     {
+      "name": "session_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Session Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MarkingSuggestions"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/teacher/sessions/{session_id}/marks": {
+   "put": {
+    "tags": [
+     "teacher"
+    ],
+    "summary": "Save Marks",
+    "description": "The marks the teacher decided (accepted or edited); kept with what the AI had suggested.",
+    "operationId": "save_marks_api_teacher_sessions__session_id__marks_put",
+    "parameters": [
+     {
+      "name": "session_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Session Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MarksInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/QuestionMark"
+         },
+         "title": "Response Save Marks Api Teacher Sessions  Session Id  Marks Put"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/teacher/exams/{exam_id}/status": {
    "post": {
     "tags": [
@@ -1705,6 +2095,50 @@
     }
    }
   },
+  "/api/candidate/pulse": {
+   "get": {
+    "tags": [
+     "candidate"
+    ],
+    "summary": "Pulse",
+    "description": "Polled by the exam page: the clock (paused or extended by the invigilator) and new announcements.",
+    "operationId": "pulse_api_candidate_pulse_get",
+    "parameters": [
+     {
+      "name": "after",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "default": 0,
+       "title": "After"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Pulse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/candidate/stt": {
    "post": {
     "tags": [
@@ -1933,6 +2367,44 @@
  },
  "components": {
   "schemas": {
+   "Announcement": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "text": {
+      "type": "string",
+      "title": "Text"
+     },
+     "createdAt": {
+      "type": "string",
+      "title": "Createdat"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "text",
+     "createdAt"
+    ],
+    "title": "Announcement"
+   },
+   "AnnouncementInput": {
+    "properties": {
+     "text": {
+      "type": "string",
+      "maxLength": 500,
+      "minLength": 1,
+      "title": "Text"
+     }
+    },
+    "type": "object",
+    "required": [
+     "text"
+    ],
+    "title": "AnnouncementInput"
+   },
    "AnswerDocument-Input": {
     "properties": {
      "sessionId": {
@@ -2172,6 +2644,11 @@
       ],
       "title": "Submittedat"
      },
+     "paused": {
+      "type": "boolean",
+      "title": "Paused",
+      "default": false
+     },
      "document": {
       "anyOf": [
        {
@@ -2206,6 +2683,7 @@
      "deadline",
      "serverTime",
      "submittedAt",
+     "paused",
      "document",
      "chain",
      "voice",
@@ -2235,6 +2713,22 @@
        "time_over"
       ],
       "title": "State"
+     },
+     "paused": {
+      "type": "boolean",
+      "title": "Paused",
+      "default": false
+     },
+     "submittedBy": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Submittedby"
      },
      "questionsAnswered": {
       "type": "integer",
@@ -2293,6 +2787,8 @@
      "studentName",
      "rollNumber",
      "state",
+     "paused",
+     "submittedBy",
      "questionsAnswered",
      "words",
      "entries",
@@ -2680,6 +3176,14 @@
      },
      "paper": {
       "$ref": "#/components/schemas/QuestionPaper"
+     },
+     "rubric": {
+      "items": {
+       "$ref": "#/components/schemas/RubricItem"
+      },
+      "type": "array",
+      "title": "Rubric",
+      "default": []
      }
     },
     "type": "object",
@@ -2694,7 +3198,8 @@
      "createdAt",
      "candidates",
      "submitted",
-     "paper"
+     "paper",
+     "rubric"
     ],
     "title": "ExamDetail"
    },
@@ -3327,6 +3832,104 @@
     ],
     "title": "LoginRequest"
    },
+   "MarkInput": {
+    "properties": {
+     "number": {
+      "type": "integer",
+      "exclusiveMinimum": 0.0,
+      "title": "Number"
+     },
+     "marks": {
+      "type": "number",
+      "minimum": 0.0,
+      "title": "Marks"
+     },
+     "reason": {
+      "type": "string",
+      "maxLength": 1000,
+      "title": "Reason",
+      "default": ""
+     },
+     "suggested": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Suggested"
+     }
+    },
+    "type": "object",
+    "required": [
+     "number",
+     "marks"
+    ],
+    "title": "MarkInput"
+   },
+   "MarkSuggestion": {
+    "properties": {
+     "number": {
+      "type": "integer",
+      "title": "Number"
+     },
+     "marks": {
+      "type": "number",
+      "title": "Marks"
+     },
+     "outOf": {
+      "type": "number",
+      "title": "Outof"
+     },
+     "reason": {
+      "type": "string",
+      "title": "Reason"
+     }
+    },
+    "type": "object",
+    "required": [
+     "number",
+     "marks",
+     "outOf",
+     "reason"
+    ],
+    "title": "MarkSuggestion"
+   },
+   "MarkingSuggestions": {
+    "properties": {
+     "suggestions": {
+      "items": {
+       "$ref": "#/components/schemas/MarkSuggestion"
+      },
+      "type": "array",
+      "title": "Suggestions"
+     }
+    },
+    "type": "object",
+    "required": [
+     "suggestions"
+    ],
+    "title": "MarkingSuggestions"
+   },
+   "MarksInput": {
+    "properties": {
+     "marks": {
+      "items": {
+       "$ref": "#/components/schemas/MarkInput"
+      },
+      "type": "array",
+      "maxItems": 100,
+      "title": "Marks"
+     }
+    },
+    "type": "object",
+    "required": [
+     "marks"
+    ],
+    "title": "MarksInput"
+   },
    "ModelInfo": {
     "properties": {
      "status": {
@@ -3661,6 +4264,55 @@
     ],
     "title": "PublicKey"
    },
+   "Pulse": {
+    "properties": {
+     "serverTime": {
+      "type": "string",
+      "title": "Servertime"
+     },
+     "deadline": {
+      "type": "string",
+      "title": "Deadline"
+     },
+     "paused": {
+      "type": "boolean",
+      "title": "Paused"
+     },
+     "submittedAt": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Submittedat"
+     },
+     "examStatus": {
+      "type": "string",
+      "title": "Examstatus"
+     },
+     "announcements": {
+      "items": {
+       "$ref": "#/components/schemas/Announcement"
+      },
+      "type": "array",
+      "title": "Announcements"
+     }
+    },
+    "type": "object",
+    "required": [
+     "serverTime",
+     "deadline",
+     "paused",
+     "submittedAt",
+     "examStatus",
+     "announcements"
+    ],
+    "title": "Pulse",
+    "description": "What the exam page asks for every few seconds: the clock, a pause, and new announcements."
+   },
    "Question": {
     "properties": {
      "id": {
@@ -3873,6 +4525,50 @@
     ],
     "title": "QuestionInput"
    },
+   "QuestionMark": {
+    "properties": {
+     "number": {
+      "type": "integer",
+      "exclusiveMinimum": 0.0,
+      "title": "Number"
+     },
+     "marks": {
+      "type": "number",
+      "minimum": 0.0,
+      "title": "Marks"
+     },
+     "reason": {
+      "type": "string",
+      "maxLength": 1000,
+      "title": "Reason",
+      "default": ""
+     },
+     "suggested": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Suggested"
+     },
+     "outOf": {
+      "type": "number",
+      "title": "Outof"
+     }
+    },
+    "type": "object",
+    "required": [
+     "number",
+     "marks",
+     "reason",
+     "suggested",
+     "outOf"
+    ],
+    "title": "QuestionMark"
+   },
    "QuestionPaper": {
     "properties": {
      "id": {
@@ -4003,6 +4699,138 @@
      "rules"
     ],
     "title": "ReviewExam"
+   },
+   "RosterImport": {
+    "properties": {
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/RosterRow"
+      },
+      "type": "array",
+      "title": "Rows"
+     },
+     "created": {
+      "type": "integer",
+      "title": "Created"
+     }
+    },
+    "type": "object",
+    "required": [
+     "rows",
+     "created"
+    ],
+    "title": "RosterImport"
+   },
+   "RosterImportRequest": {
+    "properties": {
+     "csv": {
+      "type": "string",
+      "maxLength": 200000,
+      "title": "Csv"
+     },
+     "commit": {
+      "type": "boolean",
+      "title": "Commit",
+      "default": false
+     }
+    },
+    "type": "object",
+    "required": [
+     "csv"
+    ],
+    "title": "RosterImportRequest"
+   },
+   "RosterRow": {
+    "properties": {
+     "line": {
+      "type": "integer",
+      "title": "Line"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "rollNumber": {
+      "type": "string",
+      "title": "Rollnumber"
+     },
+     "language": {
+      "type": "string",
+      "title": "Language"
+     },
+     "needs": {
+      "type": "string",
+      "title": "Needs"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "new",
+       "exists",
+       "error"
+      ],
+      "title": "Status"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     }
+    },
+    "type": "object",
+    "required": [
+     "line",
+     "name",
+     "rollNumber",
+     "language",
+     "needs",
+     "status",
+     "error"
+    ],
+    "title": "RosterRow"
+   },
+   "RubricInput": {
+    "properties": {
+     "questions": {
+      "items": {
+       "$ref": "#/components/schemas/RubricItem"
+      },
+      "type": "array",
+      "maxItems": 100,
+      "title": "Questions"
+     }
+    },
+    "type": "object",
+    "required": [
+     "questions"
+    ],
+    "title": "RubricInput"
+   },
+   "RubricItem": {
+    "properties": {
+     "number": {
+      "type": "integer",
+      "exclusiveMinimum": 0.0,
+      "title": "Number"
+     },
+     "rubric": {
+      "type": "string",
+      "maxLength": 2000,
+      "title": "Rubric"
+     }
+    },
+    "type": "object",
+    "required": [
+     "number",
+     "rubric"
+    ],
+    "title": "RubricItem"
    },
    "RulesProfile": {
     "properties": {
@@ -4503,6 +5331,46 @@
         "type": "null"
        }
       ]
+     },
+     "paused": {
+      "type": "boolean",
+      "title": "Paused",
+      "default": false
+     },
+     "submittedBy": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Submittedby"
+     },
+     "timerLog": {
+      "items": {
+       "$ref": "#/components/schemas/TimerEvent"
+      },
+      "type": "array",
+      "title": "Timerlog",
+      "default": []
+     },
+     "marks": {
+      "items": {
+       "$ref": "#/components/schemas/QuestionMark"
+      },
+      "type": "array",
+      "title": "Marks",
+      "default": []
+     },
+     "rubric": {
+      "items": {
+       "$ref": "#/components/schemas/RubricItem"
+      },
+      "type": "array",
+      "title": "Rubric",
+      "default": []
      }
     },
     "type": "object",
@@ -4519,7 +5387,12 @@
      "records",
      "audio",
      "voiceProfile",
-     "sealed"
+     "sealed",
+     "paused",
+     "submittedBy",
+     "timerLog",
+     "marks",
+     "rubric"
     ],
     "title": "SessionReview"
    },
@@ -5258,6 +6131,72 @@
      "school"
     ],
     "title": "Teacher"
+   },
+   "TimerChange": {
+    "properties": {
+     "action": {
+      "type": "string",
+      "enum": [
+       "pause",
+       "resume",
+       "extend"
+      ],
+      "title": "Action"
+     },
+     "minutes": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 180.0,
+        "minimum": 1.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Minutes"
+     }
+    },
+    "type": "object",
+    "required": [
+     "action"
+    ],
+    "title": "TimerChange"
+   },
+   "TimerEvent": {
+    "properties": {
+     "at": {
+      "type": "string",
+      "title": "At"
+     },
+     "action": {
+      "type": "string",
+      "enum": [
+       "pause",
+       "resume",
+       "extend"
+      ],
+      "title": "Action"
+     },
+     "minutes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Minutes"
+     }
+    },
+    "type": "object",
+    "required": [
+     "at",
+     "action",
+     "minutes"
+    ],
+    "title": "TimerEvent"
    },
    "TranscriptWord": {
     "properties": {

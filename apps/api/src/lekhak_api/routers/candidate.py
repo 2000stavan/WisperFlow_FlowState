@@ -19,6 +19,7 @@ from ..deps import (
     rate_limit,
 )
 from ..schemas import (
+    Announcement,
     AttestedSttResult,
     AudioReceipt,
     CandidateSession,
@@ -29,6 +30,7 @@ from ..schemas import (
     JoinRequest,
     LogEntry,
     Ok,
+    Pulse,
     SealedSubmission,
     SecondOpinion,
     SnapshotRequest,
@@ -37,7 +39,6 @@ from ..schemas import (
     SubmitResponse,
     UnsureRequest,
     UnsureResult,
-    VerifyRequest,
     VoiceConsentRequest,
     VoiceEnrolment,
     VoiceSetup,
@@ -47,9 +48,10 @@ from ..services import asr, attest, voice, witness
 from ..services.files import write_once
 from ..services.hashing import sha256_hex
 from ..services.sarvam import SarvamError
-from ..services.seals import seal_submission
 from ..services.sessions import candidate_session, document_stats, live_status, speech_settings
 from ..services.store import Store, exam_paper, exam_rules
+from ..services.submission import finalise
+from ..services.timing import deadline_iso
 
 log = logging.getLogger("lekhak.stt")
 
@@ -147,11 +149,13 @@ async def leave(request: Request, response: Response, store: StoreDep) -> Ok:
 async def append_log(entry: LogEntry, candidate: CandidateDep, store: StoreDep, state: State):
     if candidate.exam.status == "closed":
         raise ApiError(409, "This exam has been closed by the teacher.")
+    if candidate.session.paused_at and entry.op != "event":
+        raise ApiError(409, "Your exam is paused by the invigilator.")
     result = await witness.append(
         store,
         candidate.session.id,
         entry,
-        deadline=candidate.session.deadline,
+        deadline=deadline_iso(candidate.session),
         submitted=bool(candidate.session.submitted_at),
     )
     if not result.ok:
@@ -213,26 +217,27 @@ async def submit(body: SubmitRequest, candidate: CandidateDep, store: StoreDep, 
         return SubmitResponse(submitted_at=session.submitted_at, sealed=sealed)
     if body.document.session_id != session.id:
         raise ApiError(400, "Document belongs to another session.")
-    final = body.document.model_copy(update={"submitted": True})
-    verify = await witness.verify(
-        store,
-        session.id,
-        VerifyRequest(document=final, chain=body.chain),
-        key=state.settings.secret_key,
-        allow_keyboard=exam_rules(candidate.exam).allow_keyboard,
-        policy=voice.Policy.of(state.settings),
+    sealed = await finalise(
+        state, store, session, candidate.exam, candidate.student, body.document, chain=body.chain, by="candidate"
     )
-    session.snapshot_enc = encrypt_json(state.settings.secret_key, final.wire())
-    session.questions_answered, session.words = document_stats(final)
-    session.submitted_at = now_iso()
-    session.verify = verify.wire()
-    sealed = seal_submission(
-        state.signer, session, candidate.exam, candidate.student, final, await store.records(session.id)
-    )
-    session.sealed = sealed.wire()
-    await store.commit()
-    await _publish(state, store, session.id)
     return SubmitResponse(submitted_at=session.submitted_at, sealed=sealed)
+
+
+@router.get("/pulse")
+async def pulse(candidate: CandidateDep, store: StoreDep, after: int = 0) -> Pulse:
+    """Polled by the exam page: the clock (paused or extended by the invigilator) and new announcements."""
+    session = candidate.session
+    return Pulse(
+        server_time=now_iso(),
+        deadline=deadline_iso(session),
+        paused=bool(session.paused_at),
+        submitted_at=session.submitted_at,
+        exam_status=candidate.exam.status,
+        announcements=[
+            Announcement(id=a.id, text=a.text, created_at=a.created_at)
+            for a in await store.announcements(candidate.exam.id, after=after)
+        ],
+    )
 
 
 @router.post("/stt")
@@ -250,6 +255,8 @@ async def speech_to_text(
         raise ApiError(400, "Send the audio as an audio/wav body.")
     if candidate.session.submitted_at:
         raise ApiError(409, "Already submitted.")
+    if candidate.session.paused_at:
+        raise ApiError(409, "Your exam is paused by the invigilator.")
     paper = exam_paper(candidate.exam)
     q = next((x for x in paper.questions if x.number == question), paper.questions[0])
     key = state.settings.secret_key

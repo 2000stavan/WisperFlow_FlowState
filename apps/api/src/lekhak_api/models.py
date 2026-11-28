@@ -105,6 +105,8 @@ class ExamRow(Base):
     #: A frozen copy of the paper, so later edits to the paper don't change a running exam.
     paper_snapshot: Mapped[dict[str, Any]] = mapped_column(JSON)
     created_at: Mapped[str] = mapped_column(String(32))
+    #: The teacher's marking scheme per question number, for the AI marking assistant (TASKS 7.6).
+    rubric: Mapped[dict[str, Any] | None] = mapped_column(JSON)
 
 
 class ExamSessionRow(Base):
@@ -124,6 +126,24 @@ class ExamSessionRow(Base):
     verify: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     #: The signed submission (SealedSubmission), made at submit (TASKS 6.2).
     sealed: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    #: When the invigilator paused this candidate; the time doesn't count until resumed (TASKS 7.1).
+    paused_at: Mapped[str | None] = mapped_column(String(32))
+    #: The invigilator's timer changes, in order: [{at, action, minutes}].
+    timer_log: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON)
+    #: "candidate", or "server" when the server submitted at the deadline (TASKS 7.5).
+    submitted_by: Mapped[str | None] = mapped_column(String(16))
+    #: Marks the teacher accepted: {number: {marks, outOf, reason, suggested}} (TASKS 7.6).
+    marks: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+
+
+class AnnouncementRow(Base):
+    """An invigilator's announcement, spoken to every candidate in the exam (TASKS 7.2)."""
+
+    __tablename__ = "announcements"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    exam_id: Mapped[str] = mapped_column(ForeignKey("exams.id", ondelete="CASCADE"), index=True)
+    text: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[str] = mapped_column(String(32))
 
 
 class LogEntryRow(Base):

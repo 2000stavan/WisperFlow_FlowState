@@ -17,9 +17,10 @@ A running log of what has been built in Lekhak, written so that anyone (includin
 | [05-phase-4-voice-cursor.md](05-phase-4-voice-cursor.md) | Phase 4: a cursor, spoken landmarks and voice settings for students who can't see the screen; sentence order is now witnessed |
 | [06-phase-5-local-asr.md](06-phase-5-local-asr.md) | Phase 5: a local second speech engine that marks doubtful words, offline recognition, commands in any language, with measurements |
 | [07-phase-6-signed-receipts.md](07-phase-6-signed-receipts.md) | Phase 6: Ed25519-signed receipts and submissions, a QR code on the printed sheet, and a public /verify page |
+| [08-phase-7-invigilator-tools.md](08-phase-7-invigilator-tools.md) | Phase 7: pause and extra time, announcements, server auto-submit, roster CSV, results ZIP, AI marking assistant |
 | [decisions-and-lessons.md](decisions-and-lessons.md) | Design decisions with reasons, and bugs found with their fixes |
 
-## Status at a glance (28 Nov 2026)
+## Status at a glance (29 Nov 2026)
 
 | Phase | State |
 | --- | --- |
@@ -31,7 +32,7 @@ A running log of what has been built in Lekhak, written so that anyone (includin
 | 4. Cursor-based voice editing | ✅ Done (no live-mic test of spoken commands yet) |
 | 5. Local Whisper, offline mode, multilingual commands | ✅ Done except 5.2 (IndicConformer needs an HF token) |
 | 6. Signed receipts and QR verification | ✅ Done (QR decoded from the page, not yet scanned with a phone camera) |
-| 7. Invigilator and teacher tools | Not started |
+| 7. Invigilator and teacher tools | ✅ Done (sheets exported as HTML, not PDF; AI marks under-mark) |
 | 8. Privacy and security hardening | Not started |
 | 9. Remaining product-plan items | Not started |
 | 10. Quality and delivery | Not started |

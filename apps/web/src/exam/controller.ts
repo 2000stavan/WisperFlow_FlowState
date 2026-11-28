@@ -14,6 +14,7 @@ import {
   type EditAction,
   type FormulaResult,
   type LogEntry,
+  type Pulse,
   type SecondOpinion,
   type SpeechSettings,
   type UnsureWord,
@@ -73,6 +74,10 @@ export interface ExamView {
   integrityEvents: number;
   /** The last clip was transcribed on the server's own machine because Sarvam couldn't be reached (TASKS 5.4). */
   offlineRecognition: boolean;
+  /** The invigilator stopped this candidate's time (TASKS 7.1). */
+  paused: boolean;
+  /** The latest announcement from the invigilator, shown until the next one (TASKS 7.2). */
+  announcement: string | null;
 }
 
 interface LocalCopy {
@@ -82,6 +87,9 @@ interface LocalCopy {
 }
 
 const localKey = (sessionId: string) => `lekhak:exam:${sessionId}`;
+
+/** Events logged when the student leaves the exam screen; the invigilator's notices are events too but aren't exits. */
+const SCREEN_EXITS = new Set(['tab_hidden', 'focus_lost', 'fullscreen_exit']);
 
 const TWO_ENGINES = 'The two speech engines heard this differently.';
 
@@ -105,6 +113,8 @@ export class ExamController {
     saveState: 'saved',
     integrityEvents: 0,
     offlineRecognition: false,
+    paused: false,
+    announcement: null,
   };
   private readonly listeners = new Set<() => void>();
   private history: EditorState[] = [];
@@ -113,6 +123,8 @@ export class ExamController {
   private work: Promise<unknown> = Promise.resolve();
   private clockOffset = 0;
   private timer?: ReturnType<typeof setInterval>;
+  private pulseTimer?: ReturnType<typeof setInterval>;
+  private lastAnnouncement = 0;
   private snapshotTimer?: ReturnType<typeof setTimeout>;
   private warned = new Set<number>();
   private segments = 0;
@@ -134,7 +146,7 @@ export class ExamController {
 
   private syncLog = (): void => {
     const items = this.log?.items ?? [];
-    this.set({ log: [...items], integrityEvents: items.filter((i) => i.entry.op === 'event').length });
+    this.set({ log: [...items], integrityEvents: items.filter((i) => i.entry.op === 'event' && SCREEN_EXITS.has(i.entry.detail ?? '')).length });
   };
 
   private enqueue(task: () => Promise<void>): Promise<void> {
@@ -202,7 +214,10 @@ export class ExamController {
     }
     void this.log.flush();
     await this.saveLocal();
+    this.set({ paused: session.paused });
+    this.lastAnnouncement = Number(sessionStorage.getItem(`lekhak:announced:${session.sessionId}`) ?? 0);
     this.startClock();
+    this.startPulse();
     this.watchFocus();
   }
 
@@ -217,6 +232,7 @@ export class ExamController {
     this.log?.stop();
     stopSpeaking();
     if (this.timer) clearInterval(this.timer);
+    if (this.pulseTimer) clearInterval(this.pulseTimer);
     document.removeEventListener('visibilitychange', this.onVisibility);
     window.removeEventListener('blur', this.onBlur);
     document.removeEventListener('fullscreenchange', this.onFullscreen);
@@ -228,8 +244,11 @@ export class ExamController {
     const tick = () => {
       const session = this.state.session;
       if (!session || this.state.phase !== 'ready') return;
+      // Paused: the clock stands still (the server moves the deadline on), with no warnings and no submit.
+      if (this.state.paused && this.state.remainingMs > 0) return;
       const remainingMs = Date.parse(session.deadline) - (Date.now() + this.clockOffset);
       this.set({ remainingMs: Math.max(0, remainingMs) });
+      if (this.state.paused) return;
       for (const minutes of [10, 5, 1]) {
         if (remainingMs <= minutes * 60_000 && remainingMs > (minutes - 1) * 60_000 && !this.warned.has(minutes)) {
           this.warned.add(minutes);
@@ -241,6 +260,60 @@ export class ExamController {
     };
     tick();
     this.timer = setInterval(tick, 1000);
+  }
+
+  // ── The invigilator: pause, extra time, announcements (Phase 7) ──
+
+  private startPulse(): void {
+    const poll = async () => {
+      if (this.disposed || this.state.phase !== 'ready') return;
+      try {
+        const pulse = await api.get<Pulse>(`/api/candidate/pulse?after=${this.lastAnnouncement}`);
+        await this.applyPulse(pulse);
+      } catch {
+        // Offline for a moment: the clock keeps running locally; the next poll catches up.
+      }
+    };
+    void poll();
+    this.pulseTimer = setInterval(() => void poll(), 5000);
+  }
+
+  private async applyPulse(pulse: Pulse): Promise<void> {
+    const session = this.state.session;
+    if (!session || this.state.phase !== 'ready') return;
+    this.clockOffset = Date.parse(pulse.serverTime) - Date.now();
+    if (pulse.submittedAt) {
+      this.set({ phase: 'submitted', message: 'Your exam was submitted when the time ran out.' });
+      return;
+    }
+    const added = Date.parse(pulse.deadline) - Date.parse(session.deadline);
+    this.set({ session: { ...session, deadline: pulse.deadline } });
+    if (pulse.paused !== this.state.paused) {
+      this.set({ paused: pulse.paused });
+      await this.logSystem(pulse.paused ? 'paused' : 'resumed');
+      earcon('warning');
+      await this.say(pulse.paused ? 'The invigilator has paused your exam. Your time is stopped.' : 'Your exam has resumed.');
+      if (!pulse.paused) await this.say(this.formatRemaining());
+    } else if (!pulse.paused && added >= 30_000) {
+      const minutes = Math.round(added / 60_000);
+      for (const m of [...this.warned]) if (Date.parse(pulse.deadline) - Date.now() > m * 60_000) this.warned.delete(m);
+      await this.logSystem(`extra_time:${minutes}`);
+      earcon('warning');
+      await this.say(`The invigilator gave you ${minutes} more ${minutes === 1 ? 'minute' : 'minutes'}. ${this.formatRemaining()}`);
+    }
+    for (const a of pulse.announcements) {
+      this.lastAnnouncement = a.id;
+      sessionStorage.setItem(`lekhak:announced:${session.sessionId}`, String(a.id));
+      this.set({ announcement: a.text });
+      await this.logSystem(`announcement:${a.id}`);
+      earcon('warning');
+      await this.say(`Announcement from the invigilator: ${a.text}`);
+    }
+  }
+
+  /** What the student was told by the invigilator goes into the chain, so the teacher sees when it reached them. */
+  private async logSystem(detail: string): Promise<void> {
+    await this.log?.append({ op: 'event', sentenceId: null, textHash: null, audioHash: null, source: 'system', detail });
   }
 
   private formatRemaining(): string {
@@ -327,6 +400,10 @@ export class ExamController {
   private async handleSegment(segment: CapturedSegment): Promise<void> {
     const { session, editor } = this.state;
     if (!session || !editor || this.state.phase !== 'ready') return;
+    if (this.state.paused) {
+      await this.say('Your exam is paused. Please wait for the invigilator.');
+      return;
+    }
     const wav = encodeWav(segment.pcm, SAMPLE_RATE);
     const audioHash = await sha256Hex(wav);
     const audioId = `a${Date.now().toString(36)}-${++this.segments}`;

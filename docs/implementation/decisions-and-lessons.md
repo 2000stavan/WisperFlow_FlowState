@@ -45,6 +45,10 @@
 | 28 Nov 2026 | Ed25519 signatures from `cryptography`, checked in the browser with Web Crypto | Small keys and signatures (fit a QR code), deterministic (testable with shared vectors), no extra browser library |
 | 28 Nov 2026 | The printed seal holds hashes and counts, not answers | The QR code and the public page can be shown to anyone |
 | 28 Nov 2026 | The payload travels in the URL fragment (`/verify#…`) | Browsers don't send fragments to servers, so codes don't end up in access logs |
+| 29 Nov 2026 | Invigilator actions are logged by the candidate's browser as `event` entries | The chain records when the student was told, with no new log op and no hashing change |
+| 29 Nov 2026 | The exam page polls `/pulse` every 5 s instead of a stream | Simple, survives network drops; 5 s is fine for pauses and announcements |
+| 29 Nov 2026 | Export answer sheets as HTML, not PDF | Every Indian script renders in a browser; a server PDF needs embedded fonts per script |
+| 29 Nov 2026 | AI marking: the model lists points with marks, code adds them | Asked for one number, it contradicted its own reason |
 
 ## Still to decide
 
@@ -80,6 +84,10 @@
 - **A bare `python` can hang a Windows shell.** It may be the Store stub waiting for input; always call the venv's interpreter.
 - **Put a type and a key id inside everything you sign.** Otherwise a receipt signature could be presented as a submission, and a rotated key is invisible.
 - **Keep what anyone may see separate from what only the teacher sees.** The printed seal holds hashes and counts; the answers never leave the review page.
+- **Ask for the reasoning before the number.** A JSON field the model writes first is decided before it has thought; better still, let code do the arithmetic.
+- **Counts that mean one thing must filter for it.** "Screen exits" counted every `event`; new kinds of event made it wrong.
+- **Migration round-trips on a dev database lose data in the new columns.** Run them on a copy.
+- **Killing uvicorn on Windows can leave its worker holding the port.** Kill the child `python.exe` too.
 
 ## Rules we follow
 

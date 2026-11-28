@@ -39,6 +39,12 @@ export const apiCompat: {
   submitResponse: Fits<S['SubmitResponse'], C.SubmitResponse>;
   publicKey: Fits<S['PublicKey'], C.PublicKey>;
   sealCheck: Fits<S['SealCheck'], C.SealCheck>;
+  pulse: Fits<S['Pulse'], C.Pulse>;
+  announcement: Fits<S['Announcement'], C.Announcement>;
+  rosterImport: Fits<S['RosterImport'], C.RosterImport>;
+  markSuggestion: Fits<S['MarkSuggestion'], C.MarkSuggestion>;
+  questionMark: Fits<S['QuestionMark'], C.QuestionMark>;
+  timerEvent: Fits<S['TimerEvent'], C.TimerEvent>;
 } = {
   teacher: true,
   student: true,
@@ -66,4 +72,10 @@ export const apiCompat: {
   submitResponse: true,
   publicKey: true,
   sealCheck: true,
+  pulse: true,
+  announcement: true,
+  rosterImport: true,
+  markSuggestion: true,
+  questionMark: true,
+  timerEvent: true,
 };

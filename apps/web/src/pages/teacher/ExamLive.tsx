@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import type { CandidateStatus, Exam, LiveMessage, QuestionPaper } from '@lekhak/contracts';
+import type { Announcement, CandidateStatus, Exam, LiveMessage, QuestionPaper, RubricItem, TimerChange } from '@lekhak/contracts';
 import { formatDuration, timeAgo } from '../../components/ui';
 import { api, errorMessage } from '../../lib/api';
 import { ExamStatusPill } from './Exams';
 import { useLoad } from './Layout';
 
-type ExamDetail = Exam & { paper: QuestionPaper };
+type ExamDetail = Exam & { paper: QuestionPaper; rubric?: RubricItem[] };
 
 /** Invigilator view: join code, open/close, and every candidate's progress live. */
 export function ExamLive() {
@@ -17,6 +17,49 @@ export function ExamLive() {
   const [connected, setConnected] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [, setTick] = useState(0);
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [draft, setDraft] = useState('');
+  const [rubric, setRubric] = useState<Record<number, string> | null>(null);
+  const [rubricSaved, setRubricSaved] = useState(false);
+
+  useEffect(() => {
+    api.get<Announcement[]>(`/api/teacher/exams/${id}/announcements`).then(setAnnouncements, () => undefined);
+  }, [id]);
+
+  useEffect(() => {
+    if (exam && rubric === null) setRubric(Object.fromEntries((exam.rubric ?? []).map((r) => [r.number, r.rubric])));
+  }, [exam, rubric]);
+
+  const announce = async () => {
+    if (!draft.trim()) return;
+    try {
+      const sent = await api.post<Announcement>(`/api/teacher/exams/${id}/announcements`, { text: draft.trim() });
+      setAnnouncements((list) => [...list, sent]);
+      setDraft('');
+    } catch (err) {
+      setActionError(errorMessage(err));
+    }
+  };
+
+  const timer = async (c: CandidateStatus, change: TimerChange) => {
+    try {
+      const updated = await api.post<CandidateStatus>(`/api/teacher/sessions/${c.sessionId}/timer`, change);
+      setCandidates((current) => new Map(current).set(updated.sessionId, updated));
+    } catch (err) {
+      setActionError(errorMessage(err));
+    }
+  };
+
+  const saveRubric = async () => {
+    if (!rubric) return;
+    try {
+      const questions = Object.entries(rubric).map(([number, text]) => ({ number: Number(number), rubric: text }));
+      await api.put(`/api/teacher/exams/${id}/rubric`, { questions });
+      setRubricSaved(true);
+    } catch (err) {
+      setActionError(errorMessage(err));
+    }
+  };
 
   useEffect(() => {
     let source: EventSource | null = null;
@@ -102,6 +145,9 @@ export function ExamLive() {
               Close exam
             </button>
           )}
+          <a className="btn" href={`/api/teacher/exams/${id}/export`} download>
+            Download results
+          </a>
           <button className="btn btn-ghost" onClick={() => void remove()}>
             Delete
           </button>
@@ -139,6 +185,42 @@ export function ExamLive() {
         </div>
       </section>
 
+      <section className="card stack" aria-labelledby="announce-heading">
+        <h2 id="announce-heading">Announce to everyone</h2>
+        <form
+          className="row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void announce();
+          }}
+        >
+          <label className="sr-only" htmlFor="announcement">
+            Announcement
+          </label>
+          <input
+            id="announcement"
+            className="input"
+            style={{ flex: 1, minWidth: 220 }}
+            maxLength={500}
+            value={draft}
+            placeholder="e.g. Ten minutes left. Check your answers."
+            onChange={(e) => setDraft(e.target.value)}
+          />
+          <button className="btn btn-primary" type="submit" disabled={!draft.trim()}>
+            Speak to all candidates
+          </button>
+        </form>
+        {announcements.length > 0 && (
+          <ul className="small muted">
+            {announcements.map((a) => (
+              <li key={a.id}>
+                {new Date(a.createdAt).toLocaleTimeString()}: {a.text}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
       <section className="card stack">
         <div className="spread">
           <h2>Candidates</h2>
@@ -159,6 +241,7 @@ export function ExamLive() {
                   <th>Time left</th>
                   <th>Last activity</th>
                   <th>Integrity</th>
+                  <th>Time controls</th>
                 </tr>
               </thead>
               <tbody>
@@ -183,7 +266,9 @@ export function ExamLive() {
                         <div style={{ width: `${(c.questionsAnswered / Math.max(1, totalMarks)) * 100}%` }} />
                       </div>
                     </td>
-                    <td className="mono">{c.state === 'writing' ? formatDuration(Date.parse(c.deadline) - Date.now()) : '—'}</td>
+                    <td className="mono">
+                      {c.paused ? 'Paused' : c.state === 'writing' ? formatDuration(Date.parse(c.deadline) - Date.now()) : '—'}
+                    </td>
                     <td className="small">{timeAgo(c.lastActivityAt)}</td>
                     <td>
                       <div className="row" style={{ gap: 6 }}>
@@ -196,7 +281,24 @@ export function ExamLive() {
                         )}
                         {c.verified === true && <span className="pill pill-ok">Verified</span>}
                         {c.verified === false && <span className="pill pill-bad">Mismatch</span>}
+                        {c.submittedBy === 'server' && <span className="pill" title="Submitted by the server when time ran out">Auto-submitted</span>}
                       </div>
+                    </td>
+                    <td onClick={(e) => e.stopPropagation()}>
+                      {c.state !== 'submitted' && (
+                        <div className="row" style={{ gap: 6 }}>
+                          <button className="btn btn-small" onClick={() => void timer(c, { action: c.paused ? 'resume' : 'pause' })}>
+                            {c.paused ? 'Resume' : 'Pause'}
+                          </button>
+                          <button
+                            className="btn btn-small"
+                            aria-label={`Give ${c.studentName} 5 more minutes`}
+                            onClick={() => void timer(c, { action: 'extend', minutes: 5 })}
+                          >
+                            +5 min
+                          </button>
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -206,6 +308,37 @@ export function ExamLive() {
         ) : (
           <p className="empty">{exam.status === 'open' ? 'Waiting for students to join…' : 'Open the exam to let students join.'}</p>
         )}
+      </section>
+
+      <section className="card stack" aria-labelledby="rubric-heading">
+        <h2 id="rubric-heading">Marking scheme</h2>
+        <p className="small muted">
+          Optional. Used by the AI marking assistant on each answer's review page; the AI only suggests, you decide. Students never see it.
+        </p>
+        {exam.paper.questions.map((q) => (
+          <div key={q.id} className="stack" style={{ gap: 4 }}>
+            <label htmlFor={`rubric-${q.number}`}>
+              Q{q.number}. {q.text} ({q.marks})
+            </label>
+            <textarea
+              id={`rubric-${q.number}`}
+              className="textarea"
+              rows={2}
+              maxLength={2000}
+              value={rubric?.[q.number] ?? ''}
+              onChange={(e) => {
+                setRubricSaved(false);
+                setRubric({ ...(rubric ?? {}), [q.number]: e.target.value });
+              }}
+            />
+          </div>
+        ))}
+        <div className="row">
+          <button className="btn" onClick={() => void saveRubric()}>
+            Save marking scheme
+          </button>
+          {rubricSaved && <span className="small muted">Saved.</span>}
+        </div>
       </section>
     </main>
   );
