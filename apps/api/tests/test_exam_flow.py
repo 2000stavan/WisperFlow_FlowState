@@ -32,7 +32,7 @@ async def signup(c: httpx.AsyncClient, email: str = "teacher@example.com") -> di
     return r.json()
 
 
-async def open_exam(t: httpx.AsyncClient) -> dict:
+async def open_exam(t: httpx.AsyncClient, **rules) -> dict:
     s = await t.post(
         "/api/teacher/students",
         json={
@@ -61,7 +61,9 @@ async def open_exam(t: httpx.AsyncClient) -> dict:
         },
     )
     assert p.status_code == 201, p.text
-    e = await t.post("/api/teacher/exams", json={"title": "Unit test", "paperId": p.json()["id"], "rules": RULES})
+    e = await t.post(
+        "/api/teacher/exams", json={"title": "Unit test", "paperId": p.json()["id"], "rules": {**RULES, **rules}}
+    )
     assert e.status_code == 201, e.text
     opened = await t.post(f"/api/teacher/exams/{e.json()['id']}/status", json={"status": "open"})
     assert opened.json()["status"] == "open"
@@ -74,7 +76,13 @@ async def join(c: httpx.AsyncClient, join_code: str) -> dict:
     return r.json()
 
 
-def chain_for(session_id: str, sentences: dict[str, str], audio_hash: str | None) -> list[dict]:
+def chain_for(
+    session_id: str,
+    sentences: dict[str, str],
+    audio_hash: str | None,
+    transcript_id: str | None = None,
+    source: str = "voice",
+) -> list[dict]:
     chain: list[dict] = []
 
     def push(**fields) -> None:
@@ -95,8 +103,9 @@ def chain_for(session_id: str, sentences: dict[str, str], audio_hash: str | None
             sentenceId=sentence_id,
             textHash=hash_text(text),
             audioHash=audio_hash,
-            source="voice",
+            source=source,
             detail=None,
+            **({"transcriptId": transcript_id} if transcript_id else {}),
         )
     return chain
 
@@ -125,14 +134,19 @@ def document_for(session_id: str, sentences: dict[str, str]) -> dict:
     }
 
 
-async def write_answer(c: httpx.AsyncClient, session_id: str) -> tuple[list[dict], str]:
+async def speak(c: httpx.AsyncClient, sarvam: FakeSarvam, heard: str, audio: bytes, mode: str = "dictation") -> dict:
+    """The student speaks: the server transcribes the clip and keeps its own record of what it heard."""
+    sarvam.stt_text = heard
+    r = await c.post(f"/api/candidate/stt?mode={mode}", content=audio, headers={"content-type": "audio/wav"})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+async def write_answer(c: httpx.AsyncClient, session_id: str, sarvam: FakeSarvam) -> tuple[list[dict], str]:
     audio = b"RIFF-fake-wav-bytes"
     audio_hash = sha256_hex(audio)
-    up = await c.post(
-        "/api/candidate/audio", content=audio, headers={"content-type": "audio/wav", "x-audio-hash": audio_hash}
-    )
-    assert up.status_code == 201, up.text
-    chain = chain_for(session_id, ANSWER, audio_hash)
+    heard = await speak(c, sarvam, " ".join(ANSWER.values()), audio)
+    chain = chain_for(session_id, ANSWER, audio_hash, heard["transcriptId"])
     for entry in chain:
         r = await c.post("/api/candidate/log", json=entry)
         assert r.status_code == 201, r.text
@@ -140,14 +154,14 @@ async def write_answer(c: httpx.AsyncClient, session_id: str) -> tuple[list[dict
     return chain, audio_hash
 
 
-async def test_full_exam_honest_answer_verifies_with_audio_and_braille(new_client):
+async def test_full_exam_honest_answer_verifies_with_audio_and_braille(new_client, sarvam: FakeSarvam):
     async with new_client() as teacher, new_client() as student:
         await signup(teacher)
         exam = await open_exam(teacher)
         session = await join(student, exam["joinCode"])
         assert session["student"]["keyterms"] == ["Aarti", "Pune"]
         session_id = session["sessionId"]
-        chain, audio_hash = await write_answer(student, session_id)
+        chain, audio_hash = await write_answer(student, session_id, sarvam)
 
         submit = await student.post(
             "/api/candidate/submit", json={"document": document_for(session_id, ANSWER), "chain": chain}
@@ -157,6 +171,7 @@ async def test_full_exam_honest_answer_verifies_with_audio_and_braille(new_clien
         review = (await teacher.get(f"/api/teacher/sessions/{session_id}")).json()
         assert review["verify"]["ok"] is True
         assert review["verify"]["sentences"][0]["audioHash"] == audio_hash
+        assert [s["origin"] for s in review["verify"]["sentences"]] == ["spoken", "spoken"]
         assert review["document"]["submitted"] is True
         assert review["audio"] == [{"audioHash": audio_hash, "bytes": 19}]
 
@@ -171,12 +186,12 @@ async def test_full_exam_honest_answer_verifies_with_audio_and_braille(new_clien
         assert listing[0]["state"] == "submitted" and listing[0]["verified"] is True and listing[0]["entries"] == 3
 
 
-async def test_device_tamper_with_resealed_chain_is_caught(new_client):
+async def test_device_tamper_with_resealed_chain_is_caught(new_client, sarvam: FakeSarvam):
     async with new_client() as teacher, new_client() as student:
         await signup(teacher)
         exam = await open_exam(teacher)
         session_id = (await join(student, exam["joinCode"]))["sessionId"]
-        _, audio_hash = await write_answer(student, session_id)
+        _, audio_hash = await write_answer(student, session_id, sarvam)
 
         tampered = {**ANSWER, "q1-s1": "First, the rulers after Aurangzeb were strong."}
         forged = chain_for(session_id, tampered, audio_hash)
@@ -194,7 +209,7 @@ async def test_witness_rejects_entries_that_do_not_extend_its_chain(new_client):
         await signup(teacher)
         exam = await open_exam(teacher)
         session_id = (await join(student, exam["joinCode"]))["sessionId"]
-        chain = chain_for(session_id, ANSWER, None)
+        chain = chain_for(session_id, ANSWER, None, source="keyboard")
         for entry in chain[:2]:
             assert (await student.post("/api/candidate/log", json=entry)).status_code == 201
 

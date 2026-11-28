@@ -25,6 +25,7 @@ export const apiCompat: {
   witnessReceipt: Fits<S['WitnessReceipt'], C.WitnessReceipt>;
   verifyResult: Fits<S['VerifyResult'], C.VerifyResult>;
   sttResult: Fits<S['SttResult'], C.SttResult>;
+  attestedSttResult: Fits<S['AttestedSttResult'], C.AttestedSttResult>;
   formulaResult: Fits<S['FormulaResult'], C.FormulaResult>;
   unsureWord: Fits<S['UnsureWord'], C.UnsureWord>;
   commandAction: Fits<NonNullable<S['CommandOutcome']['action']>, C.EditAction>;
@@ -42,6 +43,7 @@ export const apiCompat: {
   witnessReceipt: true,
   verifyResult: true,
   sttResult: true,
+  attestedSttResult: true,
   formulaResult: true,
   unsureWord: true,
   commandAction: true,

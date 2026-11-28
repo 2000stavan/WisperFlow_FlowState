@@ -17,6 +17,7 @@ from ..models import (
     RulesProfileRow,
     StudentRow,
     TeacherRow,
+    TranscriptRow,
 )
 from ..schemas import (
     Exam,
@@ -401,5 +402,40 @@ class Store:
         return list(
             await self.db.scalars(
                 select(AudioClipRow).where(AudioClipRow.session_id == session_id).order_by(AudioClipRow.created_at)
+            )
+        )
+
+    # ── Attested transcripts ──────────────────────────────
+
+    async def add_transcript(
+        self,
+        session_id: str,
+        *,
+        kind: str,
+        audio_hash: str | None,
+        text_enc: bytes,
+        source_transcript_id: str | None = None,
+    ) -> TranscriptRow:
+        row = TranscriptRow(
+            id=new_id(),
+            session_id=session_id,
+            kind=kind,
+            audio_hash=audio_hash,
+            text_enc=text_enc,
+            source_transcript_id=source_transcript_id,
+            created_at=now_iso(),
+        )
+        self.db.add(row)
+        await self.db.commit()
+        return row
+
+    async def transcript(self, session_id: str, transcript_id: str) -> TranscriptRow | None:
+        row = await self.db.get(TranscriptRow, transcript_id)
+        return row if row and row.session_id == session_id else None
+
+    async def transcripts(self, session_id: str) -> list[TranscriptRow]:
+        return list(
+            await self.db.scalars(
+                select(TranscriptRow).where(TranscriptRow.session_id == session_id).order_by(TranscriptRow.created_at)
             )
         )

@@ -315,7 +315,17 @@ async def review_session(session_id: str, teacher: TeacherDep, store: StoreDep, 
     """Verification page data: the answer, a fresh check against the witness, the log and the audio list."""
     session, exam, student = await _review_parts(store, teacher.id, session_id)
     document = document_of(state.settings.secret_key, session)
-    verify = await witness.verify(store, session.id, VerifyRequest(document=document)) if document else None
+    verify = (
+        await witness.verify(
+            store,
+            session.id,
+            VerifyRequest(document=document),
+            key=state.settings.secret_key,
+            allow_keyboard=exam_rules(exam).allow_keyboard,
+        )
+        if document
+        else None
+    )
     if verify and session.submitted_at:
         session.verify = verify.wire()
         await store.commit()

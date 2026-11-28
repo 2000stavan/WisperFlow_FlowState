@@ -193,7 +193,11 @@ export const CommandRequest = z.object({
 });
 export type CommandRequest = z.infer<typeof CommandRequest>;
 
-export const FormulaRequest = z.object({ spoken: z.string().min(1).max(500) });
+export const FormulaRequest = z.object({
+  spoken: z.string().min(1).max(500),
+  /** The spoken command the formula came from; the server checks the maths words were in it. */
+  transcriptId: z.string().max(64).nullish(),
+});
 export const FormulaResult = z.object({ latex: z.string(), readBack: z.string() });
 export type FormulaResult = z.infer<typeof FormulaResult>;
 

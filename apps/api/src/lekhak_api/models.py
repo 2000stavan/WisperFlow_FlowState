@@ -125,3 +125,21 @@ class AudioClipRow(Base):
     file: Mapped[str] = mapped_column(String(500))
     bytes: Mapped[int] = mapped_column(Integer)
     created_at: Mapped[str] = mapped_column(String(32))
+
+
+class TranscriptRow(Base):
+    """What the server itself heard (TASKS 2.1): each transcript with the audio it came from.
+
+    kind is 'dictation' or 'command' for speech, or 'formula' for LaTeX the server produced from a
+    spoken command (source_transcript_id). Verification checks every spoken sentence against these.
+    """
+
+    __tablename__ = "transcripts"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    session_id: Mapped[str] = mapped_column(ForeignKey("exam_sessions.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(16))
+    audio_hash: Mapped[str | None] = mapped_column(String(64))
+    #: The transcript text (or LaTeX), AES-256-GCM encrypted.
+    text_enc: Mapped[bytes] = mapped_column(LargeBinary)
+    source_transcript_id: Mapped[str | None] = mapped_column(String(36))
+    created_at: Mapped[str] = mapped_column(String(32))

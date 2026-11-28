@@ -1,0 +1,181 @@
+"""Server-attested transcription (TASKS Phase 2).
+
+The server records every transcript it produces (which words, from which audio). Verification then
+asks, for each sentence: did these words come from something the server itself heard?
+
+- A sentence dictated in one go must be a contiguous run of words from that dictation's transcript.
+- A sentence later changed by voice commands (replace, spell, undo) may only use words from the
+  transcripts in its own history: the dictation plus the commands that changed it.
+- A formula must be exactly the LaTeX the server produced from the spoken command.
+- Typed edits are labelled "typed", and only count as attested where the exam allows the keyboard.
+
+Words are compared case-insensitively, ignoring punctuation, so the browser's sentence splitting,
+capitalisation and strict-mode punctuation ("comma" → ",") don't matter.
+"""
+
+import unicodedata
+from collections import Counter
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+
+from ..models import TranscriptRow
+from ..security import decrypt
+from .hashing import hash_text
+
+#: Punctuation the student can speak in strict mode; the browser replaces these words with symbols.
+_SPOKEN_PUNCTUATION = (
+    "full stop", "period", "comma", "question mark", "exclamation mark", "exclamation point", "colon",
+    "semicolon", "semi colon", "पूर्ण विराम", "पूर्णविराम", "अल्पविराम", "अल्प विराम", "प्रश्नवाचक चिह्न",
+)  # fmt: skip
+
+
+def words(text: str) -> list[str]:
+    """Lower-cased words (letters, digits and combining marks), punctuation dropped."""
+    out: list[str] = []
+    current: list[str] = []
+    for ch in unicodedata.normalize("NFC", text).casefold():
+        if unicodedata.category(ch)[0] in "LNM":
+            current.append(ch)
+        elif current:
+            out.append("".join(current))
+            current = []
+    if current:
+        out.append("".join(current))
+    return out
+
+
+_PUNCTUATION_WORDS = sorted((words(p) for p in _SPOKEN_PUNCTUATION), key=len, reverse=True)
+
+
+def without_spoken_punctuation(tokens: list[str]) -> list[str]:
+    out: list[str] = []
+    i = 0
+    while i < len(tokens):
+        phrase = next((p for p in _PUNCTUATION_WORDS if tokens[i : i + len(p)] == p), None)
+        if phrase:
+            i += len(phrase)
+        else:
+            out.append(tokens[i])
+            i += 1
+    return out
+
+
+def spelled_words(tokens: list[str]) -> list[str]:
+    """Words spelled letter by letter ("A K B A R" → "akbar"): every run of two or more single letters."""
+    out: list[str] = []
+    run: list[str] = []
+    for token in [*tokens, ""]:
+        if len(token) == 1:
+            run.append(token)
+            continue
+        if len(run) >= 2:
+            out.append("".join(run))
+        run = []
+    return out
+
+
+def is_contiguous(needle: list[str], haystack: list[str]) -> bool:
+    if not needle:
+        return True
+    n = len(needle)
+    return any(haystack[i : i + n] == needle for i in range(len(haystack) - n + 1))
+
+
+def uses_only(needle: list[str], pool: Iterable[str]) -> bool:
+    """Every word of needle is in pool, at most as many times as pool has it."""
+    return not (Counter(needle) - Counter(pool))
+
+
+def from_dictation(sentence: str, transcript: str) -> bool:
+    s, t = words(sentence), words(transcript)
+    return is_contiguous(s, t) or is_contiguous(s, without_spoken_punctuation(t))
+
+
+def from_speech(sentence: str, transcripts: Iterable[str]) -> bool:
+    pool: list[str] = []
+    for text in transcripts:
+        tokens = words(text)
+        pool += tokens + spelled_words(tokens)
+    return uses_only(words(sentence), pool)
+
+
+@dataclass
+class Transcript:
+    id: str
+    kind: str
+    audio_hash: str | None
+    text: str
+    source_transcript_id: str | None
+
+
+def load(key: bytes, rows: Iterable[TranscriptRow]) -> dict[str, Transcript]:
+    return {
+        r.id: Transcript(r.id, r.kind, r.audio_hash, decrypt(key, r.text_enc).decode("utf-8"), r.source_transcript_id)
+        for r in rows
+    }
+
+
+@dataclass
+class Origin:
+    """Where a witnessed sentence came from, and whether its words are backed by what the server heard."""
+
+    origin: str  # spoken | voice_edit | typed
+    attested: bool
+    reasons: list[str] = field(default_factory=list)
+
+
+def entry_kind(entry: dict, transcripts: dict[str, Transcript]) -> str:
+    """voice: backed by a server transcript; typed: keyboard (or a typed command); unattested: claims audio, no transcript."""
+    transcript_id = entry.get("transcriptId")
+    if transcript_id:
+        t = transcripts.get(transcript_id)
+        return (
+            "voice"
+            if t and t.kind in ("dictation", "command") and t.audio_hash == entry.get("audioHash")
+            else "unattested"
+        )
+    if entry.get("source") == "keyboard" or (entry.get("source") == "command" and not entry.get("audioHash")):
+        return "typed"
+    return "unattested"
+
+
+def sentence_origin(
+    history: list[dict],
+    text: str | None,
+    transcripts: dict[str, Transcript],
+    *,
+    allow_keyboard: bool,
+) -> Origin:
+    """history: this sentence's insert/replace entries in order, ending with the witnessed version.
+    text: the sentence as submitted, when it matches the witnessed fingerprint (else None: nothing to check)."""
+    kinds = [entry_kind(e, transcripts) for e in history]
+    used = [transcripts[e["transcriptId"]] for e, k in zip(history, kinds, strict=True) if k == "voice"]
+    if "typed" in kinds:
+        origin = "typed"
+    elif any(t.kind == "command" for t in used):
+        origin = "voice_edit"
+    else:
+        origin = "spoken"
+
+    if "unattested" in kinds:
+        return Origin(origin, False, ["an edit claims audio the server has no transcript for"])
+    if origin == "typed":
+        return Origin(
+            origin, allow_keyboard, [] if allow_keyboard else ["typed, but this exam does not allow the keyboard"]
+        )
+    if text is None:
+        return Origin(origin, True)
+
+    last = history[-1]
+    if last.get("detail") == "formula":
+        sources = {t.id for t in used}
+        produced = {
+            hash_text(t.text) for t in transcripts.values() if t.kind == "formula" and t.source_transcript_id in sources
+        }
+        ok = hash_text(text) in produced
+        return Origin(origin, ok, [] if ok else ["the formula is not what the server produced from the spoken command"])
+    if len(history) == 1 and used and used[0].kind == "dictation":
+        ok = from_dictation(text, used[0].text)
+    else:
+        ok = from_speech(text, (t.text for t in used))
+    return Origin(origin, ok, [] if ok else ["has words that are not in any transcript of this sentence"])

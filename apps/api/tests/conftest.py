@@ -18,6 +18,8 @@ class FakeSarvam:
     def __init__(self, chat_reply: Any = None, document_text: str = "Q1. What is photosynthesis? (2 marks)"):
         self.chat_reply = chat_reply or {}
         self.document_text = document_text
+        #: What the fake recogniser "hears" next.
+        self.stt_text = "hello"
         self.calls: list[str] = []
 
     @property
@@ -28,7 +30,7 @@ class FakeSarvam:
         self, audio: bytes, *, mode: str, language_code: str, keyterms: list[str], strict: bool = False
     ) -> SttResult:
         self.calls.append(f"stt:{mode}:{language_code}:{','.join(keyterms)}")
-        return SttResult(text="hello", words=[], language_code="en-IN", provider="fake")
+        return SttResult(text=self.stt_text, words=[], language_code="en-IN", provider="fake")
 
     async def tts(self, text: str, language_code: str) -> bytes:
         self.calls.append("tts")

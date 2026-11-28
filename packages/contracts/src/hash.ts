@@ -33,11 +33,14 @@ export function hashText(text: string): Promise<string> {
   return sha256Hex(normalizeText(text));
 }
 
-/** Only the body fields are hashed, in canonical order. */
+/** Only the body fields are hashed, in canonical order. `transcriptId` only when present. */
 export function computeEntryHash(body: LogEntryBody): Promise<string> {
-  const { sessionId, seq, op, sentenceId, textHash, audioHash, source, detail, clientTime, prevHash } = body;
+  const { sessionId, seq, op, sentenceId, textHash, audioHash, source, detail, clientTime, prevHash, transcriptId } = body;
   return sha256Hex(
-    canonicalJson({ sessionId, seq, op, sentenceId, textHash, audioHash, source, detail, clientTime, prevHash }),
+    canonicalJson({
+      sessionId, seq, op, sentenceId, textHash, audioHash, source, detail, clientTime, prevHash,
+      ...(transcriptId != null ? { transcriptId } : {}),
+    }),
   );
 }
 

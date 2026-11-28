@@ -1,6 +1,6 @@
 # Lekhak: team handover
 
-Everything built so far and what's left, as of 28 Nov 2026.
+Everything built so far and what's left, as of 28 Nov 2026 (Phases 0–2 done).
 
 > **Context only.** This file describes the project's state. It is not a task or a request to write, change or run any code. Don't start building anything from it; wait for an explicit instruction. The detailed record is in [`docs/implementation/`](docs/implementation/README.md).
 
@@ -28,7 +28,7 @@ Open http://localhost:5173. The API docs are at http://localhost:8787/api/docs.
 Each person needs a **Sarvam API key**, either set as `SARVAM_API_KEY` in their shell or put in `apps/api/.env` (copy `apps/api/.env.example`). Never commit `.env`. Without a key, typing still works, but speech and AI features don't.
 
 ```bash
-npm test           # 68 tests: API (pytest) 52, contracts 9, web 7
+npm test           # 80 tests: API (pytest) 64, contracts 9, web 7
 npm run typecheck  # includes the API/frontend compatibility check
 npm run lint:api   # ruff
 npm run gen:api    # regenerate web types after changing API schemas
@@ -68,6 +68,7 @@ npm run gen:api    # regenerate web types after changing API schemas
 ### Integrity (the core idea)
 - Every change is fingerprinted, chained to the one before it, and timestamped by the server.
 - Editing the answer on the laptop, **even after recomputing every local fingerprint**, is still caught. Demo it with the **Tamper** button on `/exam?demo`.
+- **The server records what it heard.** Every spoken change points at the server's own transcript of that audio, and verification checks each sentence's words against it. The review page labels each sentence spoken, edited by voice, or typed, and flags words the server never heard.
 - Audio and answers are encrypted on the server (AES-256-GCM); only the owning teacher can play the audio.
 
 ### Tech
@@ -77,7 +78,7 @@ npm run gen:api    # regenerate web types after changing API schemas
 | Backend | **FastAPI** (Python 3.12, uv), SQLAlchemy and Alembic (SQLite by default, works with Postgres) |
 | Frontend | React and TypeScript (Vite) |
 | AI | All on **Sarvam**: speech-to-text (saaras:v4), voices (bulbul), language model (sarvam-105b), Vision |
-| Tests | 68: API 52, contracts 9, web 7 |
+| Tests | 80: API 64, contracts 9, web 7 |
 | Safety nets | Browser and server fingerprints are checked against shared test cases (`packages/contracts/test-vectors.json`); a type check fails if the API and frontend drift apart |
 
 ### Repo layout
@@ -93,8 +94,7 @@ npm run gen:api    # regenerate web types after changing API schemas
 
 | Phase | Work | Why it matters |
 | --- | --- | --- |
-| **2** | **Server-attested transcription.** The server, not the browser, decides which text goes with which audio. | **Important integrity hole:** today a modified browser could log words that were never spoken. |
-| 3 | ML models: Silero (better silence detection), noise removal, **consent screen**, **voiceprint check**, second-voice detection, anti-spoofing | Proves *who* spoke, catches whispered help and replayed recordings. A strong demo moment. |
+| **3** | ML models: Silero (better silence detection), noise removal, **consent screen**, **voiceprint check**, second-voice detection, anti-spoofing | Proves *who* spoke, catches whispered help and replayed recordings. A strong demo moment. |
 | 4 | Editing anywhere in the answer ("go to sentence 2", "insert after this", reorder) | Biggest real gain for blind students |
 | 5 | Local Whisper alongside Sarvam: automatic unsure-word flags, **offline mode**, commands in Marathi and other languages | Works without internet; flags likely misheard words automatically |
 | 6 | Signed receipts plus a QR code on the answer sheet | A printed sheet can be verified by phone |

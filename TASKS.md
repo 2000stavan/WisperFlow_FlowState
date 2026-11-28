@@ -109,14 +109,21 @@ Notes from Phase 1:
 
 Today the browser decides which text goes with which audio. A modified browser could log words that were never spoken.
 
-- [ ] **2.1** The STT endpoint stores each transcript with its audio fingerprint and returns a signed `transcriptId`.
-- [ ] **2.2** Log entries carry `transcriptId` (contract change on both sides; regenerate the test vectors).
-- [ ] **2.3** Verification checks each inserted sentence came from an attested transcript. Replace, spell and formula edits must come from an attested command transcript. Typed text is labelled "typed".
-- [ ] **2.4** The review page shows a per-sentence origin: spoken / edited by voice command / typed.
-- [ ] **2.5** Test: a forged sentence with real audio but invented text is flagged.
+- [x] **2.1** The STT endpoint stores each transcript (encrypted) with its audio fingerprint and the clip itself, and returns a server-issued `transcriptId`.
+- [x] **2.2** Log entries carry `transcriptId` (contract change on both sides; test vectors regenerated).
+- [x] **2.3** Verification checks each inserted sentence came from an attested transcript. Replace, spell and formula edits must come from an attested command transcript. Typed text is labelled "typed".
+- [x] **2.4** The review page shows a per-sentence origin: spoken / edited by voice command / typed.
+- [x] **2.5** Test: a forged sentence with real audio but invented text is flagged.
   Done when: the new test passes and the honest flow still verifies.
 
-**Phase check:** tamper test and forged-transcript test are both caught; the honest exam verifies.
+**Phase check:** tamper test and forged-transcript test are both caught; the honest exam verifies. ✅ Passed 28 Nov 2026: 80 tests (pytest 64, contracts 9, web 7); live run with real Sarvam speech (TTS → STT): honest dictation "spoken", "replace weak with feeble" "voice edit", forged sentence "unattested", typed sentence "typed", a spoken entry without a transcript refused; browser exam with the tamper demo still caught as "modified".
+
+Notes from Phase 2:
+- 2.1: the id is not signed. The server looks it up in its own table, scoped to the session, which is stronger than a signature (it also gives the server the words). `/api/candidate/stt` now stores the clip too, so the browser no longer uploads audio separately.
+- 2.2: `transcriptId` is left out of the fingerprint when absent, so chains written before Phase 2 still verify. The witness refuses a spoken insert/replace with no `transcriptId`, one from another session or other audio, and a dictation transcript used as a command (or the reverse).
+- 2.3: a sentence dictated in one go must be a contiguous run of the transcript's words; after voice edits, its words must all come from the transcripts in its own history (spelled letters count as a word); a formula must be exactly the LaTeX the server produced from the command, and `/ai/formula` refuses maths words that weren't said. Typed text is attested only where the exam allows the keyboard. Comparison ignores case and punctuation, including strict-mode spoken punctuation.
+- Limits: this proves the words were heard by the server, not who said them (Phase 3: voiceprint, anti-spoofing). Words reordered across several voice edits of one sentence aren't caught, only words that were never said.
+- Seen, not changed: the review page re-verifies without the device's chain, so "the device's log differs from entry N" only shows from the check made at submit time until the teacher opens the review.
 
 ---
 

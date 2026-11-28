@@ -883,6 +883,19 @@ code,
   outline: 2px solid var(--bad);
 }
 
+.origin-tag {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  vertical-align: super;
+  line-height: 1.5;
+  background: var(--bg-sunk);
+  color: var(--ink-soft);
+}
+
 .sentence-playable {
   cursor: pointer;
 }

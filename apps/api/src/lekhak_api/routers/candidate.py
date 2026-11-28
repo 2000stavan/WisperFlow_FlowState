@@ -17,6 +17,7 @@ from ..deps import (
     rate_limit,
 )
 from ..schemas import (
+    AttestedSttResult,
     AudioReceipt,
     CandidateSession,
     CommandOutcome,
@@ -27,15 +28,14 @@ from ..schemas import (
     LogEntry,
     Ok,
     SnapshotRequest,
-    SttResult,
     SubmitRequest,
     SubmitResponse,
     UnsureRequest,
     UnsureResult,
     VerifyRequest,
 )
-from ..security import encrypt, encrypt_json, now_iso
-from ..services import witness
+from ..security import decrypt, encrypt, encrypt_json, now_iso
+from ..services import attest, witness
 from ..services.files import write_once
 from ..services.hashing import sha256_hex
 from ..services.sessions import candidate_session, document_stats, live_status
@@ -110,19 +110,23 @@ async def append_log(entry: LogEntry, candidate: CandidateDep, store: StoreDep, 
     return JSONResponse(result.receipt.wire(), status_code=result.status)
 
 
+async def _store_audio(state, store: Store, session_id: str, data: bytes) -> str:
+    audio_hash = sha256_hex(data)
+    file = state.settings.data_dir / "audio" / session_id / f"{audio_hash}.bin"
+    await write_once(file, encrypt(state.settings.secret_key, data))
+    await store.add_audio(session_id, audio_hash, str(file), len(data))
+    return audio_hash
+
+
 @router.post("/audio", status_code=201)
 async def upload_audio(request: Request, candidate: CandidateDep, store: StoreDep, state: State) -> AudioReceipt:
-    """Stores the audio clip behind a sentence, encrypted, after checking its fingerprint."""
+    """Stores an audio clip, encrypted, after checking its fingerprint. (/stt stores its own clips.)"""
     data = await request.body()
     if not data:
         raise ApiError(400, "Send the audio as an audio/wav body.")
-    actual = sha256_hex(data)
-    if request.headers.get("x-audio-hash") != actual:
+    if request.headers.get("x-audio-hash") != sha256_hex(data):
         raise ApiError(400, "Audio fingerprint does not match the upload.")
-    file = state.settings.data_dir / "audio" / candidate.session.id / f"{actual}.bin"
-    await write_once(file, encrypt(state.settings.secret_key, data))
-    await store.add_audio(candidate.session.id, actual, str(file), len(data))
-    return AudioReceipt(audio_hash=actual)
+    return AudioReceipt(audio_hash=await _store_audio(state, store, candidate.session.id, data))
 
 
 @router.post("/snapshot")
@@ -148,7 +152,13 @@ async def submit(body: SubmitRequest, candidate: CandidateDep, store: StoreDep, 
     if body.document.session_id != session.id:
         raise ApiError(400, "Document belongs to another session.")
     final = body.document.model_copy(update={"submitted": True})
-    verify = await witness.verify(store, session.id, VerifyRequest(document=final, chain=body.chain))
+    verify = await witness.verify(
+        store,
+        session.id,
+        VerifyRequest(document=final, chain=body.chain),
+        key=state.settings.secret_key,
+        allow_keyboard=exam_rules(candidate.exam).allow_keyboard,
+    )
     session.snapshot_enc = encrypt_json(state.settings.secret_key, final.wire())
     session.questions_answered, session.words = document_stats(final)
     session.submitted_at = now_iso()
@@ -162,23 +172,35 @@ async def submit(body: SubmitRequest, candidate: CandidateDep, store: StoreDep, 
 async def speech_to_text(
     request: Request,
     candidate: CandidateDep,
+    store: StoreDep,
     state: State,
     mode: Literal["dictation", "command"] = "dictation",
     question: Annotated[int, Query(gt=0)] = 1,
-) -> SttResult:
+) -> AttestedSttResult:
+    """Transcribes a clip and records what was heard, with the clip, so the log can't claim other words."""
     data = await request.body()
     if not data:
         raise ApiError(400, "Send the audio as an audio/wav body.")
+    if candidate.session.submitted_at:
+        raise ApiError(409, "Already submitted.")
     paper = exam_paper(candidate.exam)
     q = next((x for x in paper.questions if x.number == question), paper.questions[0])
     # Vocabulary comes from the paper (AI-generated per question) plus the student's own voice profile.
-    return await state.sarvam.stt(
+    result = await state.sarvam.stt(
         data,
         mode=mode,
         language_code="unknown" if mode == "command" else q.lang,
         keyterms=[*q.terms, *(candidate.student.keyterms or [])],
         strict=exam_rules(candidate.exam).strict_mode,
     )
+    audio_hash = await _store_audio(state, store, candidate.session.id, data)
+    transcript = await store.add_transcript(
+        candidate.session.id,
+        kind=mode,
+        audio_hash=audio_hash,
+        text_enc=encrypt(state.settings.secret_key, result.text),
+    )
+    return AttestedSttResult(**result.model_dump(), transcript_id=transcript.id)
 
 
 @router.post("/ai/command")
@@ -188,11 +210,29 @@ async def ai_command(body: CommandRequest, candidate: CandidateDep, state: State
 
 
 @router.post("/ai/formula")
-async def ai_formula(body: FormulaRequest, candidate: CandidateDep, state: State) -> FormulaResult:
+async def ai_formula(body: FormulaRequest, candidate: CandidateDep, store: StoreDep, state: State) -> FormulaResult:
     if not exam_rules(candidate.exam).allow_formulas:
         raise ApiError(403, "Formulas are not allowed in this exam.")
+    source = None
+    if body.transcript_id is not None:
+        source = await store.transcript(candidate.session.id, body.transcript_id)
+        if not source or source.kind != "command":
+            raise ApiError(400, "Unknown transcriptId for this session.")
+        heard = decrypt(state.settings.secret_key, source.text_enc).decode("utf-8")
+        if not attest.from_speech(body.spoken, [heard]):
+            raise ApiError(400, "The formula has words you didn't say. Please say it again.")
     rate_limit(state.ai_limiter, f"candidate:{candidate.session.id}")
-    return await state.ai.formula(body.spoken)
+    result = await state.ai.formula(body.spoken)
+    if source:
+        # Recorded so verification can check the formula sentence is exactly what the server produced.
+        await store.add_transcript(
+            candidate.session.id,
+            kind="formula",
+            audio_hash=source.audio_hash,
+            text_enc=encrypt(state.settings.secret_key, result.latex),
+            source_transcript_id=source.id,
+        )
+    return result
 
 
 @router.post("/ai/unsure")
