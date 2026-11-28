@@ -1,0 +1,223 @@
+# Lekhak: build tasks
+
+The working checklist for moving the backend to **FastAPI (Python)** and adding the planned improvements.
+
+**How we use this file**
+
+- Work top to bottom. Finish and check one phase before starting the next, because later phases depend on earlier ones.
+- Tick a box (`- [x]`) only when its **Done when** line is true *and* verified (a test passes, or it was tried in the browser).
+- Each phase ends with a **Phase check**. Run it before moving on.
+- If a task changes scope, edit it here first, then build.
+
+**Already working (current Node backend, to be replaced):** teacher accounts, roster, papers with Sarvam Vision import, exams and rules, live view, witness and verification, encrypted answers and audio, Sarvam STT/TTS/LLM, AI command fallback with sound-alike matching, spoken formulas, Braille, study mode. All of it must keep working after the move (Phase 1).
+
+---
+
+## Decisions needed before Phase 3 (answer in chat)
+
+- [ ] **Hugging Face token:** pyannote speaker diarization (second-voice detection) is a gated model. Someone must accept its terms on huggingface.co and add `HF_TOKEN` to `.env`. Without it, task 3.6 is skipped.
+- [ ] **Password reset email:** which email service (e.g. Resend, SendGrid, Gmail SMTP)? Without one, task 8.4 uses admin-issued reset links instead.
+- [ ] **Model sizes:** default is CPU-friendly sizes for the M4 Mac (`large-v3-turbo` for Whisper). Confirm, or choose smaller models for older school laptops.
+
+---
+
+## Phase 0 — Python project setup
+
+- [x] **0.1 Toolchain.** Install `uv`; pin Python **3.12** for the API (several ML libraries lag on 3.13).
+  Done when: `uv run python --version` prints 3.12.x inside `apps/api`.
+- [x] **0.2 Project layout.** Create `apps/api` with `pyproject.toml`, `src/lekhak_api/` (`main.py`, `config.py`, `db.py`, `models.py`, `schemas.py`, `security.py`, `routers/`, `services/`, `ml/`) and `tests/`.
+  Done when: `uv run uvicorn lekhak_api.main:app` serves `GET /api/health`.
+- [x] **0.3 Dependencies.** fastapi, uvicorn, pydantic v2, pydantic-settings, SQLAlchemy 2 + Alembic, httpx, cryptography, sse-starlette, python-multipart, pytest, pytest-asyncio.
+  Done when: `uv sync` succeeds from a clean clone.
+- [x] **0.4 Dev scripts.** Root `npm run dev` starts the FastAPI server and the Vite web app together; `.claude/launch.json` updated.
+  Done when: one command starts both, and the web app reaches `/api/health` through the Vite proxy.
+
+**Phase check:** fresh clone → `npm run setup` (npm install + uv sync) + `npm run dev` works. ✅ Passed 28 Nov 2026: clean copy, FastAPI health reached through the Vite proxy, Sarvam key detected.
+
+---
+
+## Phase 1 — FastAPI backend with full feature parity
+
+### 1A. Contracts and hashing (must match the browser exactly)
+
+- [x] **1.1 Pydantic schemas** for every contract and API body: TranscriptEvent, EditAction, AnswerDocument, LogEntry, WitnessReceipt, VerifyRequest/Result, Teacher, Student, Paper, PaperImport, Exam, ExamRules, RulesProfile, CandidateSession, CandidateStatus, LiveMessage, SessionReview, and the AI request/response types.
+  Done when: each matches the TypeScript contract field for field (same names, nullability and enums).
+- [x] **1.2 Hashing in Python.** `normalize_text` (NFC, single spaces, trim), `canonical_json` (sorted keys, same number and escape formatting as JS `JSON.stringify`), `sha256_hex`, `compute_entry_hash`, `check_chain`, `replay_text_hashes`.
+  Done when: task 1.3 passes.
+- [x] **1.3 Cross-language test vectors.** A shared `packages/contracts/test-vectors.json`: texts (English, Hindi, combining accents, extra spaces) and log entries with their expected hashes. Both the TS test and the Python test read it.
+  Done when: TS and Python produce identical hashes for every vector. **Blocker for everything else:** if hashes differ, verification breaks.
+- [x] **1.4 Generated frontend types.** Generate TypeScript types from FastAPI's OpenAPI schema (`openapi-typescript`); the web app uses them for API calls. Keep `packages/contracts` only for browser-side hashing, the model and Braille.
+  Done when: `npm run gen:api` regenerates types and the web app type-checks.
+
+### 1B. Core server
+
+- [x] **1.5 Config** with pydantic-settings: `.env`, data directory, auto-generated encryption key (`data/secret.key`, mode 600), Sarvam settings, cookie security, CORS off (same origin).
+  Done when: the server starts with no `.env` and creates the key once.
+- [x] **1.6 Database.** SQLAlchemy models for teachers, auth tokens, students, papers, paper imports, rule presets, exams, exam sessions, log entries, audio clips. Alembic migration `0001`. SQLite by default; Postgres via `DATABASE_URL`.
+  Done when: `alembic upgrade head` creates the schema on SQLite and on Postgres.
+- [x] **1.7 Security.** AES-256-GCM encrypt/decrypt (`cryptography`), scrypt password hashing, random tokens stored as SHA-256 hashes, join codes without look-alike characters.
+  Done when: unit tests cover a round trip and a wrong password.
+- [x] **1.8 Auth.** httpOnly cookie sessions for teachers (14 days) and candidates (24 hours); FastAPI dependencies `current_teacher` and `current_candidate`.
+  Done when: protected routes return 401 without a cookie.
+- [x] **1.9 Error handling.** Validation errors → 400 `{error}`; domain errors → their status; Sarvam errors → mapped status; 500 hides internals.
+  Done when: the web app shows the same error messages as today.
+- [x] **1.10 Rate limiting** for login, signup, join, AI, speech and study (in memory now; Redis-ready interface).
+  Done when: the 31st login in a minute returns 429.
+
+### 1C. Endpoints (same paths, so the frontend barely changes)
+
+- [x] **1.11 Auth:** signup, login, logout, me.
+- [x] **1.12 Students:** list, create, update, delete (roll numbers unique per teacher).
+- [x] **1.13 Papers:** list, get, create, update, delete, regenerate vocabulary; AI vocabulary on save.
+- [x] **1.14 Paper import:** upload PDF or image → background task (Sarvam Vision → AI structuring → question cleanup) → poll.
+- [x] **1.15 Rule presets:** list, create, delete.
+- [x] **1.16 Exams:** list with counts, create (paper snapshot), get, open/close, delete, candidate list.
+- [x] **1.17 Live feed:** SSE with snapshot, candidate updates and a ping every 15 s.
+- [x] **1.18 Review:** session review with fresh verification, encrypted audio playback, Braille (BRF) download.
+- [x] **1.19 Candidates:** join, session, leave, log append (witness), audio upload with fingerprint check, snapshot, submit.
+- [x] **1.20 Speech and AI:** candidate STT, AI command, formula, unsure words; `/api/speech` with disk cache; study STT and cleanup.
+- [x] **1.21 Serve the built web app** in production, with an SPA fallback.
+  Done when (1.11–1.21): every endpoint the web app calls exists with the same request and response shape.
+
+### 1D. Services
+
+- [x] **1.22 Witness service:** append in one DB transaction (seq and prevHash checks, idempotent retries, deadline grace, no entries after submit); verify against the server copy only.
+- [x] **1.23 Sarvam client** (async httpx): STT `saaras:v4` with keyterms and word timestamps, TTS `bulbul`, chat with JSON schema and a retry, Document AI job and polling.
+- [x] **1.24 AI service port** with every guard: command interpretation, `comes_from_speech`, `sound_key`, `closest_phrase`, `repair_latex`, `clean_question_text`, formula, unsure words, vocabulary, paper structuring, study cleanup.
+- [x] **1.25 Braille port:** UEB grade 1 + Bharati Braille + BRF layout, verified against the TS output for the same text.
+
+### 1E. Tests and switch-over
+
+- [x] **1.26 Port all server tests to pytest:** full exam with audio playback, tamper caught at submit, teacher isolation, password checks, audio fingerprint check, AI guards (Agba → Akbar, invented words refused), scanned import.
+  Done when: `uv run pytest` passes.
+- [x] **1.27 Browser run-through** of the full flow (sign up → student → paper → exam → join → write → misheard replace → formula → tamper → submit → review).
+  Done when: the result matches today's Node version.
+- [x] **1.28 Remove `apps/server`** (Node), update README, root scripts and CI.
+  Done when: the repo has a single backend.
+
+**Phase check:** all pytest and web tests pass; the full browser flow works; nothing calls the old server. ✅ Passed 28 Nov 2026: 68 tests (pytest 52, contracts 9, web 7); full browser run on FastAPI matched the Node version (misheard "Agba" → Aurangzeb via AI, Hindi answer, formula, tamper caught as Mismatch, red sentence in review).
+
+Notes from Phase 1:
+- 1.3 vectors cover Hindi, combining accents, NBSP/ideographic/BOM spaces, control characters, U+2028/9 and Braille; Python matched all on the first run.
+- 1.6 migration verified on SQLite and on a local Postgres 18.
+- Found and fixed during the run-through: Python's email validator rejected `.test` domains (now the same pattern as the web contract); the AI sometimes returned an empty vocabulary list (now retried once).
+- 1.28: no CI existed to update; old Node dev data moved out of the repo, source recoverable from commit 7e363fa.
+
+---
+
+## Phase 2 — Close the integrity hole: server-attested transcription
+
+Today the browser decides which text goes with which audio. A modified browser could log words that were never spoken.
+
+- [ ] **2.1** The STT endpoint stores each transcript with its audio fingerprint and returns a signed `transcriptId`.
+- [ ] **2.2** Log entries carry `transcriptId` (contract change on both sides; regenerate the test vectors).
+- [ ] **2.3** Verification checks each inserted sentence came from an attested transcript. Replace, spell and formula edits must come from an attested command transcript. Typed text is labelled "typed".
+- [ ] **2.4** The review page shows a per-sentence origin: spoken / edited by voice command / typed.
+- [ ] **2.5** Test: a forged sentence with real audio but invented text is flagged.
+  Done when: the new test passes and the honest flow still verifies.
+
+**Phase check:** tamper test and forged-transcript test are both caught; the honest exam verifies.
+
+---
+
+## Phase 3 — ML models (inside the FastAPI app)
+
+- [ ] **3.1 Model manager.** Lazy download and load at startup, a `ml/` folder per model, health shows which models are loaded; heavy inference runs in a thread pool so requests don't block.
+- [ ] **3.2 Silero VAD in the browser** (`@ricky0123/vad-web`) replaces the volume-based filter, with the same segment interface.
+  Done when: a fan or keyboard noise produces no segments; speech still does.
+- [ ] **3.3 Noise removal** (DeepFilterNet) applied to audio before STT, behind a setting.
+  Done when: a noisy clip transcribes better than without it (manual A/B on 5 clips).
+- [ ] **3.4 Consent screen** (required before any voiceprint): the student hears and accepts what is recorded, why, and when it is deleted; consent stored with a timestamp.
+- [ ] **3.5 Voiceprint enrolment and checks** (SpeechBrain ECAPA `speechbrain/spkrec-ecapa-voxceleb`): a 30-second read-aloud enrolment at the first exam; each sentence's audio scored against it.
+  Done when: the review page shows "voice matches" or "check voice" per sentence. A mismatch only flags, never blocks.
+- [ ] **3.6 Second-voice detection** (pyannote speaker diarization; needs `HF_TOKEN`): flags clips where two speakers are present.
+- [ ] **3.7 Anti-spoofing** (AASIST, pretrained on ASVspoof 2019): flags recorded or AI-generated audio.
+  Done when: playing a TTS clip into the mic is flagged in review.
+- [ ] **3.8 Invigilator view** shows voice warnings live (the count per candidate).
+
+**Phase check:** a demo run where an honest student is green, and a replayed or TTS clip is flagged.
+
+---
+
+## Phase 4 — Cursor-based voice editing (for students who can't see the screen)
+
+- [ ] **4.1** Add a cursor to the editor model: current question, paragraph and sentence.
+- [ ] **4.2** New commands: go to sentence N / paragraph N / start / end; read from here; read sentence N; read paragraph N; insert after this; move this sentence up/down; delete sentence N / paragraph N.
+- [ ] **4.3** Dictation inserts at the cursor, not only at the end.
+- [ ] **4.4** Spoken landmarks: "paragraph 2, sentence 3 of 4" after every move.
+- [ ] **4.5** Voice settings: "speak faster" or "slower", voice choice, verbosity; saved per student.
+- [ ] **4.6** Unit tests for every new command (English and Hindi).
+
+**Phase check:** a full answer can be written, reordered and corrected with the screen off.
+
+---
+
+## Phase 5 — Better recognition: two engines and offline mode
+
+- [ ] **5.1 Local Whisper** (`faster-whisper`, `large-v3-turbo`) with word probabilities.
+- [ ] **5.2 IndicConformer** (`ai4bharat/indic-conformer-600m-multilingual`) for Marathi and other Indian languages offline (check licence and size first).
+- [ ] **5.3 Two-engine confidence:** run Sarvam and the local model on each clip; words where they disagree become "unsure" automatically.
+  Done when: unsure words are underlined without the student asking.
+- [ ] **5.4 Offline mode:** if Sarvam is unreachable, the local model is used; the UI says "offline recognition".
+- [ ] **5.5 Command matching by meaning** (`intfloat/multilingual-e5-small`): commands work in Marathi and other languages without per-language rules; the LLM stays as fallback.
+- [ ] **5.6 Numbers and negatives read back with emphasis** ("can NOT", "fifteen, one-five").
+- [ ] **5.7 Answer words as hints** for command clips, so "replace Akbar" is heard right first time.
+
+**Phase check:** with Wi-Fi off, a student can still dictate (local model), and the teacher later verifies normally.
+
+---
+
+## Phase 6 — Verifiable on paper
+
+- [ ] **6.1** An Ed25519 signing key generated on first run; the public key is published at `/api/public-key`.
+- [ ] **6.2** Every witness receipt and every submitted session is signed.
+- [ ] **6.3** The answer-sheet PDF carries a QR code with the session id and signature.
+- [ ] **6.4** A public `/verify` page: scan or paste → checks the signature and shows the result, with no login.
+  Done when: a printed answer sheet can be verified by phone.
+
+---
+
+## Phase 7 — Invigilator and teacher tools
+
+- [ ] **7.1** Pause and resume one candidate's timer; add extra time to one candidate (logged in the chain).
+- [ ] **7.2** Broadcast announcements: typed by the invigilator, spoken to every candidate.
+- [ ] **7.3** Roster import from a CSV file, with a preview and error rows.
+- [ ] **7.4** Results export: a ZIP of all answer sheets (PDF + BRF) plus a CSV summary (roll, words, verified, voice flags).
+- [ ] **7.5** Server-side auto-submit when time runs out (candidates whose laptop closed).
+- [ ] **7.6** AI marking assistant (teacher-only): the teacher writes a rubric, the AI suggests marks with reasons, the teacher accepts or edits.
+
+---
+
+## Phase 8 — Privacy and security
+
+- [ ] **8.1** Retention settings per exam (e.g. delete audio 30 days after results); a scheduled deletion job; deletion logged.
+- [ ] **8.2** A separate data key per session (envelope encryption); master key rotation.
+- [ ] **8.3** Encrypt the copy saved in the browser (IndexedDB) with a per-session key from the server.
+- [ ] **8.4** Password reset (email or admin link, per the decision above).
+- [ ] **8.5** Security headers (CSP, HSTS behind HTTPS), CSRF token for state-changing requests.
+- [ ] **8.6** Data export and delete for a student, on request.
+
+---
+
+## Phase 9 — Remaining items from the product plan
+
+- [ ] **9.1** Practice mode with guided exercises (try each command once, with spoken feedback).
+- [ ] **9.2** Voice-built diagrams preview: "add box Sun, arrow to Leaf" → a simple labelled diagram (Mermaid).
+- [ ] **9.3** Desktop kiosk app (Electron) that only opens Lekhak and the server.
+- [ ] **9.4** Screen-reader pass with NVDA: labels, live regions, no double speech.
+- [ ] **9.5** Live-microphone test on a real laptop (English, Hindi, mixed; quiet and noisy room).
+
+---
+
+## Phase 10 — Quality and delivery
+
+- [ ] **10.1** Playwright end-to-end test of the full exam flow (teacher + student, typed input).
+- [ ] **10.2** Load test: 100 simultaneous candidates writing and syncing (k6 or Locust).
+- [ ] **10.3** Docker Compose: API + built web app, one command.
+- [ ] **10.4** README and team guide updated; demo script re-checked against the new features.
+
+---
+
+## Later (not in this round)
+
+Live streaming transcripts (Sarvam real-time API) · the "exam box" offline hall server that syncs later · Postgres + Redis + object storage at scale · school and admin accounts · personalised models for impaired speech.
