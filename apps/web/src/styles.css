@@ -869,9 +869,15 @@ code,
   background: var(--accent-soft);
 }
 
-.sentence-unsure {
+.sentence-unsure,
+.word-unsure {
   text-decoration: underline wavy var(--accent);
   text-underline-offset: 5px;
+}
+
+.word-unsure {
+  background: none;
+  color: inherit;
 }
 
 .sentence-ok {

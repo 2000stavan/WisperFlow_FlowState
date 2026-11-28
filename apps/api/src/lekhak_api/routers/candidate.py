@@ -1,6 +1,7 @@
 """Students taking an exam: join, write (log, audio, snapshots), submit, speech and AI help."""
 
 import asyncio
+import logging
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query, Request, Response
@@ -28,6 +29,7 @@ from ..schemas import (
     JoinRequest,
     LogEntry,
     Ok,
+    SecondOpinion,
     SnapshotRequest,
     SpeechSettings,
     SubmitRequest,
@@ -40,11 +42,14 @@ from ..schemas import (
     VoiceSetup,
 )
 from ..security import decrypt, encrypt, encrypt_json, now_iso
-from ..services import attest, voice, witness
+from ..services import asr, attest, voice, witness
 from ..services.files import write_once
 from ..services.hashing import sha256_hex
+from ..services.sarvam import SarvamError
 from ..services.sessions import candidate_session, document_stats, live_status, speech_settings
 from ..services.store import Store, exam_paper, exam_rules
+
+log = logging.getLogger("lekhak.stt")
 
 router = APIRouter(prefix="/api/candidate", tags=["candidate"])
 
@@ -233,32 +238,94 @@ async def speech_to_text(
         raise ApiError(409, "Already submitted.")
     paper = exam_paper(candidate.exam)
     q = next((x for x in paper.questions if x.number == question), paper.questions[0])
+    key = state.settings.secret_key
+    # Vocabulary comes from the paper (AI-generated per question) plus the student's own voice profile.
+    keyterms = [*q.terms, *(candidate.student.keyterms or [])]
+    if mode == "command":
+        # Words the student has already said in this exam, so "replace Akbar..." is heard right (TASKS 5.7).
+        said = [
+            decrypt(key, row.text_enc).decode("utf-8")
+            for row in await store.transcripts(candidate.session.id)
+            if row.kind == "dictation"
+        ]
+        keyterms = [*asr.answer_hints(said), *keyterms]
+    language = "unknown" if mode == "command" else q.lang
     # Voice checks run on the model threads while Sarvam transcribes, so they add no waiting.
-    voiceprint = voice.voiceprint_of(state.settings.secret_key, candidate.student)
+    voiceprint = voice.voiceprint_of(key, candidate.student)
     analysis_task = asyncio.ensure_future(state.ml.run(voice.analyse_clip, state.ml, state.settings, voiceprint, data))
     analysis = await analysis_task if state.settings.noise_removal else None
-    # Vocabulary comes from the paper (AI-generated per question) plus the student's own voice profile.
-    result = await state.sarvam.stt(
-        analysis.cleaned_wav if analysis and analysis.cleaned_wav else data,
-        mode=mode,
-        language_code="unknown" if mode == "command" else q.lang,
-        keyterms=[*q.terms, *(candidate.student.keyterms or [])],
-        strict=exam_rules(candidate.exam).strict_mode,
-    )
+    clip = analysis.cleaned_wav if analysis and analysis.cleaned_wav else data
+
+    def local() -> asyncio.Future:
+        return asyncio.ensure_future(state.ml.run(asr.local_transcribe, state.ml, clip, language, keyterms))
+
+    # The local engine hears dictation at the same time, as a second opinion (TASKS 5.3).
+    wants_second = mode == "dictation" and asr.base_language(q.lang) in state.settings.second_opinion_langs
+    local_task = local() if wants_second and state.ml.get("whisper") is not None else None
+    try:
+        result = await state.sarvam.stt(
+            clip, mode=mode, language_code=language, keyterms=keyterms, strict=exam_rules(candidate.exam).strict_mode
+        )
+    except SarvamError as err:
+        # Sarvam can't be reached (or refused): the local engine's words are used instead (TASKS 5.4).
+        heard = await (local_task or local()) if state.ml.get("whisper") is not None else None
+        if heard is None:
+            raise
+        log.warning("Sarvam failed (%s); using local recognition for session %s", err.code, candidate.session.id)
+        result = asr.as_stt_result(heard, state.ml.get("whisper").provider)
+        local_task = None  # its words are the transcript now, not a second opinion
     analysis = analysis or await analysis_task
     audio_hash = await _store_audio(state, store, candidate.session.id, data)  # the original, not the cleaned copy
     transcript = await store.add_transcript(
         candidate.session.id,
         kind=mode,
         audio_hash=audio_hash,
-        text_enc=encrypt(state.settings.secret_key, result.text),
+        text_enc=encrypt(key, result.text),
         seconds=analysis.seconds,
         voice_similarity=analysis.similarity,
         spoof_score=analysis.spoof,
+        provider=result.provider,
     )
     if voice.Policy.of(state.settings).is_warning(analysis.similarity, analysis.spoof):
         await _publish(state, store, candidate.session.id)  # the invigilator sees the warning at once
-    return AttestedSttResult(**result.model_dump(), transcript_id=transcript.id)
+    second = local_task is not None and bool(result.text.strip())
+    if second:
+        # Finishes after this response (the local engine is slower than Sarvam), so the student never waits.
+        task = asyncio.ensure_future(_second_opinion(state, transcript.id, result.text, local_task))
+        state.second_opinions[transcript.id] = task
+        task.add_done_callback(lambda _: state.second_opinions.pop(transcript.id, None))
+    return AttestedSttResult(**result.model_dump(), transcript_id=transcript.id, second_opinion=second)
+
+
+async def _second_opinion(state, transcript_id: str, heard: str, local_task: asyncio.Future) -> list[str]:
+    other = await local_task
+    if other is None:
+        return []
+    async with state.sessions() as db:
+        await Store(db).set_second_opinion(transcript_id, encrypt(state.settings.secret_key, other.text))
+    return asr.disagreements(heard, other.text)
+
+
+@router.get("/stt/{transcript_id}/second-opinion")
+async def second_opinion(transcript_id: str, candidate: CandidateDep, store: StoreDep, state: State) -> SecondOpinion:
+    """Words of this clip the local engine heard differently; waits for it to finish (TASKS 5.3)."""
+    row = await store.transcript(candidate.session.id, transcript_id)
+    if not row:
+        raise ApiError(404, "Unknown transcript.")
+    if task := state.second_opinions.get(transcript_id):
+        try:
+            words = await asyncio.wait_for(asyncio.shield(task), state.settings.second_opinion_wait_seconds)
+        except TimeoutError:
+            return SecondOpinion(ready=False, words=[])
+        except Exception:  # the local engine failed on this clip: no second opinion, nothing to flag
+            log.exception("second opinion failed for %s", transcript_id)
+            return SecondOpinion(ready=False, words=[])
+        return SecondOpinion(ready=True, words=words)
+    if row.second_text_enc is None:
+        return SecondOpinion(ready=False, words=[])
+    key = state.settings.secret_key
+    heard, other = (decrypt(key, x).decode("utf-8") for x in (row.text_enc, row.second_text_enc))
+    return SecondOpinion(ready=True, words=asr.disagreements(heard, other))
 
 
 @router.post("/ai/command")

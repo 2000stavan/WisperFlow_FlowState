@@ -1,4 +1,5 @@
-"""Pretrained ML models: VAD, voiceprints, anti-spoofing, noise removal (TASKS Phase 3)."""
+"""Pretrained ML models: VAD, voiceprints, anti-spoofing, noise removal (Phase 3); local speech-to-text and
+command matching by meaning (Phase 5)."""
 
 from pathlib import Path
 
@@ -29,10 +30,25 @@ def _denoise(path: Path):
     return DeepFilterDenoiser(path)
 
 
-def default_manager(models_dir: Path, enabled: set[str]) -> ModelManager:
+def _commands(path: Path):
+    from .commands import E5Commands
+
+    return E5Commands(path)
+
+
+def default_manager(
+    models_dir: Path, enabled: set[str], *, whisper_model: str = "small", whisper_threads: int = 4
+) -> ModelManager:
+    def whisper(path: Path):
+        from .whisper import LocalWhisper
+
+        return LocalWhisper(path, whisper_model, whisper_threads)
+
     manager = ModelManager(models_dir, enabled)
     manager.register("vad", "Silero VAD: how much of a clip is speech", _vad)
     manager.register("voiceprint", "SpeechBrain ECAPA-TDNN speaker voiceprints", _voiceprint)
     manager.register("spoof", "AASIST replay and synthetic-speech detection", _spoof)
     manager.register("denoise", "DeepFilterNet 3 noise removal", _denoise)
+    manager.register("whisper", f"faster-whisper {whisper_model}: second engine and offline recognition", whisper)
+    manager.register("commands", "multilingual-e5-small: commands matched by meaning", _commands)
     return manager

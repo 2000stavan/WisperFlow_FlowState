@@ -92,8 +92,32 @@ export function ChipsInput({ value, onChange, label, hint, max = 50 }: { value: 
 export interface SentenceDecor {
   className?: string;
   title?: string;
+  /** Words to underline inside the sentence, each with its own tooltip. */
+  marks?: { word: string; title: string }[];
   onClick?: () => void;
   after?: ReactNode;
+}
+
+/** A sentence's text with some words underlined (a word not found marks the whole sentence). */
+function Marked({ text, marks }: { text: string; marks?: SentenceDecor['marks'] }) {
+  if (!marks?.length) return <>{text}</>;
+  const lowered = text.toLocaleLowerCase();
+  const located = marks.map((m) => ({ ...m, at: lowered.indexOf(m.word.toLocaleLowerCase()) }));
+  const missing = located.filter((m) => m.at < 0).map((m) => m.title);
+  const parts: ReactNode[] = [];
+  let offset = 0;
+  for (const m of located.filter((x) => x.at >= 0).sort((a, b) => a.at - b.at)) {
+    if (m.at < offset) continue;
+    parts.push(text.slice(offset, m.at));
+    parts.push(
+      <mark key={m.at} className="word-unsure" title={m.title}>
+        {text.slice(m.at, m.at + m.word.length)}
+      </mark>,
+    );
+    offset = m.at + m.word.length;
+  }
+  parts.push(text.slice(offset));
+  return missing.length ? <span className="sentence-unsure" title={missing.join(' ')}>{parts}</span> : <>{parts}</>;
 }
 
 /** Renders one question's answer: paragraphs of sentences, formulas typeset. */
@@ -106,7 +130,7 @@ export function AnswerView({ answer, lang, decorate }: { answer: QuestionAnswer;
         <p key={p.id} lang={lang}>
           {p.sentences.map((s) => {
             const d = decorate?.(s) ?? {};
-            const content = s.kind === 'formula' ? <Formula latex={s.text} /> : s.text;
+            const content = s.kind === 'formula' ? <Formula latex={s.text} /> : <Marked text={s.text} marks={d.marks} />;
             return (
               <span key={s.id}>
                 {d.onClick ? (

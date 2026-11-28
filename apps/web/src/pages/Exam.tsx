@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { LANGUAGE_NAMES, type Sentence } from '@lekhak/contracts';
+import { LANGUAGE_NAMES, type Sentence, type UnsureWord } from '@lekhak/contracts';
 import { AnswerView, Brand, CommandIcon, Formula, MicIcon, SpeakerIcon, formatDuration } from '../components/ui';
 import { ExamController, type InputState } from '../exam/controller';
 import { currentQuestion } from '../exam/model';
@@ -65,7 +65,11 @@ function ExamView({ controller }: { controller: ExamController }) {
     for (const item of state.log) if (item.entry.sentenceId) map.set(item.entry.sentenceId, Boolean(item.receipt));
     return map;
   }, [state.log]);
-  const unsureIds = useMemo(() => new Map(state.unsure.map((u) => [u.sentenceId, u])), [state.unsure]);
+  const unsureBySentence = useMemo(() => {
+    const map = new Map<string, UnsureWord[]>();
+    for (const u of state.unsure) map.set(u.sentenceId, [...(map.get(u.sentenceId) ?? []), u]);
+    return map;
+  }, [state.unsure]);
 
   if (state.phase === 'error' && state.error === 'not_joined') return <Navigate to="/join" replace />;
 
@@ -101,8 +105,9 @@ function ExamView({ controller }: { controller: ExamController }) {
   const status = state.speaking ? 'speaking' : state.input;
 
   const decorate = (s: Sentence) => ({
-    className: [state.recentIds.includes(s.id) ? 'sentence-new' : '', unsureIds.has(s.id) ? 'sentence-unsure' : ''].join(' '),
-    title: unsureIds.get(s.id) ? `Check “${unsureIds.get(s.id)!.word}”: ${unsureIds.get(s.id)!.reason}` : undefined,
+    className: state.recentIds.includes(s.id) ? 'sentence-new' : '',
+    // Each doubtful word is underlined in place, with the reason on hover (TASKS 5.3).
+    marks: unsureBySentence.get(s.id)?.map((u) => ({ word: u.word, title: `Check “${u.word}”: ${u.reason}` })),
     after: (
       <sup className={`witness-tick ${witnessed.get(s.id) ? 'ok' : ''}`} aria-hidden="true" title={witnessed.get(s.id) ? 'Saved to server' : 'Saving…'}>
         {witnessed.get(s.id) ? '✓' : '…'}
@@ -135,6 +140,12 @@ function ExamView({ controller }: { controller: ExamController }) {
             <span className="dot" />
             {state.saveState === 'offline' ? 'Offline: saved on this device' : pending ? `Saving ${pending}…` : 'Saved to server'}
           </span>
+          {state.offlineRecognition && (
+            <span className="pill pill-warn" role="status" title="Sarvam can't be reached; speech is recognised on the exam server itself">
+              <span className="dot" />
+              Offline recognition
+            </span>
+          )}
           {!submitted && (
             <span className={`timer ${state.remainingMs < 5 * 60_000 ? 'timer-low' : ''}`} aria-label={`Time left ${formatDuration(state.remainingMs)}`}>
               {formatDuration(state.remainingMs)}

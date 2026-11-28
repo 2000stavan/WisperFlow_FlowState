@@ -179,16 +179,25 @@ Notes from Phase 4:
 
 ## Phase 5 — Better recognition: two engines and offline mode
 
-- [ ] **5.1 Local Whisper** (`faster-whisper`, `large-v3-turbo`) with word probabilities.
+- [x] **5.1 Local Whisper** (`faster-whisper`, `large-v3-turbo`) with word probabilities.
 - [ ] **5.2 IndicConformer** (`ai4bharat/indic-conformer-600m-multilingual`) for Marathi and other Indian languages offline (check licence and size first).
-- [ ] **5.3 Two-engine confidence:** run Sarvam and the local model on each clip; words where they disagree become "unsure" automatically.
+- [x] **5.3 Two-engine confidence:** run Sarvam and the local model on each clip; words where they disagree become "unsure" automatically.
   Done when: unsure words are underlined without the student asking.
-- [ ] **5.4 Offline mode:** if Sarvam is unreachable, the local model is used; the UI says "offline recognition".
-- [ ] **5.5 Command matching by meaning** (`intfloat/multilingual-e5-small`): commands work in Marathi and other languages without per-language rules; the LLM stays as fallback.
-- [ ] **5.6 Numbers and negatives read back with emphasis** ("can NOT", "fifteen, one-five").
-- [ ] **5.7 Answer words as hints** for command clips, so "replace Akbar" is heard right first time.
+- [x] **5.4 Offline mode:** if Sarvam is unreachable, the local model is used; the UI says "offline recognition".
+- [x] **5.5 Command matching by meaning** (`intfloat/multilingual-e5-small`): commands work in Marathi and other languages without per-language rules; the LLM stays as fallback.
+- [x] **5.6 Numbers and negatives read back with emphasis** ("can NOT", "fifteen, one-five").
+- [x] **5.7 Answer words as hints** for command clips, so "replace Akbar" is heard right first time.
 
-**Phase check:** with Wi-Fi off, a student can still dictate (local model), and the teacher later verifies normally.
+**Phase check:** with Wi-Fi off, a student can still dictate (local model), and the teacher later verifies normally. ✅ (live in the browser, with Sarvam blocked by a dead proxy: dictation recognised locally, "Offline recognition" shown, submitted, verified `ok`)
+
+Notes from Phase 5:
+- 5.1: built with `faster-whisper` (CTranslate2, int8, CPU) and word probabilities. The default size is **`small`**, not `large-v3-turbo`: on this 12-core laptop CPU, small took about 0.5x real time and turbo about 2x real time (8.5 s for a 4 s clip), too slow to help during an exam. `WHISPER_MODEL=large-v3-turbo` still works on faster machines. Weights: small 486 MB, turbo 1.6 GB, downloaded into `data/models/whisper/<size>`.
+- 5.2: **skipped**. `ai4bharat/indic-conformer-600m-multilingual` is MIT-licensed but gated on Hugging Face, and no `HF_TOKEN` is set (same as 3.6). This matters: Whisper is weak in Hindi (25% word errors at turbo, 54% at small, against Sarvam's 3% on the same TTS clips), so offline recognition is only good in English for now.
+- 5.3: the local engine hears each English dictation clip alongside Sarvam; Sarvam's reply goes back at once (about 0.4 s live) and the comparison follows (about 1.8 s), so the student never waits. Number formats ("1789" / "seventeen eighty nine") and spelling variants of long words are not counted as disagreement. Verified in the browser with real Sarvam TTS fed in as the microphone: "phloem" and "rupee" were underlined without asking ("rupee" was really wrong: the clip said "rupiya"). English only (`SECOND_OPINION_LANGUAGES=en`), because in Hindi the local engine would flag correct words. On 52 real-speaker clips (LibriSpeech, 947 words) it underlined 1.8% of words; 5 of those 17 were real Sarvam mistakes, catching 5 of Sarvam's 13. A useful but noisy hint; most false underlines were rare names Whisper small misheard.
+- 5.4: any Sarvam failure (unreachable, no key, server error, quota) falls back to the local engine; the transcript is stored with `provider = local:faster-whisper:small`, so attestation and verification work unchanged. Server speech (TTS) is unavailable offline; the browser's own voice takes over, as before.
+- 5.5: multilingual-e5-small, examples written once (mostly English, a few Hindi), plus "leave it to the language model" examples for commands with content or numbers. Accepted only at similarity ≥ 0.90 and a lead of ≥ 0.015 over any other action. On commands not in the examples (Marathi, Kannada, Telugu, Punjabi, English): 12 of 17 understood, **0 wrong**, 5 left to the language model; without the lead rule 4 of 17 ran the wrong action. About 20 ms per command. Offline, a command it can't match gets "I only understand the usual commands".
+- 5.6: read-backs (read sentence / paragraph / answer, read from here, "Written: …") say "can NOT", "do NOT", and repeat numbers digit by digit ("15, one five"; Hindi digits in the answer's language). The written answer is unchanged. Not judged by ear: whether bulbul stresses a capitalised NOT is unknown; the separate word and the repeated digits are certain.
+- 5.7: command clips get the student's own earlier words as hints (from the server's attested transcripts, never the browser). Live with Sarvam on 8 command clips naming words from an answer: 8 of 8 heard right with hints, 6 of 8 without ("Holkars" was "whole cars", "rupiya" was "rupaya"). Hints made Sarvam write "Replaced …" twice, so the command rules now accept "replaced".
 
 ---
 

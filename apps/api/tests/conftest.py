@@ -20,6 +20,8 @@ class FakeSarvam:
         self.document_text = document_text
         #: What the fake recogniser "hears" next.
         self.stt_text = "hello"
+        #: Set to make speech-to-text fail, as when Sarvam can't be reached.
+        self.stt_error: Exception | None = None
         self.calls: list[str] = []
 
     @property
@@ -30,6 +32,8 @@ class FakeSarvam:
         self, audio: bytes, *, mode: str, language_code: str, keyterms: list[str], strict: bool = False
     ) -> SttResult:
         self.calls.append(f"stt:{mode}:{language_code}:{','.join(keyterms)}")
+        if self.stt_error:
+            raise self.stt_error
         return SttResult(text=self.stt_text, words=[], language_code="en-IN", provider="fake")
 
     async def tts(self, text: str, language_code: str, *, pace: float = 1.0, speaker: str | None = None) -> bytes:

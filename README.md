@@ -53,7 +53,9 @@ Join with code and roll number, press **Start** and speak. Hold **Space** (or a 
 - speak faster / slower, change voice, be brief / detailed (remembered for the next exam)
 - submit, then yes
 
-If a command isn't recognised, or a word was misheard ("replace **Agba** with Aurangzeb"), the server's AI resolves it against the actual answer. It can never add words the student didn't say.
+If a command isn't recognised, the server first matches it by meaning (multilingual-e5-small, so Marathi, Tamil or Bengali commands work without rules), then asks the AI, which also resolves misheard words ("replace **Agba** with Aurangzeb") against the actual answer. It can never add words the student didn't say.
+
+**Two speech engines.** A local Whisper model (`small`, on the server's CPU) double-checks English dictation: words it heard differently from Sarvam are underlined a moment later, without the student asking. If Sarvam can't be reached, the local model transcribes instead and the page says "Offline recognition". Numbers and negatives are read back with emphasis ("can NOT", "15, one five").
 
 **Study mode** (`/study`): dictation for notes and homework, with AI tidying (never in exams), read-aloud, and text or Braille download.
 
@@ -82,4 +84,4 @@ If a command isn't recognised, or a word was misheard ("replace **Agba** with Au
 
 ## Status
 
-See [`TASKS.md`](TASKS.md). Phases 0–2 and 4 are done and Phase 3 mostly: the FastAPI backend replaces the old Node server, the server attests every transcript, voice checks (voiceprint, anti-spoofing, browser VAD) are in, and students can edit anywhere in the answer by voice with spoken landmarks, with sentence order witnessed. The implementation record is in [`docs/implementation/`](docs/implementation/README.md).
+See [`TASKS.md`](TASKS.md). Phases 0–2, 4 and 5 are done (except 5.2) and Phase 3 mostly: the FastAPI backend replaces the old Node server, the server attests every transcript, voice checks (voiceprint, anti-spoofing, browser VAD) are in, and students can edit anywhere in the answer by voice with spoken landmarks, with sentence order witnessed. A local speech engine double-checks dictation and keeps it working offline. The implementation record is in [`docs/implementation/`](docs/implementation/README.md).

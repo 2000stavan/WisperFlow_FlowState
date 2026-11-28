@@ -34,6 +34,7 @@ export const apiCompat: {
   voiceEnrolment: Fits<S['VoiceEnrolment'], C.VoiceEnrolment>;
   speechSettings: Fits<S['SpeechSettings-Output'], C.SpeechSettings>;
   candidateStatus: Fits<S['CandidateStatus'], C.CandidateStatus>;
+  secondOpinion: Fits<S['SecondOpinion'], C.SecondOpinion>;
 } = {
   teacher: true,
   student: true,
@@ -56,4 +57,5 @@ export const apiCompat: {
   voiceEnrolment: true,
   speechSettings: true,
   candidateStatus: true,
+  secondOpinion: true,
 };

@@ -418,6 +418,7 @@ class Store:
         seconds: float | None = None,
         voice_similarity: float | None = None,
         spoof_score: float | None = None,
+        provider: str | None = None,
     ) -> TranscriptRow:
         row = TranscriptRow(
             id=new_id(),
@@ -430,6 +431,7 @@ class Store:
             seconds=seconds,
             voice_similarity=voice_similarity,
             spoof_score=spoof_score,
+            provider=provider,
         )
         self.db.add(row)
         await self.db.commit()
@@ -438,6 +440,12 @@ class Store:
     async def transcript(self, session_id: str, transcript_id: str) -> TranscriptRow | None:
         row = await self.db.get(TranscriptRow, transcript_id)
         return row if row and row.session_id == session_id else None
+
+    async def set_second_opinion(self, transcript_id: str, text_enc: bytes) -> None:
+        row = await self.db.get(TranscriptRow, transcript_id)
+        if row:
+            row.second_text_enc = text_enc
+            await self.db.commit()
 
     async def transcripts(self, session_id: str) -> list[TranscriptRow]:
         return list(

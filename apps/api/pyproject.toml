@@ -50,12 +50,14 @@ dev = [
 ml = [
     # No Windows wheels (its Rust core needs cargo to build); off by default anyway (TASKS 3.3).
     "deepfilternet>=0.5.6; sys_platform != 'win32'",
+    "faster-whisper>=1.1",
     "numpy",
     "silero-vad>=6.3",
     "soundfile>=0.14.0",
     "speechbrain>=1.1.2",
     "torch>=2.15.0",
     "torchaudio>=2.11.1",
+    "transformers>=4.44",
 ]
 
 [tool.uv]

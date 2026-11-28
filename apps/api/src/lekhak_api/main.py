@@ -40,10 +40,15 @@ def create_app(
             tts_speaker=settings.sarvam_tts_speaker,
             dictation_mode=settings.sarvam_dictation_mode,
         )
-        models = ml or default_manager(settings.resolved_models_dir, settings.enabled_models)
+        models = ml or default_manager(
+            settings.resolved_models_dir,
+            settings.enabled_models,
+            whisper_model=settings.whisper_model,
+            whisper_threads=settings.whisper_threads,
+        )
         models.start()  # loads in the background; the API is usable at once
         app.state.lekhak = AppState(
-            settings=settings, sessions=session_factory(engine), sarvam=client, ai=Ai(client), ml=models
+            settings=settings, sessions=session_factory(engine), sarvam=client, ai=Ai(client, models), ml=models
         )
         _ = settings.secret_key  # create the encryption key at start-up, not on the first request
         if not client.configured:

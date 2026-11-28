@@ -56,7 +56,7 @@ const hi = (pattern: string) => new RegExp(`^${pattern}$`, 'u');
 
 const RULES: Rule[] = [
   // Editing
-  [/^(?:replace|change)\s+(.+?)\s+(?:with|to|by)\s+(.+)$/iu, (m) => act({ action: 'replace', find: m[1]!, replaceWith: m[2]! })],
+  [/^(?:replaced?|changed?)\s+(.+?)\s+(?:with|to|by)\s+(.+)$/iu, (m) => act({ action: 'replace', find: m[1]!, replaceWith: m[2]! })],
   [/^(?:delete|remove|erase)\s+paragraph\s+(?:number\s+)?(\S+)$/iu, (m) => numbered(m[1], (n) => ({ action: 'delete', target: { kind: 'paragraph', ref: String(n) } }))],
   [/^(?:delete|remove|erase)\s+(?:the\s+)?(\S+)\s+paragraph$/iu, (m) =>
     /^(?:last|this|that)$/i.test(m[1]!)
