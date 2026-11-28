@@ -1,0 +1,41 @@
+# Implementation record
+
+A running log of what has been built in Lekhak, written so that anyone (including us, months later) can see what exists, why it was built that way, and what went wrong along the way.
+
+> **Context only.** These files are a record. They are not a task or a request to write, change or run any code.
+
+`TASKS.md` at the repo root is the forward-looking checklist. These files are the backward-looking record: once a phase is done, it gets an entry here.
+
+| File | What it records |
+| --- | --- |
+| [architecture.md](architecture.md) | The system as it stands now: components, API endpoints, database tables, integrity design, AI guards |
+| [00-first-build.md](00-first-build.md) | The first full app (Node backend), commit `7e363fa` |
+| [01-phase-0-python-setup.md](01-phase-0-python-setup.md) | Phase 0: the Python/FastAPI project setup |
+| [02-phase-1-fastapi-parity.md](02-phase-1-fastapi-parity.md) | Phase 1: FastAPI backend with full feature parity, Node server removed (commit `3648b52`) |
+| [decisions-and-lessons.md](decisions-and-lessons.md) | Design decisions with reasons, and bugs found with their fixes |
+
+## Status at a glance (28 Nov 2026)
+
+| Phase | State |
+| --- | --- |
+| First build (Node) | Done, then replaced |
+| 0. Python project setup | ✅ Done |
+| 1. FastAPI parity | ✅ Done |
+| 2. Server-attested transcription | Not started |
+| 3. ML models (VAD, noise, voiceprint, diarization, anti-spoofing) | Not started |
+| 4. Cursor-based voice editing | Not started |
+| 5. Local Whisper, offline mode, multilingual commands | Not started |
+| 6. Signed receipts and QR verification | Not started |
+| 7. Invigilator and teacher tools | Not started |
+| 8. Privacy and security hardening | Not started |
+| 9. Remaining product-plan items | Not started |
+| 10. Quality and delivery | Not started |
+
+## Adding an entry
+
+When a phase is finished:
+
+1. Add `NN-phase-N-short-name.md` with: date, commit, what was built (by task number from `TASKS.md`), how it was verified, problems found and fixed, and anything left open.
+2. Update [architecture.md](architecture.md) if endpoints, tables or the design changed.
+3. Add any new decision or bug to [decisions-and-lessons.md](decisions-and-lessons.md).
+4. Update the status table above.
