@@ -190,6 +190,7 @@ export const CandidateSession = z.object({
   deadline: z.string(),
   serverTime: z.string(),
   submittedAt: z.string().nullable(),
+  paused: z.boolean().default(false),
   /** The server's last saved copy of the answer, for recovery on any device. */
   document: AnswerDocument.nullable(),
   /** The server's copy of the chain, so a recovering client continues it exactly. */
@@ -204,6 +205,10 @@ export const CandidateStatus = z.object({
   studentName: z.string(),
   rollNumber: z.string(),
   state: z.enum(['writing', 'submitted', 'time_over']),
+  /** The invigilator paused this candidate's time (TASKS 7.1). */
+  paused: z.boolean().default(false),
+  /** "server" when the server submitted at the deadline (TASKS 7.5). */
+  submittedBy: z.string().nullish(),
   questionsAnswered: z.number().int().nonnegative(),
   words: z.number().int().nonnegative(),
   entries: z.number().int().nonnegative(),
@@ -237,6 +242,11 @@ export const SessionReview = z.object({
   audio: z.array(z.object({ audioHash: z.string(), bytes: z.number() })),
   voiceProfile: VoiceProfile,
   sealed: SealedSubmission.nullish(),
+  paused: z.boolean().default(false),
+  submittedBy: z.string().nullish(),
+  timerLog: z.array(z.lazy(() => TimerEvent)).default([]),
+  marks: z.array(z.lazy(() => QuestionMark)).default([]),
+  rubric: z.array(z.lazy(() => RubricItem)).default([]),
 });
 export type SessionReview = z.infer<typeof SessionReview>;
 
@@ -280,3 +290,55 @@ export const SpeechRequest = z.object({
   speaker: TtsSpeaker.nullish(),
 });
 export type SpeechRequest = z.infer<typeof SpeechRequest>;
+
+// ── Invigilator and teacher tools (Phase 7) ─────────────────
+
+export const TimerChange = z.object({ action: z.enum(['pause', 'resume', 'extend']), minutes: z.number().int().min(1).max(180).nullish() });
+export type TimerChange = z.infer<typeof TimerChange>;
+
+export const TimerEvent = z.object({ at: z.string(), action: z.enum(['pause', 'resume', 'extend']), minutes: z.number().int().nullish() });
+export type TimerEvent = z.infer<typeof TimerEvent>;
+
+export const Announcement = z.object({ id: z.number().int(), text: z.string(), createdAt: z.string() });
+export type Announcement = z.infer<typeof Announcement>;
+
+/** Polled by the exam page every few seconds. */
+export const Pulse = z.object({
+  serverTime: z.string(),
+  deadline: z.string(),
+  paused: z.boolean(),
+  submittedAt: z.string().nullable(),
+  examStatus: z.string(),
+  announcements: z.array(Announcement),
+});
+export type Pulse = z.infer<typeof Pulse>;
+
+export const RosterRow = z.object({
+  line: z.number().int(),
+  name: z.string(),
+  rollNumber: z.string(),
+  language: z.string(),
+  needs: z.string(),
+  status: z.enum(['new', 'exists', 'error']),
+  error: z.string().nullish(),
+});
+export type RosterRow = z.infer<typeof RosterRow>;
+
+export const RosterImport = z.object({ rows: z.array(RosterRow), created: z.number().int() });
+export type RosterImport = z.infer<typeof RosterImport>;
+
+export const RubricItem = z.object({ number: z.number().int().positive(), rubric: z.string() });
+export type RubricItem = z.infer<typeof RubricItem>;
+
+export const MarkSuggestion = z.object({ number: z.number().int(), marks: z.number(), outOf: z.number(), reason: z.string() });
+export type MarkSuggestion = z.infer<typeof MarkSuggestion>;
+
+export const QuestionMark = z.object({
+  number: z.number().int(),
+  marks: z.number(),
+  reason: z.string().default(''),
+  /** What the AI had suggested, if the teacher asked; kept for the record. */
+  suggested: z.number().nullish(),
+  outOf: z.number(),
+});
+export type QuestionMark = z.infer<typeof QuestionMark>;

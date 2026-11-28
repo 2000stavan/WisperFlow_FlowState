@@ -28,7 +28,7 @@ Open http://localhost:5173. The API docs are at http://localhost:8787/api/docs.
 Each person needs a **Sarvam API key**, either set as `SARVAM_API_KEY` in their shell or put in `apps/api/.env` (copy `apps/api/.env.example`). Never commit `.env`. Without a key, typing still works, but speech and AI features don't.
 
 ```bash
-npm test           # 85 tests: API (pytest) 69, contracts 9, web 7
+npm test           # 160 tests: API (pytest) 122, contracts 13, web 25
 npm run typecheck  # includes the API/frontend compatibility check
 npm run lint:api   # ruff
 npm run gen:api    # regenerate web types after changing API schemas
@@ -64,6 +64,8 @@ npm run gen:api    # regenerate web types after changing API schemas
 - If a command isn't recognised or a word was misheard, the **AI fallback** resolves it against the actual answer ("replace **Agba** with Aurangzeb" fixes "Akbar"). Code checks the result, so the AI can never add words the student didn't say.
 - **Two speech engines (Phase 5).** A local Whisper model double-checks English dictation; words it heard differently from Sarvam are underlined automatically. If Sarvam can't be reached, the local model takes over ("Offline recognition") and the answer still verifies.
 - **Signed answer sheets (Phase 6).** The printed sheet has a QR code signed by the server. Anyone can scan it: `/verify` says whether it is genuine and matches the server's record, showing exam, roll number, time and word counts, never the answers.
+- **Invigilator tools (Phase 7).** Pause or give extra time to one candidate, and type announcements that are spoken to every candidate; all of it lands in each chain. If a laptop dies, the server submits the last saved answer when time runs out.
+- **Teacher tools (Phase 7).** Import a class from CSV (with a preview), download every answer sheet, Braille file and a summary CSV as one ZIP, and get AI-suggested marks from your marking scheme (you decide; students never see them).
 - Commands in **Marathi and other Indian languages** are understood by meaning (no per-language rules); numbers and negatives are read back with emphasis ("can NOT", "15, one five").
 - **Hindi answers** (and mixed Hindi–English), and **formulas** rendered properly.
 - Autosave and recovery on any device; server-side timer.

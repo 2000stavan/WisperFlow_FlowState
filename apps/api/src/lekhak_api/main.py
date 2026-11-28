@@ -19,6 +19,7 @@ from .routers import auth, candidate, public, teacher
 from .services.ai import Ai
 from .services.sarvam import Sarvam, SarvamClient, SarvamError
 from .services.signing import Signer
+from .services.submission import auto_submit_loop
 
 log = logging.getLogger("lekhak")
 
@@ -57,6 +58,8 @@ def create_app(
             signer=Signer.load_or_create(settings.data_dir / "signing.key"),
         )
         _ = settings.secret_key  # create the encryption key at start-up, not on the first request
+        if settings.auto_submit_seconds > 0:
+            app.state.lekhak.spawn(auto_submit_loop(app.state.lekhak, settings.auto_submit_seconds))
         if not client.configured:
             log.warning("SARVAM_API_KEY is not set: speech and AI are off; typing still works.")
         try:

@@ -80,6 +80,8 @@ class Settings(BaseSettings):
     second_opinion_languages: str = "en"
     #: How long the unsure-words request may wait for the local engine to finish.
     second_opinion_wait_seconds: float = 30.0
+    #: How often the server submits exams whose time is over (TASKS 7.5); 0 turns it off.
+    auto_submit_seconds: float = 30.0
 
     @property
     def second_opinion_langs(self) -> set[str]:

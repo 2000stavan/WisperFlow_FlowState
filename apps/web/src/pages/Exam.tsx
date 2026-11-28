@@ -146,6 +146,12 @@ function ExamView({ controller }: { controller: ExamController }) {
               Offline recognition
             </span>
           )}
+          {state.paused && !submitted && (
+            <span className="pill pill-warn" role="status">
+              <span className="dot" />
+              Paused by the invigilator
+            </span>
+          )}
           {!submitted && (
             <span className={`timer ${state.remainingMs < 5 * 60_000 ? 'timer-low' : ''}`} aria-label={`Time left ${formatDuration(state.remainingMs)}`}>
               {formatDuration(state.remainingMs)}
@@ -153,6 +159,11 @@ function ExamView({ controller }: { controller: ExamController }) {
           )}
           <DisplayControls />
         </div>
+        {state.announcement && !submitted && (
+          <div className="banner banner-warn" role="alert">
+            <strong>Announcement:</strong> {state.announcement}
+          </div>
+        )}
       </header>
 
       {conflict && <p className="banner banner-bad" role="alert" style={{ margin: 16 }}>The server refused a change: {conflict.error}</p>}

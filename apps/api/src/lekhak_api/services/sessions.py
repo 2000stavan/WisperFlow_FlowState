@@ -14,8 +14,9 @@ from ..schemas import (
     SpeechSettings,
     VerifyResult,
 )
-from ..security import decrypt_json, now_iso, parse_iso
+from ..security import decrypt_json, now_iso
 from .store import Store, exam_paper, exam_rules, record_model
+from .timing import deadline_iso, effective_deadline
 from .voice import Policy, count_warnings, setup_for
 
 
@@ -35,7 +36,7 @@ async def candidate_status(
     verify = VerifyResult.model_validate(session.verify) if session.verify else None
     if session.submitted_at:
         state = "submitted"
-    elif datetime.now(UTC) > parse_iso(session.deadline):
+    elif datetime.now(UTC) > effective_deadline(session):
         state = "time_over"
     else:
         state = "writing"
@@ -44,13 +45,15 @@ async def candidate_status(
         student_name=student.name,
         roll_number=student.roll_number,
         state=state,
+        paused=bool(session.paused_at) and not session.submitted_at,
+        submitted_by=session.submitted_by,
         questions_answered=session.questions_answered,
         words=session.words,
         entries=await store.count_entries(session.id),
-        integrity_events=await store.count_entries(session.id, "event"),
+        integrity_events=await store.count_screen_exits(session.id),
         last_activity_at=session.last_activity_at,
         started_at=session.started_at,
-        deadline=session.deadline,
+        deadline=deadline_iso(session),
         verified=verify.ok if verify else None,
         voice_warnings=count_warnings(await store.transcripts(session.id), policy),
     )
@@ -81,9 +84,10 @@ async def candidate_session(
             keyterms=list(student.keyterms or []),
         ),
         started_at=session.started_at,
-        deadline=session.deadline,
+        deadline=deadline_iso(session),
         server_time=now_iso(),
         submitted_at=session.submitted_at,
+        paused=bool(session.paused_at),
         document=document_of(key, session),
         chain=[record_model(r) for r in await store.records(session.id)],
         voice=setup_for(ml, student),

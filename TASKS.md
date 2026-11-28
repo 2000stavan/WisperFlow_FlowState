@@ -219,12 +219,20 @@ Notes from Phase 6:
 
 ## Phase 7 — Invigilator and teacher tools
 
-- [ ] **7.1** Pause and resume one candidate's timer; add extra time to one candidate (logged in the chain).
-- [ ] **7.2** Broadcast announcements: typed by the invigilator, spoken to every candidate.
-- [ ] **7.3** Roster import from a CSV file, with a preview and error rows.
-- [ ] **7.4** Results export: a ZIP of all answer sheets (PDF + BRF) plus a CSV summary (roll, words, verified, voice flags).
-- [ ] **7.5** Server-side auto-submit when time runs out (candidates whose laptop closed).
-- [ ] **7.6** AI marking assistant (teacher-only): the teacher writes a rubric, the AI suggests marks with reasons, the teacher accepts or edits.
+- [x] **7.1** Pause and resume one candidate's timer; add extra time to one candidate (logged in the chain).
+- [x] **7.2** Broadcast announcements: typed by the invigilator, spoken to every candidate.
+- [x] **7.3** Roster import from a CSV file, with a preview and error rows.
+- [x] **7.4** Results export: a ZIP of all answer sheets (PDF + BRF) plus a CSV summary (roll, words, verified, voice flags).
+- [x] **7.5** Server-side auto-submit when time runs out (candidates whose laptop closed).
+- [x] **7.6** AI marking assistant (teacher-only): the teacher writes a rubric, the AI suggests marks with reasons, the teacher accepts or edits.
+
+Notes from Phase 7:
+- 7.1: pause stops the candidate's clock (effective deadline slides) and the witness accepts only `event` entries while paused; resume moves the deadline by the pause; extra time per candidate. The candidate's page hears it via `/api/candidate/pulse` (every 5 s), says it aloud and logs `paused` / `resumed` / `extra_time:N` events. Verified live.
+- 7.2: announcements spoken and shown to every candidate, logged as `announcement:<id>`; not repeated after a reload. Verified live. Spoken as typed (no translation).
+- 7.3: CSV preview then import; loose header names, language names or codes, per-line errors. Verified with tests and a live preview.
+- 7.4: ZIP with `summary.csv`, answer sheets and Braille. **Sheets are HTML (print to PDF), not PDF**: a server PDF would need embedded fonts for every Indian script.
+- 7.5: the API submits sessions 2 minutes past their deadline every 30 s (`AUTO_SUBMIT_SECONDS`), from the last autosave, verified and sealed; paused sessions are skipped. Verified live (laptop "closed", deadline moved back: submitted by the server within 30 s).
+- 7.6: marking scheme per question, AI suggestions per point (summed in code), teacher edits and saves; students never see it. Live with Sarvam the suggestions rank answers correctly but under-mark (1 per point where the scheme said 2).
 
 ---
 

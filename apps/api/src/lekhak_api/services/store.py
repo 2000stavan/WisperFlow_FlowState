@@ -7,6 +7,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import (
+    AnnouncementRow,
     AudioClipRow,
     AuthTokenRow,
     ExamRow,
@@ -33,6 +34,9 @@ from ..schemas import (
     WitnessRecord,
 )
 from ..security import new_id, new_join_code, new_token, now_iso, token_hash
+
+#: Event details the browser logs when the student leaves the exam screen (locked-screen rule).
+SCREEN_EXITS = frozenset({"tab_hidden", "focus_lost", "fullscreen_exit"})
 
 if TYPE_CHECKING:
     from .signing import Signer
@@ -331,6 +335,20 @@ class Store:
 
     # ── Exam sessions ─────────────────────────────────────
 
+    async def announcements(self, exam_id: str, after: int = 0) -> list[AnnouncementRow]:
+        rows = await self.db.scalars(
+            select(AnnouncementRow)
+            .where(AnnouncementRow.exam_id == exam_id, AnnouncementRow.id > after)
+            .order_by(AnnouncementRow.id)
+        )
+        return list(rows)
+
+    async def add_announcement(self, exam_id: str, text: str) -> AnnouncementRow:
+        row = AnnouncementRow(exam_id=exam_id, text=text, created_at=now_iso())
+        self.db.add(row)
+        await self.db.commit()
+        return row
+
     async def session(self, session_id: str) -> ExamSessionRow | None:
         return await self.db.get(ExamSessionRow, session_id)
 
@@ -383,6 +401,13 @@ class Store:
         if op:
             query = query.where(LogEntryRow.op == op)
         return int(await self.db.scalar(query) or 0)
+
+    async def count_screen_exits(self, session_id: str) -> int:
+        """Events that record leaving the exam screen; not the invigilator's notices (paused, announcement...)."""
+        rows = await self.db.scalars(
+            select(LogEntryRow.entry).where(LogEntryRow.session_id == session_id, LogEntryRow.op == "event")
+        )
+        return sum(1 for entry in rows if (entry.get("detail") or "") in SCREEN_EXITS)
 
     async def add_audio(self, session_id: str, audio_hash: str, file: str, size: int) -> None:
         if not await self.db.get(AudioClipRow, (session_id, audio_hash)):

@@ -1,4 +1,4 @@
-# Architecture (as of Phase 6, 28 Nov 2026)
+# Architecture (as of Phase 7, 29 Nov 2026)
 
 ## What the product is
 
@@ -26,8 +26,8 @@ Monorepo with npm workspaces. `npm run dev` runs the API on `:8787` and Vite on 
 | `deps.py` | App state, auth dependencies, `ApiError`, rate limits, cookie names |
 | `main.py` | `create_app(settings, sarvam=None)`, lifespan, error handlers, routers, SPA fallback |
 | `routers/` | `auth`, `teacher`, `candidate`, `public` |
-| `services/` | `witness`, `attest` (were the words heard?), `asr` (two engines: disagreements, hints, offline), `voice` (consent, voiceprints, voice flags), `hashing`, `signing` (Ed25519 key, receipts, seals), `seals` (seal at submit, public check), `ai`, `sarvam`, `braille`, `store`, `sessions`, `live`, `files` |
-| `migrations/` | Alembic; `0001_initial_schema`, `0002_transcripts`, `0003_voice_checks`, `0004_speech_settings`, `0005_local_recognition`, `0006_signed_submissions` |
+| `services/` | `witness`, `attest` (were the words heard?), `asr` (two engines: disagreements, hints, offline), `voice` (consent, voiceprints, voice flags), `hashing`, `signing` (Ed25519 key, receipts, seals), `seals` (seal at submit, public check), `timing` (pause, extra time), `submission` (shared submit, auto-submit loop), `roster` (CSV import), `results` (export ZIP), `ai`, `sarvam`, `braille`, `store`, `sessions`, `live`, `files` |
+| `migrations/` | Alembic; `0001_initial_schema`, `0002_transcripts`, `0003_voice_checks`, `0004_speech_settings`, `0005_local_recognition`, `0006_signed_submissions`, `0007_invigilator_tools` |
 | `ml/` | `manager` (background loading, status, thread pool), `vad`, `voiceprint` (ECAPA), `spoof` + `aasist_net` (AASIST), `denoise` (DeepFilterNet), `whisper` (local speech-to-text), `commands` (e5 command matching), `audio` |
 
 ### Web source layout (`apps/web/src`)
@@ -59,8 +59,10 @@ Monorepo with npm workspaces. `npm run dev` runs the API on `:8787` and Vite on 
 - Rule presets: `GET /profiles`, `POST /profiles`, `DELETE /profiles/{id}`
 - Exams: `GET /exams`, `POST /exams`, `GET /exams/{id}`, `POST /exams/{id}/status`, `DELETE /exams/{id}`, `GET /exams/{id}/candidates`, `GET /exams/{id}/live` (SSE)
 - Review: `GET /sessions/{id}`, `GET /sessions/{id}/audio/{audioHash}`, `GET /sessions/{id}/braille`
+- Invigilator (Phase 7): `POST /sessions/{id}/timer` (pause, resume, extend), `POST /exams/{id}/announcements`, `GET /exams/{id}/announcements`, `GET /exams/{id}/export` (ZIP)
+- Roster and marking (Phase 7): `POST /students/import` (CSV preview / commit), `PUT /exams/{id}/rubric`, `POST /sessions/{id}/marking/suggest`, `PUT /sessions/{id}/marks`
 
-**Candidate** (`/api/candidate`, candidate cookie): `POST /join`, `GET /session`, `POST /leave`, `POST /log`, `POST /audio`, `POST /snapshot`, `POST /submit`, `POST /stt` (stores the clip and transcript, returns `transcriptId`; falls back to the local engine when Sarvam fails), `GET /stt/{id}/second-opinion` (words the local engine heard differently), `POST /ai/command`, `POST /ai/formula` (takes `transcriptId`), `POST /ai/unsure`, `POST /voice/consent`, `POST /voice/enrol`, `POST /voice/settings` (pace, speaker, verbosity)
+**Candidate** (`/api/candidate`, candidate cookie): `POST /join`, `GET /session`, `POST /leave`, `POST /log`, `POST /audio`, `POST /snapshot`, `POST /submit`, `GET /pulse` (clock, pause, new announcements; polled every 5 s), `POST /stt` (stores the clip and transcript, returns `transcriptId`; falls back to the local engine when Sarvam fails), `GET /stt/{id}/second-opinion` (words the local engine heard differently), `POST /ai/command`, `POST /ai/formula` (takes `transcriptId`), `POST /ai/unsure`, `POST /voice/consent`, `POST /voice/enrol`, `POST /voice/settings` (pace, speaker, verbosity)
 
 **Public** (`/api`): `GET /health` (includes each model's status), `POST /speech` (TTS with pace and speaker; disk cache keyed by model, speaker, pace, language and text), `POST /study/stt`, `POST /study/cleanup`, `GET /public-key` (Ed25519 key that signs receipts and answer sheets), `POST /verify-seal` (is a printed code genuine and on record?)
 
@@ -68,7 +70,7 @@ Errors are always `{ "error": "..." }`. Validation errors are 400 with `field: m
 
 ## Database tables
 
-`teachers`, `auth_tokens`, `students` (unique roll number per teacher via `roll_number_key`), `papers`, `paper_imports`, `rule_profiles`, `exams` (holds `paper_snapshot`, a copy of the paper at creation), `exam_sessions` (with `sealed`: the signed submission), `log_entries` (primary key `session_id + seq`), `audio_clips`, `transcripts` (what the server heard: kind, audio fingerprint, encrypted text, source transcript for formulas, clip seconds, voice similarity, spoof score, the engine that heard it, and the local engine's encrypted second opinion). Students also hold voice consent (answer, time, wording version), an encrypted voiceprint, and speech settings (`tts_pace`, `tts_speaker`, `verbosity`).
+`teachers`, `auth_tokens`, `students` (unique roll number per teacher via `roll_number_key`), `papers`, `paper_imports`, `rule_profiles`, `exams` (holds `paper_snapshot`, a copy of the paper at creation, and `rubric`), `exam_sessions` (with `sealed`: the signed submission; `paused_at`, `timer_log`, `submitted_by`, `marks`), `announcements`, `log_entries` (primary key `session_id + seq`), `audio_clips`, `transcripts` (what the server heard: kind, audio fingerprint, encrypted text, source transcript for formulas, clip seconds, voice similarity, spoof score, the engine that heard it, and the local engine's encrypted second opinion). Students also hold voice consent (answer, time, wording version), an encrypted voiceprint, and speech settings (`tts_pace`, `tts_speaker`, `verbosity`).
 
 SQLite by default; Postgres via `DATABASE_URL` (migration verified on Postgres 18.3).
 
@@ -92,6 +94,8 @@ SQLite by default; Postgres via `DATABASE_URL` (migration verified on Postgres 1
 - **Two speech engines (Phase 5).** The local Whisper engine hears English dictation alongside Sarvam; words it heard differently are underlined after the reply, never delaying it. When Sarvam fails, the local engine's words are the transcript (`provider = local:…`), recorded and attested like any other. Commands are matched by meaning (e5) before the language model. Details: [06-phase-5-local-asr.md](06-phase-5-local-asr.md).
 
 - **Signatures (Phase 6).** An Ed25519 key, made on first start (`data/signing.key`), signs every witness receipt and, at submit, a seal of the submission: exam, roll number, time, document hash, chain head, entry count and words per question, never answer text. The printed sheet carries the seal as a QR code linking to `/verify#payload`; the page checks the signature in the browser with the public key and asks the server whether the seal is the one on record. Details: [07-phase-6-signed-receipts.md](07-phase-6-signed-receipts.md).
+
+- **Invigilator actions (Phase 7).** Pause, resume, extra time and announcements reach the candidate's page through `/pulse` and are logged by it as `event` entries (`paused`, `resumed`, `extra_time:N`, `announcement:ID`), so the chain shows when the student was told. While paused, the witness accepts only `event` entries. The server submits sessions past deadline + 2 min grace from the last autosave, through the same `finalise` as a normal submit. Details: [08-phase-7-invigilator-tools.md](08-phase-7-invigilator-tools.md).
 
 ## AI (all Sarvam, one key)
 

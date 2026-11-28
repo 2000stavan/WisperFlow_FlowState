@@ -9,15 +9,20 @@ from fastapi import APIRouter, Query, Request, Response
 from sse_starlette.sse import EventSourceResponse
 
 from ..deps import ApiError, State, StoreDep, TeacherDep, rate_limit
-from ..models import ExamRow
+from ..models import ExamRow, ExamSessionRow
 from ..schemas import (
     LANGUAGES,
+    Announcement,
+    AnnouncementInput,
     AudioInfo,
     CandidateStatus,
     Exam,
     ExamDetail,
     ExamInput,
     LiveSnapshot,
+    MarkingSuggestions,
+    MarksInput,
+    MarkSuggestion,
     Ok,
     Paper,
     PaperDraft,
@@ -25,7 +30,12 @@ from ..schemas import (
     PaperInput,
     Question,
     QuestionInput,
+    QuestionMark,
     ReviewExam,
+    RosterImport,
+    RosterImportRequest,
+    RubricInput,
+    RubricItem,
     RulesProfile,
     RulesProfileInput,
     SealedSubmission,
@@ -33,14 +43,20 @@ from ..schemas import (
     StatusRequest,
     Student,
     StudentInput,
+    TimerChange,
+    TimerEvent,
     VerifyRequest,
 )
 from ..security import decrypt
 from ..services import witness
+from ..services.ai import suggest_mark
 from ..services.braille import to_braille, to_brf
 from ..services.files import read_bytes
-from ..services.sessions import candidate_status, document_of
+from ..services.results import answer_lines, build_zip, sheet_html
+from ..services.roster import parse_roster
+from ..services.sessions import candidate_status, document_of, live_status
 from ..services.store import Store, exam_paper, exam_rules, paper_model, record_model, student_model
+from ..services.timing import TimerError, change_timer
 from ..services.voice import Policy, profile_of
 
 router = APIRouter(prefix="/api/teacher", tags=["teacher"])
@@ -241,7 +257,159 @@ async def create_exam(body: ExamInput, teacher: TeacherDep, store: StoreDep) -> 
 async def get_exam(exam_id: str, teacher: TeacherDep, store: StoreDep) -> ExamDetail:
     row = await _owned_exam(store, teacher.id, exam_id)
     summary = await store.exam_summary(row)
-    return ExamDetail(**summary.model_dump(), paper=exam_paper(row))
+    return ExamDetail(**summary.model_dump(), paper=exam_paper(row), rubric=_rubric(row))
+
+
+def _rubric(exam: ExamRow) -> list[RubricItem]:
+    return [
+        RubricItem(number=int(n), rubric=text)
+        for n, text in sorted((exam.rubric or {}).items(), key=lambda kv: int(kv[0]))
+    ]
+
+
+@router.put("/exams/{exam_id}/rubric")
+async def set_rubric(exam_id: str, body: RubricInput, teacher: TeacherDep, store: StoreDep) -> list[RubricItem]:
+    """The marking scheme per question, used by the AI marking assistant (TASKS 7.6)."""
+    row = await _owned_exam(store, teacher.id, exam_id)
+    numbers = {q.number for q in exam_paper(row).questions}
+    row.rubric = {str(r.number): r.rubric for r in body.questions if r.number in numbers and r.rubric}
+    await store.commit()
+    return _rubric(row)
+
+
+# ── Invigilator tools (Phase 7) ───────────────────────────
+
+
+@router.post("/exams/{exam_id}/announcements", status_code=201)
+async def announce(exam_id: str, body: AnnouncementInput, teacher: TeacherDep, store: StoreDep) -> Announcement:
+    """Spoken to every candidate in the exam within a few seconds (TASKS 7.2)."""
+    exam = await _owned_exam(store, teacher.id, exam_id)
+    row = await store.add_announcement(exam.id, body.text)
+    return Announcement(id=row.id, text=row.text, created_at=row.created_at)
+
+
+@router.get("/exams/{exam_id}/announcements")
+async def list_announcements(exam_id: str, teacher: TeacherDep, store: StoreDep) -> list[Announcement]:
+    exam = await _owned_exam(store, teacher.id, exam_id)
+    return [Announcement(id=a.id, text=a.text, created_at=a.created_at) for a in await store.announcements(exam.id)]
+
+
+@router.post("/sessions/{session_id}/timer")
+async def change_candidate_timer(
+    session_id: str, body: TimerChange, teacher: TeacherDep, store: StoreDep, state: State
+) -> CandidateStatus:
+    """Pause, resume or extend one candidate's time (TASKS 7.1). The candidate's page logs it in the chain."""
+    session, _, student = await _review_parts(store, teacher.id, session_id)
+    try:
+        change_timer(session, body.action, body.minutes)
+    except TimerError as err:
+        raise ApiError(409, str(err)) from err
+    await store.commit()
+    policy = Policy.of(state.settings)
+    message = await live_status(store, session.id, policy)
+    if message:
+        state.live.publish(*message)
+    return await candidate_status(store, session, student, policy)
+
+
+@router.post("/students/import")
+async def import_students(body: RosterImportRequest, teacher: TeacherDep, store: StoreDep) -> RosterImport:
+    """Roster from CSV (TASKS 7.3). Without commit, only a preview; with it, adds the rows marked new."""
+    rows, students = parse_roster(body.csv)
+    if len(rows) > 2000:
+        raise ApiError(400, "At most 2000 students per file.")
+    created = 0
+    for row, student in zip(rows, students, strict=True):
+        if student is None:
+            continue
+        if await store.student_by_roll(teacher.id, student.roll_number):
+            row.status, row.error = "exists", "roll number already in your class"
+            continue
+        if body.commit:
+            await store.save_student(teacher.id, student)
+            created += 1
+    return RosterImport(rows=rows, created=created)
+
+
+@router.get("/exams/{exam_id}/export")
+async def export_results(
+    exam_id: str, request: Request, teacher: TeacherDep, store: StoreDep, state: State
+) -> Response:
+    """Everything for the exam office (TASKS 7.4): answer sheets (HTML, print to PDF), Braille, and a summary CSV."""
+    exam = await _owned_exam(store, teacher.id, exam_id)
+    paper = exam_paper(exam)
+    policy = Policy.of(state.settings)
+    origin = f"{request.url.scheme}://{request.url.netloc}"
+    summary, sheets = [], []
+    for session in await store.sessions_for_exam(exam.id):
+        student = await store.student(teacher.id, session.student_id)
+        if not student:
+            continue
+        status = await candidate_status(store, session, student, policy)
+        document = document_of(state.settings.secret_key, session)
+        marks = session.marks or {}
+        summary.append({
+            "roll_number": student.roll_number, "name": student.name, "state": status.state,
+            "submitted_at": session.submitted_at or "", "submitted_by": session.submitted_by or "",
+            "questions_answered": status.questions_answered, "words": status.words,
+            "verified": "" if status.verified is None else ("yes" if status.verified else "NO"),
+            "voice_warnings": status.voice_warnings,
+            "marks": f"{sum(m['marks'] for m in marks.values()):g}" if marks else "",
+            "out_of": f"{sum(q.marks for q in paper.questions):g}",
+        })  # fmt: skip
+        link = f"{origin}/verify#{session.sealed['payload']}" if session.sealed else None
+        sheets.append((
+            student.roll_number,
+            sheet_html(exam, student, paper, session, document, link),
+            "\n".join(answer_lines(exam.title, student, paper, document)),
+        ))  # fmt: skip
+    summary.sort(key=lambda r: r["roll_number"])
+    data = build_zip(summary, sheets)
+    name = "".join(c if c.isalnum() else "-" for c in exam.title).strip("-")[:60] or "exam"
+    return Response(
+        data,
+        media_type="application/zip",
+        headers={"content-disposition": f'attachment; filename="{name}-results.zip"'},
+    )
+
+
+@router.post("/sessions/{session_id}/marking/suggest")
+async def suggest_marks(session_id: str, teacher: TeacherDep, store: StoreDep, state: State) -> MarkingSuggestions:
+    """AI-suggested marks with reasons, from the teacher's scheme (TASKS 7.6). Teacher-only; nothing is saved."""
+    rate_limit(state.ai_limiter, f"mark:{teacher.id}")
+    session, exam, _ = await _review_parts(store, teacher.id, session_id)
+    document = document_of(state.settings.secret_key, session)
+    if not session.submitted_at or not document:
+        raise ApiError(409, "Mark after the exam is submitted.")
+    rubric = exam.rubric or {}
+    out = []
+    for q in exam_paper(exam).questions:
+        answer = next((a for a in document.answers if a.number == q.number), None)
+        text = "\n".join(" ".join(s.text for s in p.sentences) for p in answer.paragraphs) if answer else ""
+        marks, reason = await suggest_mark(state.sarvam, q.text, q.marks, rubric.get(str(q.number), ""), text)
+        out.append(MarkSuggestion(number=q.number, marks=marks, out_of=q.marks, reason=reason))
+    return MarkingSuggestions(suggestions=out)
+
+
+@router.put("/sessions/{session_id}/marks")
+async def save_marks(session_id: str, body: MarksInput, teacher: TeacherDep, store: StoreDep) -> list[QuestionMark]:
+    """The marks the teacher decided (accepted or edited); kept with what the AI had suggested."""
+    session, exam, _ = await _review_parts(store, teacher.id, session_id)
+    out_of = {q.number: q.marks for q in exam_paper(exam).questions}
+    marks = {}
+    for m in body.marks:
+        if m.number not in out_of:
+            raise ApiError(400, f"Question {m.number} isn't in this paper.")
+        if m.marks > out_of[m.number]:
+            raise ApiError(400, f"Question {m.number} is out of {out_of[m.number]:g}.")
+        marks[str(m.number)] = {**m.wire(), "outOf": out_of[m.number]}
+    session.marks = marks
+    await store.commit()
+    return _marks(session)
+
+
+def _marks(session: ExamSessionRow) -> list[QuestionMark]:
+    return [QuestionMark.model_validate(m) for _, m in sorted((session.marks or {}).items(), key=lambda kv: int(kv[0]))]
 
 
 @router.post("/exams/{exam_id}/status")
@@ -347,6 +515,11 @@ async def review_session(session_id: str, teacher: TeacherDep, store: StoreDep, 
         audio=[AudioInfo(audio_hash=a.audio_hash, bytes=a.bytes) for a in await store.audio_list(session.id)],
         voice_profile=profile_of(student, await store.transcripts(session.id), Policy.of(state.settings)),
         sealed=SealedSubmission.model_validate(session.sealed) if session.sealed else None,
+        paused=bool(session.paused_at),
+        submitted_by=session.submitted_by,
+        timer_log=[TimerEvent.model_validate(e) for e in session.timer_log or []],
+        marks=_marks(session),
+        rubric=_rubric(exam),
     )
 
 
@@ -374,14 +547,7 @@ async def session_braille(session_id: str, teacher: TeacherDep, store: StoreDep,
     document = document_of(state.settings.secret_key, session)
     if not document:
         raise ApiError(404, "No answer saved yet.")
-    lines = [exam.title, f"{student.name} ({student.roll_number})", ""]
-    for q in exam_paper(exam).questions:
-        answer = next((a for a in document.answers if a.number == q.number), None)
-        lines.append(f"Q{q.number}. {q.text}")
-        for p in answer.paragraphs if answer else []:
-            if p.sentences:
-                lines.append(" ".join(s.text for s in p.sentences))
-        lines.append("")
+    lines = answer_lines(exam.title, student, exam_paper(exam), document)
     return Response(
         to_brf(to_braille("\n".join(lines))),
         media_type="text/plain; charset=utf-8",

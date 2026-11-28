@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { LANGUAGE_NAMES, Language, type Student, type StudentInput } from '@lekhak/contracts';
+import { RosterImport } from '../../components/RosterImport';
 import { ChipsInput } from '../../components/ui';
 import { api, errorMessage } from '../../lib/api';
 import { useLoad } from './Layout';
@@ -51,6 +52,8 @@ export function Students() {
           </button>
         )}
       </header>
+
+      {!editing && <RosterImport onDone={() => void reload()} />}
 
       {editing && input && (
         <form className="card stack" onSubmit={save}>

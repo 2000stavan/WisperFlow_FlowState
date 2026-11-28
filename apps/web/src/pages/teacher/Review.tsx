@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { LANGUAGE_NAMES, type Sentence, type SentenceOrigin, type SentenceVerdict, type SessionReview } from '@lekhak/contracts';
+import { MarkingPanel } from '../../components/MarkingPanel';
 import { Qr } from '../../components/Qr';
 import { AnswerView } from '../../components/ui';
 import { verifyLink } from '../Verify';
@@ -176,6 +177,15 @@ export function Review() {
         </div>
       )}
       <p className="small muted no-print">Voice checks: {voiceLine}</p>
+      {(review.submittedBy === 'server' || review.timerLog.length > 0) && (
+        <p className="small muted no-print">
+          {review.submittedBy === 'server' && 'Submitted by the server when time ran out (the last saved answer). '}
+          {review.timerLog.length > 0 &&
+            `Invigilator: ${review.timerLog
+              .map((e) => `${e.action === 'extend' ? `+${e.minutes} min` : e.action === 'pause' ? 'paused' : 'resumed'} at ${new Date(e.at).toLocaleTimeString()}`)
+              .join(', ')}.`}
+        </p>
+      )}
       {review.sealed && (
         <p className="small no-print">
           Signed answer sheet: the printed copy carries a QR code anyone can check.{' '}
@@ -215,6 +225,8 @@ export function Review() {
           <p className="muted">These were witnessed during the exam but are not in the submitted answer: {problems.filter((p) => p.status === 'missing').map((p) => p.sentenceId).join(', ')}.</p>
         </section>
       )}
+
+      <MarkingPanel review={review} onSaved={() => void reload()} />
 
       <section className="card stack no-print">
         <div className="spread">

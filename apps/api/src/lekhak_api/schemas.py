@@ -438,8 +438,101 @@ class Exam(Model):
     submitted: int
 
 
+class RubricItem(Model):
+    number: Annotated[int, Field(gt=0)]
+    rubric: Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)]
+
+
 class ExamDetail(Exam):
     paper: QuestionPaper
+    rubric: list[RubricItem] = []
+
+
+class RubricInput(Model):
+    questions: Annotated[list[RubricItem], Field(max_length=100)]
+
+
+# ── Invigilator tools (Phase 7) ───────────────────────────
+
+
+class TimerChange(Model):
+    action: Literal["pause", "resume", "extend"]
+    minutes: Annotated[int, Field(ge=1, le=180)] | None = None
+
+
+class TimerEvent(Model):
+    at: str
+    action: Literal["pause", "resume", "extend"]
+    minutes: int | None = None
+
+
+class AnnouncementInput(Model):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+
+
+class Announcement(Model):
+    id: int
+    text: str
+    created_at: str
+
+
+class Pulse(Model):
+    """What the exam page asks for every few seconds: the clock, a pause, and new announcements."""
+
+    server_time: str
+    deadline: str
+    paused: bool
+    submitted_at: str | None
+    exam_status: str
+    announcements: list[Announcement]
+
+
+class RosterImportRequest(Model):
+    csv: Annotated[str, StringConstraints(max_length=200_000)]
+    #: False: only check and preview. True: add the rows that are fine.
+    commit: bool = False
+
+
+class RosterRow(Model):
+    line: int
+    name: str
+    roll_number: str
+    language: str
+    needs: str
+    status: Literal["new", "exists", "error"]
+    error: str | None = None
+
+
+class RosterImport(Model):
+    rows: list[RosterRow]
+    created: int
+
+
+class MarkSuggestion(Model):
+    number: int
+    marks: float
+    out_of: float
+    reason: str
+
+
+class MarkingSuggestions(Model):
+    suggestions: list[MarkSuggestion]
+
+
+class MarkInput(Model):
+    number: Annotated[int, Field(gt=0)]
+    marks: Annotated[float, Field(ge=0)]
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] = ""
+    #: The AI's suggestion the teacher saw, kept for the record; None if marked by hand.
+    suggested: float | None = None
+
+
+class MarksInput(Model):
+    marks: Annotated[list[MarkInput], Field(max_length=100)]
+
+
+class QuestionMark(MarkInput):
+    out_of: float
 
 
 class StatusRequest(Model):
@@ -520,6 +613,7 @@ class CandidateSession(Model):
     deadline: str
     server_time: str
     submitted_at: str | None
+    paused: bool = False
     document: AnswerDocument | None
     chain: list[WitnessRecord]
     voice: VoiceSetup
@@ -531,6 +625,8 @@ class CandidateStatus(Model):
     student_name: str
     roll_number: str
     state: Literal["writing", "submitted", "time_over"]
+    paused: bool = False
+    submitted_by: str | None = None
     questions_answered: int
     words: int
     entries: int
@@ -591,6 +687,11 @@ class SessionReview(Model):
     audio: list[AudioInfo]
     voice_profile: VoiceProfile
     sealed: "SealedSubmission | None" = None
+    paused: bool = False
+    submitted_by: str | None = None
+    timer_log: list[TimerEvent] = []
+    marks: list[QuestionMark] = []
+    rubric: list[RubricItem] = []
 
 
 class SnapshotRequest(Model):

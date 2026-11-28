@@ -25,7 +25,7 @@ Open http://localhost:5173. API docs: http://localhost:8787/api/docs.
 **Local test account** (exists only in your local `apps/api/data/lekhak.db`): `demo.teacher@lekhak.test` / `lekhak-demo-2026`. Delete `apps/api/data/` to start fresh.
 
 ```bash
-npm test             # contracts + web (node:test) and API (pytest): 85 tests
+npm test             # contracts + web (node:test) and API (pytest): 160 tests
 npm run typecheck    # TypeScript, including the server-type compatibility check
 npm run lint:api     # ruff
 npm run gen:api      # regenerate apps/web/src/lib/api-types.ts from FastAPI's OpenAPI schema
@@ -85,4 +85,4 @@ If a command isn't recognised, the server first matches it by meaning (multiling
 
 ## Status
 
-See [`TASKS.md`](TASKS.md). Phases 0–2 and 4–6 are done (except 5.2) and Phase 3 mostly: the FastAPI backend replaces the old Node server, the server attests every transcript, voice checks (voiceprint, anti-spoofing, browser VAD) are in, and students can edit anywhere in the answer by voice with spoken landmarks, with sentence order witnessed. A local speech engine double-checks dictation and keeps it working offline, and printed answer sheets carry a signed QR code anyone can check. The implementation record is in [`docs/implementation/`](docs/implementation/README.md).
+See [`TASKS.md`](TASKS.md). Phases 0–2 and 4–7 are done (except 5.2) and Phase 3 mostly: the FastAPI backend replaces the old Node server, the server attests every transcript, voice checks (voiceprint, anti-spoofing, browser VAD) are in, and students can edit anywhere in the answer by voice with spoken landmarks, with sentence order witnessed. A local speech engine double-checks dictation and keeps it working offline, and printed answer sheets carry a signed QR code anyone can check. Invigilators can pause, give extra time and make spoken announcements; the server submits for candidates whose laptop died; teachers import rosters from CSV, download all results as a ZIP and get AI-suggested marks. The implementation record is in [`docs/implementation/`](docs/implementation/README.md).
