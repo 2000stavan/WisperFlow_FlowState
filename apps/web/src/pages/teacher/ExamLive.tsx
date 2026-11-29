@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { Announcement, CandidateStatus, Exam, LiveMessage, QuestionPaper, RubricItem, TimerChange } from '@lekhak/contracts';
+import { RetentionSetting } from '../../components/Privacy';
 import { formatDuration, timeAgo } from '../../components/ui';
 import { api, errorMessage } from '../../lib/api';
 import { ExamStatusPill } from './Exams';
@@ -340,6 +341,7 @@ export function ExamLive() {
           {rubricSaved && <span className="small muted">Saved.</span>}
         </div>
       </section>
+      <RetentionSetting exam={exam} onChange={(updated) => setData({ ...exam, ...updated })} />
     </main>
   );
 }

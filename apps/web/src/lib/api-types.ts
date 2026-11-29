@@ -149,6 +149,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset Password
+         * @description Sets a new password with a one-time link from `python -m lekhak_api.admin reset-link` (TASKS 8.4).
+         *
+         *     The link works once and for 30 minutes; every existing sign-in of that teacher ends.
+         */
+        post: operations["reset_password_api_auth_reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/logout": {
         parameters: {
             query?: never;
@@ -212,8 +234,31 @@ export interface paths {
         /** Update Student */
         put: operations["update_student_api_teacher_students__student_id__put"];
         post?: never;
-        /** Delete Student */
+        /**
+         * Delete Student
+         * @description Deletes the student and all their data, audio files included, and logs it (TASKS 8.6).
+         */
         delete: operations["delete_student_api_teacher_students__student_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/teacher/students/{student_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Student
+         * @description Everything held about one student, as a ZIP, for a data request (TASKS 8.6).
+         */
+        get: operations["export_student_api_teacher_students__student_id__export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -533,6 +578,46 @@ export interface paths {
         put?: never;
         /** Set Exam Status */
         post: operations["set_exam_status_api_teacher_exams__exam_id__status_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/teacher/exams/{exam_id}/retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Retention
+         * @description Delete the candidates' audio this many days after the exam is closed (TASKS 8.1); null keeps it.
+         */
+        put: operations["set_retention_api_teacher_exams__exam_id__retention_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/teacher/deletions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Deletions
+         * @description Every deletion of this teacher's student data, newest first (TASKS 8.1, 8.6).
+         */
+        get: operations["list_deletions_api_teacher_deletions_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1002,6 +1087,8 @@ export interface components {
             audioHash: string;
             /** Bytes */
             bytes: number;
+            /** Deletedat */
+            deletedAt: string | null;
         };
         /** AudioReceipt */
         AudioReceipt: {
@@ -1046,6 +1133,8 @@ export interface components {
             chain: components["schemas"]["WitnessRecord"][];
             voice: components["schemas"]["VoiceSetup"];
             speech: components["schemas"]["SpeechSettings-Output"];
+            /** Localkey */
+            localKey: string;
         };
         /** CandidateStatus */
         CandidateStatus: {
@@ -1149,6 +1238,36 @@ export interface components {
             /** Target */
             target: components["schemas"]["SentenceRef"] | components["schemas"]["ParagraphRef"];
         };
+        /**
+         * DeletionRecord
+         * @description One deletion of student data, as the teacher sees it (TASKS 8.1, 8.6). Never answer content.
+         */
+        DeletionRecord: {
+            /** Id */
+            id: number;
+            /** Examid */
+            examId: string | null;
+            /** Examtitle */
+            examTitle: string | null;
+            /** Student */
+            student: string | null;
+            /**
+             * What
+             * @enum {string}
+             */
+            what: "audio" | "student";
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "retention" | "request";
+            /** Items */
+            items: number;
+            /** Bytes */
+            bytes: number;
+            /** At */
+            at: string;
+        };
         /** Exam */
         Exam: {
             /** Id */
@@ -1173,6 +1292,10 @@ export interface components {
             candidates: number;
             /** Submitted */
             submitted: number;
+            /** Audioretentiondays */
+            audioRetentionDays: number | null;
+            /** Closedat */
+            closedAt: string | null;
         };
         /** ExamDetail */
         ExamDetail: {
@@ -1198,6 +1321,10 @@ export interface components {
             candidates: number;
             /** Submitted */
             submitted: number;
+            /** Audioretentiondays */
+            audioRetentionDays: number | null;
+            /** Closedat */
+            closedAt: string | null;
             paper: components["schemas"]["QuestionPaper"];
             /**
              * Rubric
@@ -1753,6 +1880,21 @@ export interface components {
             find: string;
             /** Replacewith */
             replaceWith: string;
+        };
+        /**
+         * ResetPasswordRequest
+         * @description Setting a new password with a one-time reset link an administrator made (TASKS 8.4).
+         */
+        ResetPasswordRequest: {
+            /** Token */
+            token: string;
+            /** Password */
+            password: string;
+        };
+        /** RetentionRequest */
+        RetentionRequest: {
+            /** Audioretentiondays */
+            audioRetentionDays: number | null;
         };
         /** ReviewExam */
         ReviewExam: {
@@ -2644,6 +2786,39 @@ export interface operations {
             };
         };
     };
+    reset_password_api_auth_reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     logout_api_auth_logout_post: {
         parameters: {
             query?: never;
@@ -2790,6 +2965,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_student_api_teacher_students__student_id__export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                student_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -3543,6 +3749,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_retention_api_teacher_exams__exam_id__retention_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetentionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Exam"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_deletions_api_teacher_deletions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletionRecord"][];
                 };
             };
         };

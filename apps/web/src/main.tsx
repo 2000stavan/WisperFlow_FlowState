@@ -6,7 +6,7 @@ import { JoinPage } from './pages/Join';
 import { Landing } from './pages/Landing';
 import { StudyPage } from './pages/Study';
 import { VerifyPage } from './pages/Verify';
-import { TeacherAuth } from './pages/teacher/Auth';
+import { ResetPassword, TeacherAuth } from './pages/teacher/Auth';
 import { Dashboard } from './pages/teacher/Dashboard';
 import { ExamLive } from './pages/teacher/ExamLive';
 import { ExamNew } from './pages/teacher/ExamNew';
@@ -28,6 +28,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/study" element={<StudyPage />} />
         <Route path="/verify" element={<VerifyPage />} />
         <Route path="/teacher/sign-in" element={<TeacherAuth />} />
+        <Route path="/teacher/reset" element={<ResetPassword />} />
         <Route path="/teacher" element={<TeacherLayout />}>
           <Route index element={<Dashboard />} />
           <Route path="students" element={<Students />} />

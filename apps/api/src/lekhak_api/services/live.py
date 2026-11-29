@@ -43,5 +43,6 @@ class RateLimiter:
         count += 1
         self._windows[key] = (start, count)
         if len(self._windows) > 10_000:
-            self._windows.clear()
+            # Forget only finished windows. Clearing everything would let a flood of keys reset every limit.
+            self._windows = {k: w for k, w in self._windows.items() if now - w[0] <= self.window}
         return count <= self.limit

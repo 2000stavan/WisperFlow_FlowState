@@ -12,6 +12,7 @@ from .config import Settings
 from .ml.manager import ModelManager
 from .models import ExamRow, ExamSessionRow, StudentRow, TeacherRow
 from .services.ai import Ai
+from .services.keys import Vault
 from .services.live import LiveHub, RateLimiter
 from .services.sarvam import Sarvam
 from .services.signing import Signer
@@ -40,6 +41,8 @@ class AppState:
     ai: Ai
     ml: ModelManager
     signer: Signer
+    #: Data keys per session and student, wrapped by the master key (TASKS 8.2).
+    vault: Vault
     live: LiveHub = field(default_factory=LiveHub)
     ai_limiter: RateLimiter = field(default_factory=lambda: RateLimiter(60, 60))
     public_limiter: RateLimiter = field(default_factory=lambda: RateLimiter(30, 60))
@@ -85,8 +88,10 @@ def rate_limit(limiter: RateLimiter, key: str) -> None:
 
 
 def client_ip(request: Request) -> str:
-    forwarded = request.headers.get("x-forwarded-for")
-    return forwarded.split(",")[0].strip() if forwarded else (request.client.host if request.client else "unknown")
+    """The client's address for rate limits. Never read X-Forwarded-For here: anyone can send it. Behind a
+    reverse proxy, uvicorn's --proxy-headers puts the real address in request.client, and only for requests
+    from FORWARDED_ALLOW_IPS (the proxy)."""
+    return request.client.host if request.client else "unknown"
 
 
 async def current_teacher(request: Request, store: StoreDep) -> TeacherRow:

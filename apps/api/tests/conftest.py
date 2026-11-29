@@ -60,6 +60,7 @@ def settings(tmp_path) -> Settings:
         web_dist=tmp_path / "no-web",
         ml_models="",
         auto_submit_seconds=0,
+        retention_seconds=0,
     )
 
 
@@ -70,7 +71,16 @@ async def running(app: FastAPI) -> AsyncIterator[None]:
 
 
 def make_client(app: FastAPI) -> httpx.AsyncClient:
-    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
+    """A browser stand-in: like the web app, it repeats the CSRF cookie in a header on changes (TASKS 8.5)."""
+    client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
+
+    async def add_csrf(request: httpx.Request) -> None:
+        token = client.cookies.get("lekhak_csrf")
+        if token and request.method not in ("GET", "HEAD", "OPTIONS"):
+            request.headers["x-csrf-token"] = token
+
+    client.event_hooks["request"] = [add_csrf]
+    return client
 
 
 @pytest.fixture

@@ -81,16 +81,17 @@ async def join(
     if not session:
         rules = exam_rules(exam)
         session = await store.create_session(exam.id, student.id, rules.duration_minutes + rules.extra_time_minutes)
+        state.vault.session(session)  # its data key, saved with the sign-in token below (TASKS 8.2)
     token = await store.create_token("candidate", session.id, CANDIDATE_TTL_HOURS)
     response.set_cookie(CANDIDATE_COOKIE, token, **cookie_options(state.settings, CANDIDATE_TTL_HOURS))
     await _publish(state, store, session.id)
-    return await candidate_session(state.settings.secret_key, store, session, exam, student, state.ml)
+    return await candidate_session(state.vault.session(session), store, session, exam, student, state.ml)
 
 
 @router.get("/session")
 async def get_session(candidate: CandidateDep, store: StoreDep, state: State) -> CandidateSession:
     return await candidate_session(
-        state.settings.secret_key, store, candidate.session, candidate.exam, candidate.student, state.ml
+        state.vault.session(candidate.session), store, candidate.session, candidate.exam, candidate.student, state.ml
     )
 
 
@@ -131,7 +132,7 @@ async def voice_enrol(request: Request, candidate: CandidateDep, store: StoreDep
         result = await state.ml.run(voice.enrol, state.ml, state.settings, data)
     except voice.EnrolmentError as err:
         raise ApiError(422, str(err)) from err
-    voice.save_enrolment(state.settings.secret_key, candidate.student, result)
+    voice.save_enrolment(state.vault.student(candidate.student), candidate.student, result)
     await store.commit()
     return VoiceEnrolment(speech_seconds=result.speech_seconds, enrolled=True)
 
@@ -175,10 +176,11 @@ async def append_log(entry: LogEntry, candidate: CandidateDep, store: StoreDep, 
     return JSONResponse(signed.wire(), status_code=result.status)
 
 
-async def _store_audio(state, store: Store, session_id: str, data: bytes) -> str:
+async def _store_audio(state, store: Store, session, data: bytes) -> str:
+    session_id = session.id
     audio_hash = sha256_hex(data)
     file = state.settings.data_dir / "audio" / session_id / f"{audio_hash}.bin"
-    await write_once(file, encrypt(state.settings.secret_key, data))
+    await write_once(file, encrypt(state.vault.session(session), data))
     await store.add_audio(session_id, audio_hash, str(file), len(data))
     return audio_hash
 
@@ -191,7 +193,7 @@ async def upload_audio(request: Request, candidate: CandidateDep, store: StoreDe
         raise ApiError(400, "Send the audio as an audio/wav body.")
     if request.headers.get("x-audio-hash") != sha256_hex(data):
         raise ApiError(400, "Audio fingerprint does not match the upload.")
-    return AudioReceipt(audio_hash=await _store_audio(state, store, candidate.session.id, data))
+    return AudioReceipt(audio_hash=await _store_audio(state, store, candidate.session, data))
 
 
 @router.post("/snapshot")
@@ -201,7 +203,7 @@ async def save_snapshot(body: SnapshotRequest, candidate: CandidateDep, store: S
         raise ApiError(409, "Already submitted.")
     if body.document.session_id != session.id:
         raise ApiError(400, "Document belongs to another session.")
-    session.snapshot_enc = encrypt_json(state.settings.secret_key, body.document.wire())
+    session.snapshot_enc = encrypt_json(state.vault.session(session), body.document.wire())
     session.questions_answered, session.words = document_stats(body.document)
     session.last_activity_at = now_iso()
     await store.commit()
@@ -259,7 +261,7 @@ async def speech_to_text(
         raise ApiError(409, "Your exam is paused by the invigilator.")
     paper = exam_paper(candidate.exam)
     q = next((x for x in paper.questions if x.number == question), paper.questions[0])
-    key = state.settings.secret_key
+    key = state.vault.session(candidate.session)
     # Vocabulary comes from the paper (AI-generated per question) plus the student's own voice profile.
     keyterms = [*q.terms, *(candidate.student.keyterms or [])]
     if mode == "command":
@@ -272,7 +274,7 @@ async def speech_to_text(
         keyterms = [*asr.answer_hints(said), *keyterms]
     language = "unknown" if mode == "command" else q.lang
     # Voice checks run on the model threads while Sarvam transcribes, so they add no waiting.
-    voiceprint = voice.voiceprint_of(key, candidate.student)
+    voiceprint = voice.voiceprint_of(state.vault.student(candidate.student), candidate.student)
     analysis_task = asyncio.ensure_future(state.ml.run(voice.analyse_clip, state.ml, state.settings, voiceprint, data))
     analysis = await analysis_task if state.settings.noise_removal else None
     clip = analysis.cleaned_wav if analysis and analysis.cleaned_wav else data
@@ -296,7 +298,7 @@ async def speech_to_text(
         result = asr.as_stt_result(heard, state.ml.get("whisper").provider)
         local_task = None  # its words are the transcript now, not a second opinion
     analysis = analysis or await analysis_task
-    audio_hash = await _store_audio(state, store, candidate.session.id, data)  # the original, not the cleaned copy
+    audio_hash = await _store_audio(state, store, candidate.session, data)  # the original, not the cleaned copy
     transcript = await store.add_transcript(
         candidate.session.id,
         kind=mode,
@@ -312,18 +314,18 @@ async def speech_to_text(
     second = local_task is not None and bool(result.text.strip())
     if second:
         # Finishes after this response (the local engine is slower than Sarvam), so the student never waits.
-        task = asyncio.ensure_future(_second_opinion(state, transcript.id, result.text, local_task))
+        task = asyncio.ensure_future(_second_opinion(state, key, transcript.id, result.text, local_task))
         state.second_opinions[transcript.id] = task
         task.add_done_callback(lambda _: state.second_opinions.pop(transcript.id, None))
     return AttestedSttResult(**result.model_dump(), transcript_id=transcript.id, second_opinion=second)
 
 
-async def _second_opinion(state, transcript_id: str, heard: str, local_task: asyncio.Future) -> list[str]:
+async def _second_opinion(state, key, transcript_id: str, heard: str, local_task: asyncio.Future) -> list[str]:
     other = await local_task
     if other is None:
         return []
     async with state.sessions() as db:
-        await Store(db).set_second_opinion(transcript_id, encrypt(state.settings.secret_key, other.text))
+        await Store(db).set_second_opinion(transcript_id, encrypt(key, other.text))
     return asr.disagreements(heard, other.text)
 
 
@@ -344,7 +346,7 @@ async def second_opinion(transcript_id: str, candidate: CandidateDep, store: Sto
         return SecondOpinion(ready=True, words=words)
     if row.second_text_enc is None:
         return SecondOpinion(ready=False, words=[])
-    key = state.settings.secret_key
+    key = state.vault.session(candidate.session)
     heard, other = (decrypt(key, x).decode("utf-8") for x in (row.text_enc, row.second_text_enc))
     return SecondOpinion(ready=True, words=asr.disagreements(heard, other))
 
@@ -364,7 +366,7 @@ async def ai_formula(body: FormulaRequest, candidate: CandidateDep, store: Store
         source = await store.transcript(candidate.session.id, body.transcript_id)
         if not source or source.kind != "command":
             raise ApiError(400, "Unknown transcriptId for this session.")
-        heard = decrypt(state.settings.secret_key, source.text_enc).decode("utf-8")
+        heard = decrypt(state.vault.session(candidate.session), source.text_enc).decode("utf-8")
         if not attest.from_speech(body.spoken, [heard]):
             raise ApiError(400, "The formula has words you didn't say. Please say it again.")
     rate_limit(state.ai_limiter, f"candidate:{candidate.session.id}")
@@ -375,7 +377,7 @@ async def ai_formula(body: FormulaRequest, candidate: CandidateDep, store: Store
             candidate.session.id,
             kind="formula",
             audio_hash=source.audio_hash,
-            text_enc=encrypt(state.settings.secret_key, result.latex),
+            text_enc=encrypt(state.vault.session(candidate.session), result.latex),
             source_transcript_id=source.id,
         )
     return result

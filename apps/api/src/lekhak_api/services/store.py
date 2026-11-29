@@ -109,7 +109,7 @@ class Store:
     async def teacher(self, teacher_id: str) -> TeacherRow | None:
         return await self.db.get(TeacherRow, teacher_id)
 
-    async def create_token(self, kind: str, subject_id: str, ttl_hours: int) -> str:
+    async def create_token(self, kind: str, subject_id: str, ttl_hours: float) -> str:
         token = new_token()
         created = datetime.now(UTC)
         self.db.add(
@@ -134,6 +134,12 @@ class Store:
                 AuthTokenRow.expires_at > now_iso(),
             )
         )
+
+    async def delete_tokens_for(self, subject_id: str, kinds: tuple[str, ...]) -> None:
+        await self.db.execute(
+            delete(AuthTokenRow).where(AuthTokenRow.subject_id == subject_id, AuthTokenRow.kind.in_(kinds))
+        )
+        await self.db.commit()
 
     async def delete_token(self, token: str) -> None:
         await self.db.execute(delete(AuthTokenRow).where(AuthTokenRow.token_hash == token_hash(token)))
@@ -291,6 +297,8 @@ class Store:
             created_at=row.created_at,
             candidates=total,
             submitted=submitted,
+            audio_retention_days=row.audio_retention_days,
+            closed_at=row.closed_at,
         )
 
     async def exams(self, teacher_id: str) -> list[ExamRow]:
@@ -416,9 +424,12 @@ class Store:
             )
             await self.db.commit()
 
+    async def audio_clip(self, session_id: str, audio_hash: str) -> AudioClipRow | None:
+        return await self.db.get(AudioClipRow, (session_id, audio_hash))
+
     async def audio_file(self, session_id: str, audio_hash: str) -> str | None:
         row = await self.db.get(AudioClipRow, (session_id, audio_hash))
-        return row.file if row else None
+        return row.file if row and not row.deleted_at else None
 
     async def audio_list(self, session_id: str) -> list[AudioClipRow]:
         return list(

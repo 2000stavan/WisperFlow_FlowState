@@ -63,7 +63,8 @@ export function Review() {
 
   const decorate = (s: Sentence) => {
     const v = verdicts.get(s.id);
-    const hasAudio = Boolean(v?.audioHash && review.audio.some((a) => a.audioHash === v.audioHash));
+    const clip = v?.audioHash ? review.audio.find((a) => a.audioHash === v.audioHash) : undefined;
+    const hasAudio = Boolean(clip && !clip.deletedAt);
     const tag = v?.origin ? ORIGIN_TAG[v.origin] : undefined;
     const voiceTags = [
       v?.voice?.speaker === 'check' ? 'check voice' : null,
@@ -177,6 +178,12 @@ export function Review() {
         </div>
       )}
       <p className="small muted no-print">Voice checks: {voiceLine}</p>
+      {review.audio.some((a) => a.deletedAt) && (
+        <p className="small muted no-print">
+          Recordings deleted {new Date(review.audio.find((a) => a.deletedAt)!.deletedAt!).toLocaleDateString()} under this exam's audio
+          retention setting. Verification doesn't need them: it uses the witness log and the server's transcripts.
+        </p>
+      )}
       {(review.submittedBy === 'server' || review.timerLog.length > 0) && (
         <p className="small muted no-print">
           {review.submittedBy === 'server' && 'Submitted by the server when time ran out (the last saved answer). '}

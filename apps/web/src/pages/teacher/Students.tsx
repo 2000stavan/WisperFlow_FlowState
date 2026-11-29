@@ -31,7 +31,7 @@ export function Students() {
   };
 
   const remove = async (s: Student) => {
-    if (!window.confirm(`Remove ${s.name} (${s.rollNumber})? Their exam records are removed too.`)) return;
+    if (!window.confirm(`Delete ${s.name} (${s.rollNumber}) and everything about them: exam answers, recordings, transcripts and voiceprint? This cannot be undone. (Use Export first if they asked for a copy.)`)) return;
     await api.del(`/api/teacher/students/${s.id}`);
     await reload();
   };
@@ -134,8 +134,11 @@ export function Students() {
                         <button className="btn btn-sm" onClick={() => setEditing({ id: s.id, input: { name: s.name, rollNumber: s.rollNumber, language: s.language, needs: s.needs, keyterms: s.keyterms } })}>
                           Edit
                         </button>
+                        <a className="btn btn-sm" href={`/api/teacher/students/${s.id}/export`} download title="Everything Lekhak holds about this student, as a ZIP">
+                          Export data
+                        </a>
                         <button className="btn btn-sm btn-danger" onClick={() => void remove(s)}>
-                          Remove
+                          Delete
                         </button>
                       </div>
                     </td>

@@ -24,6 +24,7 @@ from .hashing import (
     latest_layout_hash,
     replay_text_hashes,
 )
+from .keys import DataKey
 from .store import Store
 from .voice import Policy, sentence_voice
 
@@ -146,7 +147,7 @@ async def verify(
     session_id: str,
     request: VerifyRequest,
     *,
-    key: bytes,
+    key: "bytes | DataKey",
     allow_keyboard: bool,
     policy: Policy | None = None,
 ) -> VerifyResult:

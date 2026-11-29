@@ -11,9 +11,12 @@ dependencies = [
     "cryptography>=43",
     "fastapi>=0.115",
     "httpx>=0.28",
+    # Small and imported by the voice-check code even when the models are off (ML_MODELS= or no ml group).
+    "numpy>=1.26,<2",
     "pydantic>=2.9",
     "pydantic-settings>=2.6",
     "python-multipart>=0.0.17",
+    "soundfile>=0.14.0",
     "sqlalchemy[asyncio]>=2.0.36",
     "sse-starlette>=2.1",
     "uvicorn[standard]>=0.32",
@@ -48,8 +51,6 @@ dev = [
     "ruff>=0.7",
 ]
 ml = [
-    # No Windows wheels (its Rust core needs cargo to build); off by default anyway (TASKS 3.3).
-    "deepfilternet>=0.5.6; sys_platform != 'win32'",
     "faster-whisper>=1.1",
     "numpy",
     "silero-vad>=6.3",
@@ -59,7 +60,24 @@ ml = [
     "torchaudio>=2.11.1",
     "transformers>=4.44",
 ]
+# Noise removal (TASKS 3.3) is off by default: it made Sarvam's results worse in our A/B test. Its own group,
+# so a normal install never builds it (no Windows wheels; its Rust core needs cargo). Install with
+# `uv sync --group denoise` and set NOISE_REMOVAL=true.
+denoise = [
+    "deepfilternet>=0.5.6; sys_platform != 'win32'",
+]
 
 [tool.uv]
 # The ML models (Phase 3) install by default; the app still runs without them (models report "unavailable").
 default-groups = ["dev", "ml"]
+
+# Linux (Docker, servers) gets the CPU-only PyTorch build: the default Linux wheel pulls in several GB of CUDA.
+# macOS and Windows wheels from PyPI are CPU builds already.
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+torchaudio = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]

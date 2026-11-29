@@ -36,11 +36,11 @@ async def finalise(
         store,
         session.id,
         VerifyRequest(document=final, chain=chain),
-        key=state.settings.secret_key,
+        key=state.vault.session(session),
         allow_keyboard=exam_rules(exam).allow_keyboard,
         policy=voice.Policy.of(state.settings),
     )
-    session.snapshot_enc = encrypt_json(state.settings.secret_key, final.wire())
+    session.snapshot_enc = encrypt_json(state.vault.session(session), final.wire())
     session.questions_answered, session.words = document_stats(final)
     session.submitted_at = now_iso()
     session.submitted_by = by
@@ -73,7 +73,7 @@ async def submit_overdue(state, now: datetime | None = None) -> int:
             student = await db.get(StudentRow, session.student_id)
             if not exam or not student:
                 continue
-            document = document_of(state.settings.secret_key, session) or AnswerDocument.model_validate(
+            document = document_of(state.vault.session(session), session) or AnswerDocument.model_validate(
                 {
                     "sessionId": session.id,
                     "paperId": exam.paper_snapshot["id"],

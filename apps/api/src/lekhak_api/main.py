@@ -13,10 +13,13 @@ from . import __version__
 from .config import Settings, get_settings
 from .db import create_engine, session_factory, upgrade_database
 from .deps import ApiError, AppState
+from .middleware import SecurityMiddleware
 from .ml import default_manager
 from .ml.manager import ModelManager
 from .routers import auth, candidate, public, teacher
 from .services.ai import Ai
+from .services.keys import Vault, give_every_row_a_data_key
+from .services.retention import retention_loop
 from .services.sarvam import Sarvam, SarvamClient, SarvamError
 from .services.signing import Signer
 from .services.submission import auto_submit_loop
@@ -49,6 +52,7 @@ def create_app(
             whisper_threads=settings.whisper_threads,
         )
         models.start()  # loads in the background; the API is usable at once
+        vault = Vault(settings.keyring())  # makes the master key at start-up, not on the first request
         app.state.lekhak = AppState(
             settings=settings,
             sessions=session_factory(engine),
@@ -56,10 +60,15 @@ def create_app(
             ai=Ai(client, models),
             ml=models,
             signer=Signer.load_or_create(settings.data_dir / "signing.key"),
+            vault=vault,
         )
-        _ = settings.secret_key  # create the encryption key at start-up, not on the first request
+        made = await give_every_row_a_data_key(app.state.lekhak.sessions, vault)
+        if made:
+            log.info("Made data keys for %d sessions and students from before Phase 8", made)
         if settings.auto_submit_seconds > 0:
             app.state.lekhak.spawn(auto_submit_loop(app.state.lekhak, settings.auto_submit_seconds))
+        if settings.retention_seconds > 0:
+            app.state.lekhak.spawn(retention_loop(app.state.lekhak, settings.retention_seconds))
         if not client.configured:
             log.warning("SARVAM_API_KEY is not set: speech and AI are off; typing still works.")
         try:
@@ -108,11 +117,13 @@ def create_app(
 
     for router in (public.router, auth.router, teacher.router, candidate.router):
         app.include_router(router)
+    app.add_middleware(SecurityMiddleware, settings=settings)  # headers and CSRF (TASKS 8.5)
 
     if settings.web_dist_ready:
         dist = settings.web_dist.resolve()
 
-        @app.get("/{path:path}", include_in_schema=False)
+        # HEAD too: uptime monitors for the live link often send HEAD, which a GET-only route answers with 405.
+        @app.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
         async def web_app(path: str):
             if path.startswith("api/"):
                 return JSONResponse({"error": "Not found."}, status_code=404)

@@ -1,0 +1,31 @@
+# One command:  docker compose up --build   →   http://localhost:8787
+#
+# Put SARVAM_API_KEY (and any other settings from apps/api/.env.example) in apps/api/.env first.
+# Everything the server keeps (database, encryption and signing keys, audio, model weights) is in the
+# `lekhak-data` volume, so it survives restarts and rebuilds. Back it up: losing secret.key makes stored
+# answers unreadable, losing signing.key makes printed QR codes unverifiable.
+services:
+  lekhak:
+    build:
+      context: .
+      args:
+        LEKHAK_ML: "1"   # "0" for a small image without the voice models
+    image: lekhak:latest
+    ports:
+      - "8787:8787"
+    env_file:
+      - path: apps/api/.env
+        required: false
+    environment:
+      DATA_DIR: /data
+      HOST: 0.0.0.0
+      # Set to true when the app is served over HTTPS (behind a reverse proxy).
+      SECURE_COOKIES: ${SECURE_COOKIES:-false}
+      # Address of your reverse proxy, so the real client address is used for rate limits.
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
+    volumes:
+      - lekhak-data:/data
+    restart: unless-stopped
+
+volumes:
+  lekhak-data:

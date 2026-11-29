@@ -310,6 +310,48 @@
     }
    }
   },
+  "/api/auth/reset": {
+   "post": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Reset Password",
+    "description": "Sets a new password with a one-time link from `python -m lekhak_api.admin reset-link` (TASKS 8.4).\n\nThe link works once and for 30 minutes; every existing sign-in of that teacher ends.",
+    "operationId": "reset_password_api_auth_reset_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ResetPasswordRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/auth/logout": {
    "post": {
     "tags": [
@@ -472,6 +514,7 @@
      "teacher"
     ],
     "summary": "Delete Student",
+    "description": "Deletes the student and all their data, audio files included, and logs it (TASKS 8.6).",
     "operationId": "delete_student_api_teacher_students__student_id__delete",
     "parameters": [
      {
@@ -492,6 +535,47 @@
         "schema": {
          "$ref": "#/components/schemas/Ok"
         }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/teacher/students/{student_id}/export": {
+   "get": {
+    "tags": [
+     "teacher"
+    ],
+    "summary": "Export Student",
+    "description": "Everything held about one student, as a ZIP, for a data request (TASKS 8.6).",
+    "operationId": "export_student_api_teacher_students__student_id__export_get",
+    "parameters": [
+     {
+      "name": "student_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Student Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
        }
       }
      },
@@ -1544,6 +1628,85 @@
     }
    }
   },
+  "/api/teacher/exams/{exam_id}/retention": {
+   "put": {
+    "tags": [
+     "teacher"
+    ],
+    "summary": "Set Retention",
+    "description": "Delete the candidates' audio this many days after the exam is closed (TASKS 8.1); null keeps it.",
+    "operationId": "set_retention_api_teacher_exams__exam_id__retention_put",
+    "parameters": [
+     {
+      "name": "exam_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Exam Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RetentionRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Exam"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/teacher/deletions": {
+   "get": {
+    "tags": [
+     "teacher"
+    ],
+    "summary": "List Deletions",
+    "description": "Every deletion of this teacher's student data, newest first (TASKS 8.1, 8.6).",
+    "operationId": "list_deletions_api_teacher_deletions_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/DeletionRecord"
+         },
+         "type": "array",
+         "title": "Response List Deletions Api Teacher Deletions Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/teacher/exams/{exam_id}/candidates": {
    "get": {
     "tags": [
@@ -2552,12 +2715,24 @@
      "bytes": {
       "type": "integer",
       "title": "Bytes"
+     },
+     "deletedAt": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Deletedat"
      }
     },
     "type": "object",
     "required": [
      "audioHash",
-     "bytes"
+     "bytes",
+     "deletedAt"
     ],
     "title": "AudioInfo"
    },
@@ -2671,6 +2846,10 @@
      },
      "speech": {
       "$ref": "#/components/schemas/SpeechSettings-Output"
+     },
+     "localKey": {
+      "type": "string",
+      "title": "Localkey"
      }
     },
     "type": "object",
@@ -2687,7 +2866,8 @@
      "document",
      "chain",
      "voice",
-     "speech"
+     "speech",
+     "localKey"
     ],
     "title": "CandidateSession"
    },
@@ -3066,6 +3246,91 @@
     ],
     "title": "DeleteAction"
    },
+   "DeletionRecord": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "examId": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Examid"
+     },
+     "examTitle": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Examtitle"
+     },
+     "student": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Student"
+     },
+     "what": {
+      "type": "string",
+      "enum": [
+       "audio",
+       "student"
+      ],
+      "title": "What"
+     },
+     "reason": {
+      "type": "string",
+      "enum": [
+       "retention",
+       "request"
+      ],
+      "title": "Reason"
+     },
+     "items": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Items"
+     },
+     "bytes": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Bytes"
+     },
+     "at": {
+      "type": "string",
+      "title": "At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "examId",
+     "examTitle",
+     "student",
+     "what",
+     "reason",
+     "items",
+     "bytes",
+     "at"
+    ],
+    "title": "DeletionRecord",
+    "description": "One deletion of student data, as the teacher sees it (TASKS 8.1, 8.6). Never answer content."
+   },
    "Exam": {
     "properties": {
      "id": {
@@ -3111,6 +3376,30 @@
      "submitted": {
       "type": "integer",
       "title": "Submitted"
+     },
+     "audioRetentionDays": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 3650.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Audioretentiondays"
+     },
+     "closedAt": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Closedat"
      }
     },
     "type": "object",
@@ -3124,7 +3413,9 @@
      "rules",
      "createdAt",
      "candidates",
-     "submitted"
+     "submitted",
+     "audioRetentionDays",
+     "closedAt"
     ],
     "title": "Exam"
    },
@@ -3174,6 +3465,30 @@
       "type": "integer",
       "title": "Submitted"
      },
+     "audioRetentionDays": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 3650.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Audioretentiondays"
+     },
+     "closedAt": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Closedat"
+     },
      "paper": {
       "$ref": "#/components/schemas/QuestionPaper"
      },
@@ -3198,6 +3513,8 @@
      "createdAt",
      "candidates",
      "submitted",
+     "audioRetentionDays",
+     "closedAt",
      "paper",
      "rubric"
     ],
@@ -4677,6 +4994,51 @@
      "replaceWith"
     ],
     "title": "ReplaceAction"
+   },
+   "ResetPasswordRequest": {
+    "properties": {
+     "token": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 20,
+      "title": "Token"
+     },
+     "password": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 8,
+      "title": "Password"
+     }
+    },
+    "type": "object",
+    "required": [
+     "token",
+     "password"
+    ],
+    "title": "ResetPasswordRequest",
+    "description": "Setting a new password with a one-time reset link an administrator made (TASKS 8.4)."
+   },
+   "RetentionRequest": {
+    "properties": {
+     "audioRetentionDays": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 3650.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Audioretentiondays"
+     }
+    },
+    "type": "object",
+    "required": [
+     "audioRetentionDays"
+    ],
+    "title": "RetentionRequest"
    },
    "ReviewExam": {
     "properties": {

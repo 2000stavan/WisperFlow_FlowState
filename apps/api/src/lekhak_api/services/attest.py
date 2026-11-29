@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from ..models import TranscriptRow
 from ..security import decrypt
 from .hashing import hash_text
+from .keys import DataKey
 
 #: Punctuation the student can speak in strict mode; the browser replaces these words with symbols.
 _SPOKEN_PUNCTUATION = (
@@ -110,7 +111,7 @@ class Transcript:
     spoof_score: float | None = None
 
 
-def load(key: bytes, rows: Iterable[TranscriptRow]) -> dict[str, Transcript]:
+def load(key: "bytes | DataKey", rows: Iterable[TranscriptRow]) -> dict[str, Transcript]:
     return {
         r.id: Transcript(
             r.id,

@@ -20,17 +20,23 @@ interface RawBody {
   headers?: Record<string, string>;
 }
 
+/** The server's CSRF cookie, repeated in a header on every change (TASKS 8.5). Other sites can't read it. */
+function csrfHeader(method: string): Record<string, string> {
+  if (method === 'GET' || typeof document === 'undefined') return {};
+  const match = document.cookie.match(/(?:^|;\s*)lekhak_csrf=([^;]+)/);
+  return match?.[1] ? { 'x-csrf-token': decodeURIComponent(match[1]) } : {};
+}
+
 async function request<T>(method: string, path: string, json?: unknown, raw?: RawBody): Promise<T> {
   let response: Response;
   try {
     response = await fetch(path, {
       method,
       credentials: 'same-origin',
-      headers: raw
-        ? { 'content-type': raw.contentType, ...raw.headers }
-        : json !== undefined
-          ? { 'content-type': 'application/json' }
-          : undefined,
+      headers: {
+        ...csrfHeader(method),
+        ...(raw ? { 'content-type': raw.contentType, ...raw.headers } : json !== undefined ? { 'content-type': 'application/json' } : {}),
+      },
       body: raw ? raw.body : json !== undefined ? JSON.stringify(json) : undefined,
     });
   } catch {
