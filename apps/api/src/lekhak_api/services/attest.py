@@ -177,6 +177,9 @@ def heard_transcripts(history: list[dict], transcripts: dict[str, Transcript]) -
     return [transcripts[e["transcriptId"]] for e in history if entry_kind(e, transcripts) == "voice"]
 
 
+#: How a spoken "yes" can be heard (survey S11): English, Hindi, Marathi.
+_YES = {"yes", "yeah", "yep", "confirm", "correct", "haan", "han", "हाँ", "हां", "हा", "हो", "होय", "जी"}
+
 #: How each option letter and number can be heard (survey S1): English, and Hindi or Marathi in Devanagari.
 _LETTER_FORMS = {
     "A": {"a", "ay", "ए", "ऐ"},
@@ -219,6 +222,7 @@ def sentence_origin(
     *,
     allow_keyboard: bool,
     options: list[str] | None = None,
+    allow_scribe: bool = False,
 ) -> Origin:
     """history: this sentence's insert/replace entries in order, ending with the witnessed version.
     text: the sentence as submitted, when it matches the witnessed fingerprint (else None: nothing to check)."""
@@ -241,6 +245,16 @@ def sentence_origin(
 
     if "unattested" in kinds:
         return Origin(origin, False, ["an edit claims audio the server has no transcript for"])
+    scribed = [e for e in history if e.get("detail") == "scribe"]
+    if scribed:
+        # Survey S11: typed by the scribe; each version must carry the student's own spoken yes.
+        if not allow_scribe:
+            return Origin("scribe", False, ["written by a scribe, but this exam is not in scribe-assist mode"])
+        confirmed = all(
+            e.get("transcriptId") in transcripts and _YES & set(words(transcripts[e["transcriptId"]].text))
+            for e in scribed
+        )
+        return Origin("scribe", confirmed, [] if confirmed else ["the student's spoken yes is missing"])
     if origin == "typed":
         return Origin(
             origin, allow_keyboard, [] if allow_keyboard else ["typed, but this exam does not allow the keyboard"]

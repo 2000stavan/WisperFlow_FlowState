@@ -1170,7 +1170,7 @@ export interface components {
             id: string;
             /** Title */
             title: string;
-            rules: components["schemas"]["ExamRules"];
+            rules: components["schemas"]["ExamRules-Output"];
             /**
              * Status
              * @enum {string}
@@ -1446,7 +1446,7 @@ export interface components {
              * @enum {string}
              */
             status: "draft" | "open" | "closed";
-            rules: components["schemas"]["ExamRules"];
+            rules: components["schemas"]["ExamRules-Output"];
             /** Createdat */
             createdAt: string;
             /** Candidates */
@@ -1475,7 +1475,7 @@ export interface components {
              * @enum {string}
              */
             status: "draft" | "open" | "closed";
-            rules: components["schemas"]["ExamRules"];
+            rules: components["schemas"]["ExamRules-Output"];
             /** Createdat */
             createdAt: string;
             /** Candidates */
@@ -1499,10 +1499,10 @@ export interface components {
             title: string;
             /** Paperid */
             paperId: string;
-            rules: components["schemas"]["ExamRules"];
+            rules: components["schemas"]["ExamRules-Input"];
         };
         /** ExamRules */
-        ExamRules: {
+        "ExamRules-Input": {
             /** Durationminutes */
             durationMinutes: number;
             /** Extratimeminutes */
@@ -1517,6 +1517,33 @@ export interface components {
             lockScreen: boolean;
             /** Practice */
             practice: boolean;
+            /**
+             * Scribeassist
+             * @default false
+             */
+            scribeAssist: boolean;
+        };
+        /** ExamRules */
+        "ExamRules-Output": {
+            /** Durationminutes */
+            durationMinutes: number;
+            /** Extratimeminutes */
+            extraTimeMinutes: number;
+            /** Strictmode */
+            strictMode: boolean;
+            /** Allowkeyboard */
+            allowKeyboard: boolean;
+            /** Allowformulas */
+            allowFormulas: boolean;
+            /** Lockscreen */
+            lockScreen: boolean;
+            /** Practice */
+            practice: boolean;
+            /**
+             * Scribeassist
+             * @default false
+             */
+            scribeAssist: boolean;
         };
         /** Feedback */
         Feedback: {
@@ -2190,7 +2217,7 @@ export interface components {
             id: string;
             /** Title */
             title: string;
-            rules: components["schemas"]["ExamRules"];
+            rules: components["schemas"]["ExamRules-Output"];
         };
         /**
          * RewriteAction
@@ -2263,7 +2290,7 @@ export interface components {
         RulesProfile: {
             /** Name */
             name: string;
-            rules: components["schemas"]["ExamRules"];
+            rules: components["schemas"]["ExamRules-Output"];
             /** Id */
             id: string;
             /** Createdat */
@@ -2273,7 +2300,7 @@ export interface components {
         RulesProfileInput: {
             /** Name */
             name: string;
-            rules: components["schemas"]["ExamRules"];
+            rules: components["schemas"]["ExamRules-Input"];
         };
         /**
          * SealCheck
@@ -2381,7 +2408,7 @@ export interface components {
              */
             status: "ok" | "modified" | "not_witnessed" | "missing" | "unattested";
             /** Origin */
-            origin: ("spoken" | "voice_edit" | "typed") | null;
+            origin: ("spoken" | "voice_edit" | "typed" | "scribe") | null;
             voice: components["schemas"]["SentenceVoice"] | null;
             /** Witnessedat */
             witnessedAt: string | null;

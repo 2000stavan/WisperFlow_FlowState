@@ -312,7 +312,8 @@ class VerifyRequest(Model):
     chain: list[LogEntry] | None = None
 
 
-SentenceOrigin = Literal["spoken", "voice_edit", "typed"]
+#: "scribe" (survey S11): typed by a human scribe and confirmed by the student's own spoken yes.
+SentenceOrigin = Literal["spoken", "voice_edit", "typed", "scribe"]
 
 
 class SentenceVoice(Model):
@@ -501,6 +502,8 @@ class ExamRules(Model):
     allow_formulas: bool
     lock_screen: bool
     practice: bool
+    #: Survey S11: a human scribe types; each sentence joins the answer only when the student says yes.
+    scribe_assist: bool = False
 
 
 class RulesProfileInput(Model):

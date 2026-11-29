@@ -249,6 +249,12 @@ function ExamView({ controller }: { controller: ExamController }) {
       </header>
 
       {conflict && <p className="banner banner-bad" role="alert" style={{ margin: 16 }}>The server refused a change: {conflict.error}</p>}
+      {rules.scribeAssist && !submitted && (
+        <p className="banner no-print" style={{ margin: 16 }}>
+          <strong>Scribe-assist mode.</strong> The scribe types what the student says. Each sentence is read back, and joins the answer only when the
+          student holds the key and says yes.
+        </p>
+      )}
       {state.practice && !submitted && <PracticePanel rules={rules} practice={state.practice} keyboard={rules.allowKeyboard} />}
       {submitted && (
         <div className="no-print" style={{ margin: 16 }}>
@@ -343,7 +349,7 @@ function ExamView({ controller }: { controller: ExamController }) {
               {state.message}
             </p>
             {state.heard && <p className="dock-heard">{state.heard}</p>}
-            {showTyping && rules.allowKeyboard && !submitted && (
+            {showTyping && (rules.allowKeyboard || rules.scribeAssist) && !submitted && (
               <form className="typer" onSubmit={onType}>
                 <label htmlFor="typer" className="sr-only">
                   Type a sentence, or start with / for a command
@@ -354,7 +360,7 @@ function ExamView({ controller }: { controller: ExamController }) {
                   className="input"
                   value={typed}
                   onChange={(e) => setTyped(e.target.value)}
-                  placeholder="Type a sentence, or /replace Akbar with Aurangzeb"
+                  placeholder={rules.scribeAssist ? 'Scribe: type what the student says' : 'Type a sentence, or /replace Akbar with Aurangzeb'}
                   autoComplete="off"
                   autoFocus
                 />
@@ -397,7 +403,7 @@ function ExamView({ controller }: { controller: ExamController }) {
                     Pause
                   </button>
                 )}
-                {rules.allowKeyboard && (
+                {(rules.allowKeyboard || rules.scribeAssist) && (
                   <button
                     className="btn"
                     aria-pressed={showTyping}

@@ -572,6 +572,7 @@ async def review_session(session_id: str, teacher: TeacherDep, store: StoreDep, 
             allow_keyboard=exam_rules(exam).allow_keyboard,
             policy=Policy.of(state.settings),
             options=witness.paper_options(exam_paper(exam)),
+            allow_scribe=exam_rules(exam).scribe_assist,
         )
         if document
         else None

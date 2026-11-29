@@ -21,12 +21,14 @@ const ORIGIN_TEXT: Record<SentenceOrigin, string> = {
   spoken: 'Spoken',
   voice_edit: 'Edited by voice command',
   typed: 'Typed',
+  scribe: 'Written by the scribe, confirmed by the student',
 };
 
 /** Only the less common origins get a visible tag; spoken is the default. */
 const ORIGIN_TAG: Partial<Record<SentenceOrigin, string>> = {
   voice_edit: 'voice edit',
   typed: 'typed',
+  scribe: 'scribe',
 };
 
 const EVENT_TEXT: Record<string, string> = {
