@@ -48,6 +48,7 @@ export const apiCompat: {
   deletionRecord: Fits<S['DeletionRecord'], C.DeletionRecord>;
   clockStart: Fits<S['ClockStart'], C.ClockStart>;
   phraseCheck: Fits<S['PhraseCheck'], C.PhraseCheck>;
+  feedback: Fits<S['Feedback'], C.Feedback>;
 } = {
   teacher: true,
   student: true,
@@ -84,4 +85,5 @@ export const apiCompat: {
   deletionRecord: true,
   clockStart: true,
   phraseCheck: true,
+  feedback: true,
 };

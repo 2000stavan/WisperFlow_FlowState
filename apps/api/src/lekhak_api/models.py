@@ -143,6 +143,11 @@ class ExamSessionRow(Base):
     unsynced: Mapped[int | None] = mapped_column(Integer)
     #: When the exam time started for this candidate: Start pressed or the first change (audit B2).
     clock_started_at: Mapped[str | None] = mapped_column(String(32))
+    #: After submitting (survey S10): a 1-5 rating, and a complaint or comment encrypted with the session key.
+    #: Kept apart from the signed submission, which they never change.
+    feedback_rating: Mapped[int | None] = mapped_column(Integer)
+    feedback_enc: Mapped[bytes | None] = mapped_column(LargeBinary)
+    feedback_at: Mapped[str | None] = mapped_column(String(32))
     #: When the invigilator paused this candidate; the time doesn't count until resumed (TASKS 7.1).
     paused_at: Mapped[str | None] = mapped_column(String(32))
     #: The invigilator's timer changes, in order: [{at, action, minutes}].

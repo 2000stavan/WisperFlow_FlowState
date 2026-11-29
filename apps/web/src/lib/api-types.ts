@@ -906,6 +906,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/candidate/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Feedback
+         * @description After submitting (survey S10): a rating and an optional complaint, for the teacher. Saved apart from the
+         *     signed submission, which it never changes; the comment is encrypted like the answers. Sending again replaces it.
+         */
+        post: operations["feedback_api_candidate_feedback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/candidate/submit": {
         parameters: {
             query?: never;
@@ -1434,6 +1455,28 @@ export interface components {
             lockScreen: boolean;
             /** Practice */
             practice: boolean;
+        };
+        /** Feedback */
+        Feedback: {
+            /** Rating */
+            rating: number | null;
+            /** Comment */
+            comment: string;
+            /** At */
+            at: string;
+        };
+        /**
+         * FeedbackRequest
+         * @description After submitting (survey S10): how it went, 1 to 5, and anything that went wrong.
+         */
+        FeedbackRequest: {
+            /** Rating */
+            rating?: number | null;
+            /**
+             * Comment
+             * @default
+             */
+            comment: string;
         };
         /** FormulaAction */
         FormulaAction: {
@@ -2348,6 +2391,7 @@ export interface components {
              * @default []
              */
             rubric: components["schemas"]["RubricItem"][];
+            feedback: components["schemas"]["Feedback"] | null;
         };
         /** SetVoiceAction */
         SetVoiceAction: {
@@ -4461,6 +4505,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    feedback_api_candidate_feedback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedbackRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Feedback"];
                 };
             };
             /** @description Validation Error */

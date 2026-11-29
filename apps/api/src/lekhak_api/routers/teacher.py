@@ -22,6 +22,7 @@ from ..schemas import (
     Exam,
     ExamDetail,
     ExamInput,
+    Feedback,
     LiveSnapshot,
     MarkingSuggestions,
     MarksInput,
@@ -592,6 +593,15 @@ async def review_session(session_id: str, teacher: TeacherDep, store: StoreDep, 
         timer_log=[TimerEvent.model_validate(e) for e in session.timer_log or []],
         marks=_marks(session),
         rubric=_rubric(exam),
+        feedback=Feedback(
+            rating=session.feedback_rating,
+            comment=decrypt(state.vault.session(session), session.feedback_enc).decode("utf-8")
+            if session.feedback_enc
+            else "",
+            at=session.feedback_at,
+        )
+        if session.feedback_at
+        else None,
     )
 
 

@@ -29,6 +29,8 @@ from ..schemas import (
     ClockStart,
     CommandOutcome,
     CommandRequest,
+    Feedback,
+    FeedbackRequest,
     FormulaRequest,
     FormulaResult,
     JoinRequest,
@@ -302,6 +304,22 @@ async def save_snapshot(body: SnapshotRequest, candidate: CandidateDep, store: S
     await store.commit()
     _publish_soon(state, session.id)
     return Ok()
+
+
+@router.post("/feedback")
+async def feedback(body: FeedbackRequest, candidate: CandidateDep, store: StoreDep, state: State) -> Feedback:
+    """After submitting (survey S10): a rating and an optional complaint, for the teacher. Saved apart from the
+    signed submission, which it never changes; the comment is encrypted like the answers. Sending again replaces it."""
+    session = candidate.session
+    if not session.submitted_at:
+        raise ApiError(409, "You can rate the exam after you submit.")
+    if body.rating is None and not body.comment:
+        raise ApiError(400, "Give a rating from 1 to 5, or a comment.")
+    session.feedback_rating = body.rating
+    session.feedback_enc = encrypt(state.vault.session(session), body.comment) if body.comment else None
+    session.feedback_at = now_iso()
+    await store.commit()
+    return Feedback(rating=body.rating, comment=body.comment, at=session.feedback_at)
 
 
 @router.post("/submit")

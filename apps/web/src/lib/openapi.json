@@ -2263,6 +2263,48 @@
     }
    }
   },
+  "/api/candidate/feedback": {
+   "post": {
+    "tags": [
+     "candidate"
+    ],
+    "summary": "Feedback",
+    "description": "After submitting (survey S10): a rating and an optional complaint, for the teacher. Saved apart from the\nsigned submission, which it never changes; the comment is encrypted like the answers. Sending again replaces it.",
+    "operationId": "feedback_api_candidate_feedback_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FeedbackRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Feedback"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/candidate/submit": {
    "post": {
     "tags": [
@@ -3791,6 +3833,62 @@
      "practice"
     ],
     "title": "ExamRules"
+   },
+   "Feedback": {
+    "properties": {
+     "rating": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rating"
+     },
+     "comment": {
+      "type": "string",
+      "title": "Comment"
+     },
+     "at": {
+      "type": "string",
+      "title": "At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "rating",
+     "comment",
+     "at"
+    ],
+    "title": "Feedback"
+   },
+   "FeedbackRequest": {
+    "properties": {
+     "rating": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 5.0,
+        "minimum": 1.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rating"
+     },
+     "comment": {
+      "type": "string",
+      "maxLength": 2000,
+      "title": "Comment",
+      "default": ""
+     }
+    },
+    "type": "object",
+    "title": "FeedbackRequest",
+    "description": "After submitting (survey S10): how it went, 1 to 5, and anything that went wrong."
    },
    "FormulaAction": {
     "properties": {
@@ -6250,6 +6348,16 @@
       "type": "array",
       "title": "Rubric",
       "default": []
+     },
+     "feedback": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Feedback"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     },
     "type": "object",
@@ -6271,7 +6379,8 @@
      "submittedBy",
      "timerLog",
      "marks",
-     "rubric"
+     "rubric",
+     "feedback"
     ],
     "title": "SessionReview"
    },

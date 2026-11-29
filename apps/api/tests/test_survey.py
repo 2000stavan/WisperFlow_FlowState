@@ -60,3 +60,34 @@ async def test_a_rewrite_with_words_never_heard_is_flagged(new_client, sarvam: F
     await w.submit()
     ok, _ = await verdicts(teacher, w.session_id)
     assert ok is False
+
+
+# ── S10: a rating and a complaint after submitting ──
+
+
+async def test_feedback_only_after_submit_and_never_touches_the_signed_sheet(new_client, sarvam: FakeSarvam):
+    teacher, student, w = await sitting(new_client)
+    tid, audio = await dictate(student, sarvam, "The rulers were weak.", b"clip-1")
+    await w.write("insert", "q1-s1", "The rulers were weak.", source="voice", audioHash=audio, transcriptId=tid)
+    early = await student.post("/api/candidate/feedback", json={"rating": 4})
+    assert early.status_code == 409
+    await w.submit()
+    before = (await teacher.get(f"/api/teacher/sessions/{w.session_id}")).json()
+    assert before["feedback"] is None
+    assert (await student.post("/api/candidate/feedback", json={})).status_code == 400
+    assert (await student.post("/api/candidate/feedback", json={"rating": 6})).status_code == 400
+    sent = await student.post(
+        "/api/candidate/feedback", json={"rating": 2, "comment": "The fan was too loud for the microphone."}
+    )
+    assert sent.status_code == 200 and sent.json()["rating"] == 2
+    after = (await teacher.get(f"/api/teacher/sessions/{w.session_id}")).json()
+    assert (
+        after["feedback"]["rating"] == 2 and after["feedback"]["comment"] == "The fan was too loud for the microphone."
+    )
+    assert after["sealed"] == before["sealed"] and after["verify"]["ok"] is True
+    # The comment is stored encrypted, not as plain text.
+    from lekhak_api.models import ExamSessionRow
+
+    async with student._transport.app.state.lekhak.sessions() as db:  # type: ignore[attr-defined]
+        row = await db.get(ExamSessionRow, w.session_id)
+        assert row.feedback_enc and b"fan was too loud" not in row.feedback_enc

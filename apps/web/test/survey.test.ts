@@ -65,3 +65,11 @@ test('the 2025 competitive-exam preset gives 20 minutes per hour, pro rata, with
   assert.match(preset.note, /not school or university/);
   assert.match(preset.note, /on hold/);
 });
+
+test('spoken feedback: a rating first, then the complaint (S10)', async () => {
+  const { splitSpokenFeedback } = await import('../src/lib/feedback');
+  assert.deepEqual(splitSpokenFeedback('Four. The fan was too loud.'), { rating: 4, comment: 'The fan was too loud.' });
+  assert.deepEqual(splitSpokenFeedback('2 out of 5 the reader was slow'), { rating: 2, comment: 'the reader was slow' });
+  assert.deepEqual(splitSpokenFeedback('तीन। आवाज़ धीमी थी'), { rating: 3, comment: 'आवाज़ धीमी थी' });
+  assert.deepEqual(splitSpokenFeedback('The headphones hurt.'), { rating: null, comment: 'The headphones hurt.' });
+});
