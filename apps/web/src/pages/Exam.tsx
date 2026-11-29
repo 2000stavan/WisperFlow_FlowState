@@ -6,6 +6,7 @@ import { ExamController, type InputState } from '../exam/controller';
 import { currentQuestion } from '../exam/model';
 import { exercisesFor } from '../exam/practice';
 import { DisplayControls, useScreenReader } from '../lib/prefs';
+import { FeedbackPanel } from './FeedbackPanel';
 import { MicCheckScreen } from './MicCheck';
 import { SubjectWordsScreen } from './SubjectWords';
 import { VoiceSetupScreen } from './VoiceSetup';
@@ -249,6 +250,11 @@ function ExamView({ controller }: { controller: ExamController }) {
 
       {conflict && <p className="banner banner-bad" role="alert" style={{ margin: 16 }}>The server refused a change: {conflict.error}</p>}
       {state.practice && !submitted && <PracticePanel rules={rules} practice={state.practice} keyboard={rules.allowKeyboard} />}
+      {submitted && (
+        <div className="no-print" style={{ margin: 16 }}>
+          <FeedbackPanel questionLang={question.lang} />
+        </div>
+      )}
 
       <div className="exam-body no-print">
         <nav className="qnav" aria-label="Questions">

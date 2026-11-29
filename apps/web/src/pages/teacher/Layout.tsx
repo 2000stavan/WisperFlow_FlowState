@@ -116,6 +116,7 @@ export function TeacherLayout() {
           <NavLink to="/teacher/exams">Exams</NavLink>
           <NavLink to="/teacher/papers">Question papers</NavLink>
           <NavLink to="/teacher/students">Students</NavLink>
+          <NavLink to="/teacher/guide">Invigilator guide</NavLink>
         </nav>
         <div className="sidebar-foot stack-sm">
           <span>

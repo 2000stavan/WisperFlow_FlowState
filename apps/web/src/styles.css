@@ -1206,3 +1206,19 @@ code,
 .marks-input {
   width: 5rem;
 }
+
+/* Survey S5: the printable request letter on the rights page. */
+.letter {
+  font-family: Georgia, 'Noto Serif', 'Noto Serif Devanagari', serif;
+  line-height: 1.6;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+}
+@media print {
+  .letter {
+    border: 0;
+    padding: 0;
+  }
+}

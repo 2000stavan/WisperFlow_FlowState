@@ -238,6 +238,52 @@ export function appendText(state: EditorState, text: string, meta: SentenceMeta)
   return insertAtCursor(state, () => parts.map((part) => ({ id: '', text: part, kind: 'text' as const, ...meta })));
 }
 
+/** The sentence a ref names in the current question: 'this', 'last', or a position in the current paragraph (S3). */
+export function sentenceFor(state: EditorState, ref: string): Sentence | null {
+  return findSentence(currentAnswer(state.doc), cursorOf(state), ref);
+}
+
+/**
+ * Survey S3: dictated text takes the place of one sentence. The old sentence is removed and the new ones get new
+ * ids, so the integrity log records a delete and an insert backed by the new transcript, never an edit in place.
+ * null: the sentence isn't there any more, or nothing was heard.
+ */
+export function rewriteSentence(state: EditorState, sentenceId: string, text: string, meta: SentenceMeta): EditorState | null {
+  const parts = splitSentences(text);
+  if (parts.length === 0) return null;
+  const next = structuredClone(state);
+  const answer = currentAnswer(next.doc);
+  const counter = next.counters[answer.number]!;
+  for (const paragraph of answer.paragraphs) {
+    const at = paragraph.sentences.findIndex((s) => s.id === sentenceId);
+    if (at < 0) continue;
+    const fresh = parts.map((part) => {
+      counter.s += 1;
+      return { id: `q${answer.number}-s${counter.s}`, text: part, kind: 'text' as const, ...meta };
+    });
+    paragraph.sentences.splice(at, 1, ...fresh);
+    const cursor = cursorOf(next);
+    if (cursor.at === 'sentence' && cursor.id === sentenceId) setCursor(next, { at: 'sentence', id: fresh.at(-1)!.id });
+    return next;
+  }
+  return null;
+}
+
+/** Survey S2: the first few words of each sentence, with its number in the paragraph. */
+export function skimText(answer: QuestionAnswer, words = 4): string {
+  const parts: string[] = [];
+  answer.paragraphs.forEach((paragraph, p) => {
+    if (!paragraph.sentences.length) return;
+    if (answer.paragraphs.length > 1) parts.push(`Paragraph ${p + 1}.`);
+    paragraph.sentences.forEach((s, i) => {
+      const start = s.kind === 'formula' ? 'a formula' : s.kind === 'diagram' ? 'a diagram' : s.text.split(/\s+/).slice(0, words).join(' ').replace(/[.,!?;:।]+$/u, '');
+      const more = s.kind === 'text' && s.text.split(/\s+/).length > words ? '…' : '';
+      parts.push(`${i + 1}: ${start}${more || '.'}`);
+    });
+  });
+  return parts.length ? parts.join(' ') : 'Nothing written yet.';
+}
+
 /** Adds a confirmed formula (LaTeX) as its own sentence, at the cursor. */
 export function appendFormula(state: EditorState, latex: string, meta: SentenceMeta): EditorState {
   return insertAtCursor(state, () => [{ id: '', text: latex.trim(), kind: 'formula' as const, ...meta }]);
@@ -324,7 +370,7 @@ function matchCase(found: string, replacement: string): string {
 
 export type EditorAction = Exclude<
   EditAction,
-  { action: 'undo' | 'submit' | 'confirm' | 'cancel' | 'write_formula' | 'check_unsure' | 'time_left' | 'help' | 'set_voice' }
+  { action: 'undo' | 'submit' | 'confirm' | 'cancel' | 'write_formula' | 'check_unsure' | 'time_left' | 'help' | 'set_voice' | 'rewrite' | 'read_flagged' }
 >;
 
 /** The sentence a delete or read refers to: 'this', 'last', a position in the current paragraph, or an id. */
@@ -515,6 +561,9 @@ export function applyEdit(
 
     case 'read_question':
       return { kind: 'say', say: questionIntro(q), lang: q.lang };
+
+    case 'skim':
+      return { kind: 'say', say: skimText(currentAnswer(state.doc)), lang: q.lang };
 
     case 'word_count':
       return { kind: 'say', say: wordCountText(q, currentAnswer(state.doc)), lang: q.lang };

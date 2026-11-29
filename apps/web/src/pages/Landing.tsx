@@ -30,6 +30,11 @@ export function Landing() {
             <h2>Run exams</h2>
             <p>Add your class, set papers (or scan them), open exams, watch live and verify every answer.</p>
           </Link>
+          <Link to="/rights" className="choice">
+            <span className="kicker">Students and parents</span>
+            <h2>Your rights in exams</h2>
+            <p>Extra time, a scribe or a computer: what the guidelines say, how to ask, and a letter to print.</p>
+          </Link>
           <Link to="/study" className="choice">
             <span className="kicker">Anyone</span>
             <h2>Study mode</h2>

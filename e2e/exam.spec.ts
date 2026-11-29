@@ -104,12 +104,20 @@ test('teacher sets up an exam, a student writes and submits, the review verifies
   await box.press('Enter');
   await expect(student.getByText('Submitted. Your teacher has your answers.')).toBeVisible();
 
+  // Survey S10: after submitting, a comment and a rating with one key press; the signed answers don't change.
+  await student.getByLabel(/Anything that went wrong/).fill('The fan was too loud for the microphone.');
+  await student.getByRole('button', { name: '4 out of 5' }).focus();
+  await student.keyboard.press('4');
+  await expect(student.getByText('Thank you. You gave 4 out of 5. Your teacher will see this.')).toBeVisible();
+
   // ── Teacher reviews ──
   await teacher.goto(examUrl);
   await expect(teacher.getByText('Submitted', { exact: true }).first()).toBeVisible();
   await teacher.getByRole('link', { name: 'Aarti Desai' }).click();
   await expect(teacher).toHaveURL(/\/teacher\/sessions\//);
   await expect(teacher.getByText(/Verified\./)).toBeVisible();
+  await expect(teacher.getByText('Rated 4 out of 5')).toBeVisible(); // S10
+  await expect(teacher.getByText('The fan was too loud for the microphone.')).toBeVisible();
   await expect(teacher.locator('.sentence', { hasText: 'The later Mughal rulers were feeble.' }).first()).toBeVisible();
 
   // Security headers reach the browser (TASKS 8.5).

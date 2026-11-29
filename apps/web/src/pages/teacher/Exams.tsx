@@ -1,5 +1,8 @@
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { Exam, ExamStatus } from '@lekhak/contracts';
+import { api, errorMessage } from '../../lib/api';
+import { MOCK_PAPER, MOCK_RULES } from '../../lib/mock-exam';
 import { useLoad } from './Layout';
 
 export function ExamStatusPill({ status }: { status: ExamStatus }) {
@@ -16,6 +19,21 @@ export function ExamStatusPill({ status }: { status: ExamStatus }) {
 export function Exams() {
   const { data: exams, error } = useLoad<Exam[]>('/api/teacher/exams');
   const navigate = useNavigate();
+  const [mockError, setMockError] = useState<string | null>(null);
+  const [making, setMaking] = useState(false);
+  /** Survey S6: a sample 2-question paper with practice mode on, so students can try Lekhak first. */
+  const makeMock = async () => {
+    setMaking(true);
+    setMockError(null);
+    try {
+      const paper = await api.post<{ id: string }>('/api/teacher/papers', MOCK_PAPER);
+      const exam = await api.post<Exam>('/api/teacher/exams', { title: 'Mock exam: try Lekhak', paperId: paper.id, rules: MOCK_RULES });
+      navigate(`/teacher/exams/${exam.id}`);
+    } catch (err) {
+      setMockError(errorMessage(err));
+      setMaking(false);
+    }
+  };
   return (
     <main className="page stack">
       <header className="page-header">
@@ -23,10 +41,20 @@ export function Exams() {
           <h1>Exams</h1>
           <p>Each exam has a join code. Open it when students are ready, close it when time is up.</p>
         </div>
-        <Link className="btn btn-primary" to="/teacher/exams/new">
-          New exam
-        </Link>
+        <div className="row">
+          <button className="btn" onClick={() => void makeMock()} disabled={making}>
+            {making ? 'Creating…' : 'Create a sample mock exam'}
+          </button>
+          <Link className="btn btn-primary" to="/teacher/exams/new">
+            New exam
+          </Link>
+        </div>
       </header>
+      {mockError && (
+        <p className="error-text" role="alert">
+          {mockError}
+        </p>
+      )}
       <section className="card">
         {error && (
           <p className="error-text" role="alert">

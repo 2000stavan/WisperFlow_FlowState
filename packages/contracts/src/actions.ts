@@ -56,6 +56,12 @@ export const EditAction = z.discriminatedUnion('action', [
   z.object({ ...action, action: z.literal('time_left') }),
   /** "How many words": the words in this answer, against the question's word guide if it has one (audit C1). */
   z.object({ ...action, action: z.literal('word_count') }),
+  /** "Rewrite sentence 2" (survey S3): the next dictation replaces that sentence, as a delete and a new insert. */
+  z.object({ ...action, action: z.literal('rewrite'), target: SentenceRef }),
+  /** "Read flagged words" (survey S2): each unsure word with its sentence. */
+  z.object({ ...action, action: z.literal('read_flagged') }),
+  /** "Skim" (survey S2): the first words of each sentence with its number. */
+  z.object({ ...action, action: z.literal('skim') }),
   /** "Read all questions": every question with its marks, as a sighted student skims the paper (audit C2). */
   z.object({ ...action, action: z.literal('read_all_questions') }),
   z.object({ ...action, action: z.literal('check_unsure') }),

@@ -906,6 +906,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/candidate/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Feedback
+         * @description After submitting (survey S10): a rating and an optional complaint, for the teacher. Saved apart from the
+         *     signed submission, which it never changes; the comment is encrypted like the answers. Sending again replaces it.
+         */
+        post: operations["feedback_api_candidate_feedback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/candidate/submit": {
         parameters: {
             query?: never;
@@ -1255,7 +1276,7 @@ export interface components {
         /** CommandOutcome */
         CommandOutcome: {
             /** Action */
-            action: (components["schemas"]["DeleteAction"] | components["schemas"]["ReplaceAction"] | components["schemas"]["SpellAction"] | components["schemas"]["FormulaAction"] | components["schemas"]["ReadAction"] | components["schemas"]["GoToQuestionAction"] | components["schemas"]["SimpleAction"] | components["schemas"]["GoToSentenceAction"] | components["schemas"]["GoToParagraphAction"] | components["schemas"]["GoToAction"] | components["schemas"]["MoveSentenceAction"] | components["schemas"]["SetVoiceAction"] | components["schemas"]["DiagramAction"]) | null;
+            action: (components["schemas"]["DeleteAction"] | components["schemas"]["RewriteAction"] | components["schemas"]["ReplaceAction"] | components["schemas"]["SpellAction"] | components["schemas"]["FormulaAction"] | components["schemas"]["ReadAction"] | components["schemas"]["GoToQuestionAction"] | components["schemas"]["SimpleAction"] | components["schemas"]["GoToSentenceAction"] | components["schemas"]["GoToParagraphAction"] | components["schemas"]["GoToAction"] | components["schemas"]["MoveSentenceAction"] | components["schemas"]["SetVoiceAction"] | components["schemas"]["DiagramAction"]) | null;
             /** Say */
             say: string | null;
         };
@@ -1434,6 +1455,28 @@ export interface components {
             lockScreen: boolean;
             /** Practice */
             practice: boolean;
+        };
+        /** Feedback */
+        Feedback: {
+            /** Rating */
+            rating: number | null;
+            /** Comment */
+            comment: string;
+            /** At */
+            at: string;
+        };
+        /**
+         * FeedbackRequest
+         * @description After submitting (survey S10): how it went, 1 to 5, and anything that went wrong.
+         */
+        FeedbackRequest: {
+            /** Rating */
+            rating?: number | null;
+            /**
+             * Comment
+             * @default
+             */
+            comment: string;
         };
         /** FormulaAction */
         FormulaAction: {
@@ -2081,6 +2124,24 @@ export interface components {
             title: string;
             rules: components["schemas"]["ExamRules"];
         };
+        /**
+         * RewriteAction
+         * @description Survey S3: the next dictation replaces this sentence (a delete plus an insert from the new transcript).
+         */
+        RewriteAction: {
+            /**
+             * Type
+             * @default action
+             * @constant
+             */
+            type: "action";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "rewrite";
+            target: components["schemas"]["SentenceRef"];
+        };
         /** RosterImport */
         RosterImport: {
             /** Rows */
@@ -2330,6 +2391,7 @@ export interface components {
              * @default []
              */
             rubric: components["schemas"]["RubricItem"][];
+            feedback: components["schemas"]["Feedback"] | null;
         };
         /** SetVoiceAction */
         SetVoiceAction: {
@@ -2373,7 +2435,7 @@ export interface components {
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
-            action: "cancel" | "check_unsure" | "confirm" | "help" | "insert_after_this" | "new_paragraph" | "next_question" | "previous_question" | "read_all_questions" | "read_from_here" | "read_question" | "submit" | "time_left" | "undo" | "where_am_i" | "word_count";
+            action: "cancel" | "check_unsure" | "confirm" | "help" | "insert_after_this" | "new_paragraph" | "next_question" | "previous_question" | "read_all_questions" | "read_flagged" | "read_from_here" | "read_question" | "skim" | "submit" | "time_left" | "undo" | "where_am_i" | "word_count";
         };
         /** SnapshotRequest */
         SnapshotRequest: {
@@ -4443,6 +4505,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    feedback_api_candidate_feedback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedbackRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Feedback"];
                 };
             };
             /** @description Validation Error */

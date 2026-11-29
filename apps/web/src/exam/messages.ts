@@ -122,6 +122,44 @@ export const MESSAGES = {
       mr: `या पेपरमध्ये ${questions} प्रश्न, ${marks} गुण आणि ${mr} आहेत. आधी सगळे प्रश्न ऐकण्यासाठी बटण दाबून म्हणा सगळे प्रश्न वाचा. `,
     };
   },
+  /** Survey S3. */
+  rewriteAsk: (n: number): Table => ({
+    en: `Say the new sentence ${n} now. Hold the key and say cancel to keep it.`,
+    hi: `अब नया वाक्य ${n} बोलिए। रखना हो तो बटन दबाकर रद्द कहिए।`,
+    mr: `आता नवीन वाक्य ${n} बोला. ठेवायचे असल्यास बटण दाबून रद्द म्हणा.`,
+  }),
+  rewritten: (n: number): Table => ({ en: `Sentence ${n} rewritten.`, hi: `वाक्य ${n} फिर से लिखा गया।`, mr: `वाक्य ${n} पुन्हा लिहिले.` }),
+  noSuchSentence: (): Table => ({
+    en: 'There is no such sentence in this paragraph.',
+    hi: 'इस अनुच्छेद में ऐसा कोई वाक्य नहीं है।',
+    mr: 'या परिच्छेदात असे वाक्य नाही.',
+  }),
+  rewriteWaiting: (n: number): Table => ({
+    en: `I'm waiting for the new sentence ${n}. Say it, or hold the key and say cancel.`,
+    hi: `मैं नए वाक्य ${n} का इंतज़ार कर रहा हूँ। बोलिए, या बटन दबाकर रद्द कहिए।`,
+    mr: `मी नवीन वाक्य ${n} ची वाट पाहत आहे. बोला, किंवा बटण दाबून रद्द म्हणा.`,
+  }),
+  /** Survey S2. */
+  noFlagged: (): Table => ({
+    en: 'No words are flagged. Say check words to look for misheard words.',
+    hi: 'कोई शब्द चिह्नित नहीं है। गलत सुने शब्द खोजने के लिए जाँचो शब्द कहिए।',
+    mr: 'कोणताही शब्द चिन्हांकित नाही. चुकीचे ऐकलेले शब्द शोधण्यासाठी शब्द तपासा म्हणा.',
+  }),
+  flaggedIntro: (n: number): Table => ({
+    en: `${n} flagged ${plural(n, 'word', 'words')}.`,
+    hi: `${n} चिह्नित शब्द।`,
+    mr: `${n} चिन्हांकित शब्द.`,
+  }),
+  flaggedWord: (word: string, sentence: number, text: string): Table => ({
+    en: `${word}, in sentence ${sentence}: ${text}`,
+    hi: `${word}, वाक्य ${sentence} में: ${text}`,
+    mr: `${word}, वाक्य ${sentence} मध्ये: ${text}`,
+  }),
+  flaggedHow: (): Table => ({
+    en: 'To fix one, say replace, the word, with the right word.',
+    hi: 'सुधारने के लिए कहिए: गलत शब्द की जगह सही शब्द लिखो।',
+    mr: 'दुरुस्त करण्यासाठी म्हणा: चुकीच्या शब्दाऐवजी योग्य शब्द लिहा.',
+  }),
   nothingToRepeat: (): Table => ({ en: 'Nothing to repeat yet.', hi: 'अभी दोहराने के लिए कुछ नहीं है।', mr: 'अजून पुन्हा सांगण्यासारखे काही नाही.' }),
 } satisfies Record<string, (...args: never[]) => Table>;
 
