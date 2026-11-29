@@ -807,6 +807,19 @@ class VoiceProfile(Model):
     second_voice_threshold: float = 0.5
 
 
+class FeedbackRequest(Model):
+    """After submitting (survey S10): how it went, 1 to 5, and anything that went wrong."""
+
+    rating: Annotated[int, Field(ge=1, le=5)] | None = None
+    comment: Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)] = ""
+
+
+class Feedback(Model):
+    rating: int | None
+    comment: str
+    at: str
+
+
 class SessionReview(Model):
     session_id: str
     exam: ReviewExam
@@ -826,6 +839,8 @@ class SessionReview(Model):
     timer_log: list[TimerEvent] = []
     marks: list[QuestionMark] = []
     rubric: list[RubricItem] = []
+    #: The student's rating and complaint after submitting (survey S10).
+    feedback: Feedback | None = None
 
 
 class SnapshotRequest(Model):

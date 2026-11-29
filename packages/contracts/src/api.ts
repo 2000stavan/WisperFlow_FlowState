@@ -191,6 +191,15 @@ export type VoiceConsent = z.infer<typeof VoiceConsent>;
 
 /** What the exam page needs for the consent screen and the voiceprint recording. */
 /** One subject word said by the student before the exam (audit C6). */
+/** After submitting (survey S10): how it went, 1 to 5, and anything that went wrong. */
+export const FeedbackRequest = z.object({
+  rating: z.number().int().min(1).max(5).nullish(),
+  comment: z.string().trim().max(2000).default(''),
+});
+export type FeedbackRequest = z.infer<typeof FeedbackRequest>;
+export const Feedback = z.object({ rating: z.number().int().nullable(), comment: z.string(), at: z.string() });
+export type Feedback = z.infer<typeof Feedback>;
+
 export const PhraseCheck = z.object({
   term: z.string(),
   /** What speech recognition heard, without any hints. */
@@ -337,6 +346,8 @@ export const SessionReview = z.object({
   timerLog: z.array(z.lazy(() => TimerEvent)).default([]),
   marks: z.array(z.lazy(() => QuestionMark)).default([]),
   rubric: z.array(z.lazy(() => RubricItem)).default([]),
+  /** The student's rating and complaint after submitting (survey S10). */
+  feedback: z.lazy(() => Feedback).nullable().default(null),
 });
 export type SessionReview = z.infer<typeof SessionReview>;
 

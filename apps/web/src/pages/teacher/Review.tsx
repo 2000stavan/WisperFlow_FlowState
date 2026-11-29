@@ -241,6 +241,23 @@ export function Review() {
 
       <TimePanel review={review} />
 
+      {review.feedback && (
+        <section className="card stack-sm no-print" aria-labelledby="feedback-heading">
+          <h2 id="feedback-heading">Student&rsquo;s feedback</h2>
+          <p>
+            {review.feedback.rating ? (
+              <span className={`pill ${review.feedback.rating <= 2 ? 'pill-bad' : review.feedback.rating === 3 ? 'pill-warn' : 'pill-ok'}`}>
+                Rated {review.feedback.rating} out of 5
+              </span>
+            ) : (
+              <span className="muted">No rating</span>
+            )}{' '}
+            <span className="small muted">sent {new Date(review.feedback.at).toLocaleString()}, after submitting</span>
+          </p>
+          {review.feedback.comment && <blockquote className="banner">{review.feedback.comment}</blockquote>}
+        </section>
+      )}
+
       <MarkingPanel review={review} onSaved={() => void reload()} />
 
       <section className="card stack no-print">
