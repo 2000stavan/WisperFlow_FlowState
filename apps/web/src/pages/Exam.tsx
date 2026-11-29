@@ -284,9 +284,33 @@ function ExamView({ controller }: { controller: ExamController }) {
             {state.integrityEvents > 0 && <span className="pill pill-warn">{state.integrityEvents} screen exits recorded</span>}
           </div>
           {paperOpen ? (
-            <h1 className="question-text" id="question-title" lang={question.lang}>
-              {question.text}
-            </h1>
+            <>
+              <h1 className="question-text" id="question-title" lang={question.lang}>
+                {question.text}
+              </h1>
+              {question.options?.length ? (
+                <ol className="options" aria-label="Options" lang={question.lang}>
+                  {question.options.map((o, i) => {
+                    const letter = String.fromCharCode(65 + i);
+                    const chosen = answer.paragraphs.some((p) => p.sentences.some((s) => s.kind === 'choice' && s.text === letter));
+                    return (
+                      <li key={letter} className={chosen ? 'option option-chosen' : 'option'}>
+                        {rules.allowKeyboard && !submitted ? (
+                          <button type="button" className="option-button" aria-pressed={chosen} onClick={() => void controller.typeInput(`/answer ${letter}`)}>
+                            <b>{letter}</b> {o}
+                          </button>
+                        ) : (
+                          <span>
+                            <b>{letter}</b> {o}
+                            {chosen && <span className="sr-only"> (your answer)</span>}
+                          </span>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ol>
+              ) : null}
+            </>
           ) : (
             <h1 className="question-text muted" id="question-title">
               The questions appear when you press Start{rules.allowKeyboard ? ' (or Keyboard, to type)' : ''}. Your exam time starts then.

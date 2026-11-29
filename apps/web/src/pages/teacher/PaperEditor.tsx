@@ -25,7 +25,7 @@ export function PaperEditor() {
     if (!id) return;
     api
       .get<Paper>(`/api/teacher/papers/${id}`)
-      .then((p) => setDraft({ title: p.title, subject: p.subject, questions: p.questions.map(({ text, marks, lang, terms, words }) => ({ text, marks, lang, terms, words })) }))
+      .then((p) => setDraft({ title: p.title, subject: p.subject, questions: p.questions.map(({ text, marks, lang, terms, words, options }) => ({ text, marks, lang, terms, words, options })) }))
       .catch((err) => setError(errorMessage(err)));
   }, [id]);
 
@@ -73,7 +73,7 @@ export function PaperEditor() {
     try {
       const body = { ...draft, generateTerms: true };
       const saved = id ? await api.put<Paper>(`/api/teacher/papers/${id}`, body) : await api.post<Paper>('/api/teacher/papers', body);
-      setDraft({ title: saved.title, subject: saved.subject, questions: saved.questions.map(({ text, marks, lang, terms, words }) => ({ text, marks, lang, terms, words })) });
+      setDraft({ title: saved.title, subject: saved.subject, questions: saved.questions.map(({ text, marks, lang, terms, words, options }) => ({ text, marks, lang, terms, words, options })) });
       if (!id) navigate(`/teacher/papers/${saved.id}`, { replace: true });
       setBusy('Saved.');
       setTimeout(() => setBusy(null), 1500);
@@ -88,7 +88,7 @@ export function PaperEditor() {
     setBusy('Asking AI for subject vocabulary…');
     try {
       const saved = await api.post<Paper>(`/api/teacher/papers/${id}/terms`);
-      setDraft({ ...draft, questions: saved.questions.map(({ text, marks, lang, terms, words }) => ({ text, marks, lang, terms, words })) });
+      setDraft({ ...draft, questions: saved.questions.map(({ text, marks, lang, terms, words, options }) => ({ text, marks, lang, terms, words, options })) });
       setBusy(null);
     } catch (err) {
       setError(errorMessage(err));
@@ -210,6 +210,27 @@ export function PaperEditor() {
                 </select>
               </label>
             </div>
+            <label className="field">
+              <span>Multiple-choice options (optional, one per line)</span>
+              <textarea
+                className="textarea"
+                rows={3}
+                lang={q.lang}
+                value={(q.options ?? []).join('\n')}
+                onChange={(e) => {
+                  const lines = e.target.value.split('\n');
+                  setQuestion(index, { options: lines.some((l) => l.trim()) ? lines.slice(0, 8) : null });
+                }}
+                onBlur={() => {
+                  const kept = (q.options ?? []).map((o) => o.trim()).filter(Boolean);
+                  setQuestion(index, { options: kept.length ? kept : null });
+                }}
+                aria-describedby={`options-hint-${index}`}
+              />
+              <span className="hint" id={`options-hint-${index}`}>
+                2 to 8 options. They are read out as A, B, C…; the student says &ldquo;answer B&rdquo;. Leave empty for a written answer.
+              </span>
+            </label>
             <ChipsInput
               label="Subject vocabulary"
               value={q.terms}

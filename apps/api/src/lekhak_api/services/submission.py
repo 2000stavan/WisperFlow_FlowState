@@ -12,7 +12,7 @@ from ..security import encrypt_json, now_iso
 from . import voice, witness
 from .seals import seal_submission
 from .sessions import document_of, document_stats, live_status
-from .store import Store, exam_rules
+from .store import Store, exam_paper, exam_rules
 from .timing import effective_deadline
 from .witness import LATE_GRACE
 
@@ -40,6 +40,7 @@ async def finalise(
         key=state.vault.session(session),
         allow_keyboard=exam_rules(exam).allow_keyboard,
         policy=voice.Policy.of(state.settings),
+        options=witness.paper_options(exam_paper(exam)),
     )
     session.snapshot_enc = encrypt_json(state.vault.session(session), final.wire())
     session.questions_answered, session.words = document_stats(final)

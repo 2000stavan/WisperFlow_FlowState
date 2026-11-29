@@ -3147,6 +3147,34 @@
     ],
     "title": "CandidateStudent"
    },
+   "ChooseAction": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "action",
+      "title": "Type",
+      "default": "action"
+     },
+     "action": {
+      "type": "string",
+      "const": "choose",
+      "title": "Action"
+     },
+     "option": {
+      "type": "string",
+      "pattern": "^[A-H]$",
+      "title": "Option"
+     }
+    },
+    "type": "object",
+    "required": [
+     "type",
+     "action",
+     "option"
+    ],
+    "title": "ChooseAction",
+    "description": "Survey S1: \"answer B\" on a multiple-choice question."
+   },
    "CleanupRequest": {
     "properties": {
      "text": {
@@ -3232,6 +3260,9 @@
           "$ref": "#/components/schemas/RewriteAction"
          },
          {
+          "$ref": "#/components/schemas/ChooseAction"
+         },
+         {
           "$ref": "#/components/schemas/ReplaceAction"
          },
          {
@@ -3273,6 +3304,7 @@
          "mapping": {
           "cancel": "#/components/schemas/SimpleAction",
           "check_unsure": "#/components/schemas/SimpleAction",
+          "choose": "#/components/schemas/ChooseAction",
           "confirm": "#/components/schemas/SimpleAction",
           "delete": "#/components/schemas/DeleteAction",
           "diagram": "#/components/schemas/DiagramAction",
@@ -3298,6 +3330,7 @@
           "spell": "#/components/schemas/SpellAction",
           "submit": "#/components/schemas/SimpleAction",
           "time_left": "#/components/schemas/SimpleAction",
+          "unanswered": "#/components/schemas/SimpleAction",
           "undo": "#/components/schemas/SimpleAction",
           "where_am_i": "#/components/schemas/SimpleAction",
           "word_count": "#/components/schemas/SimpleAction",
@@ -5194,6 +5227,24 @@
        }
       ],
       "title": "Words"
+     },
+     "options": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string",
+         "maxLength": 300,
+         "minLength": 1
+        },
+        "type": "array",
+        "maxItems": 8,
+        "minItems": 2
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Options"
      }
     },
     "type": "object",
@@ -5204,7 +5255,8 @@
      "marks",
      "lang",
      "terms",
-     "words"
+     "words",
+     "options"
     ],
     "title": "Question"
    },
@@ -5314,6 +5366,24 @@
        }
       ],
       "title": "Words"
+     },
+     "options": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string",
+         "maxLength": 300,
+         "minLength": 1
+        },
+        "type": "array",
+        "maxItems": 8,
+        "minItems": 2
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Options"
      }
     },
     "type": "object",
@@ -5376,6 +5446,24 @@
        }
       ],
       "title": "Words"
+     },
+     "options": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string",
+         "maxLength": 300,
+         "minLength": 1
+        },
+        "type": "array",
+        "maxItems": 8,
+        "minItems": 2
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Options"
      }
     },
     "type": "object",
@@ -5384,7 +5472,8 @@
      "marks",
      "lang",
      "terms",
-     "words"
+     "words",
+     "options"
     ],
     "title": "QuestionInput"
    },
@@ -5953,7 +6042,8 @@
       "enum": [
        "text",
        "formula",
-       "diagram"
+       "diagram",
+       "choice"
       ],
       "title": "Kind",
       "default": "text"
@@ -6002,7 +6092,8 @@
       "enum": [
        "text",
        "formula",
-       "diagram"
+       "diagram",
+       "choice"
       ],
       "title": "Kind",
       "default": "text"
@@ -6486,7 +6577,8 @@
        "word_count",
        "read_all_questions",
        "read_flagged",
-       "skim"
+       "skim",
+       "unanswered"
       ],
       "title": "Action"
      }
