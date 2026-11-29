@@ -86,3 +86,16 @@ test('the request letter fills in the student’s details and needs in all three
   assert.match(requestLetter('en', fields).join('\n'), /compensatory \(extra\) time/);
   assert.match(requestLetter('en', { ...fields, name: '', needs: [] }).join('\n'), /________/);
 });
+
+test('the mock exam is a valid paper and practice-mode rules; the guide explains every live-view warning (S6)', async () => {
+  const { ExamRules, PaperInput } = await import('@lekhak/contracts');
+  const { MOCK_PAPER, MOCK_RULES } = await import('../src/lib/mock-exam');
+  assert.ok(PaperInput.safeParse(MOCK_PAPER).success);
+  assert.equal(MOCK_PAPER.questions.length, 2);
+  assert.ok(ExamRules.safeParse(MOCK_RULES).success && MOCK_RULES.practice && !MOCK_RULES.lockScreen);
+  const { readFileSync } = await import('node:fs');
+  const guide = readFileSync(new URL('../../../docs/invigilator-guide.md', import.meta.url), 'utf8');
+  for (const label of ['witnessed', 'offline', 'not synced', 'exits', 'opened 2×', 'voice', 'Verified', 'Mismatch', 'Auto-submitted', 'Pause', '+5 min', 'PIN']) {
+    assert.ok(guide.includes(label), label);
+  }
+});
