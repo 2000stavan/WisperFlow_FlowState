@@ -10,6 +10,7 @@ import {
   sealEntry,
   sha256Hex,
   type AttestedSttResult,
+  type SttPreview,
   type CandidateSession,
   type ClockStart,
   type EditAction,
@@ -95,6 +96,8 @@ export interface ExamView {
   level: number;
   message: string;
   heard: string;
+  /** Audit B4: what recognition hears so far, while the student is still speaking (shown only). */
+  interim: string;
   pending: Pending;
   unsure: UnsureWord[];
   remainingMs: number;
@@ -145,6 +148,7 @@ export class ExamController {
     level: 0,
     message: 'Loading your exam…',
     heard: '',
+    interim: '',
     pending: null,
     unsure: [],
     remainingMs: 0,
@@ -464,6 +468,7 @@ export class ExamController {
       (db) => {
         if (this.state.input === 'listening' || this.state.input === 'command') this.set({ level: Math.max(0, Math.min(1, (db + 60) / 45)) });
       },
+      (pcm) => void this.preview(pcm),
     );
     try {
       await this.capture.start();
@@ -499,6 +504,25 @@ export class ExamController {
     if (practice) await this.say(instruction(practice, this.exercises));
   }
 
+  /** Audit B4: one preview at a time; the answer only ever gets the finished clip's witnessed transcript. */
+  private previewing = false;
+  private previewOff = false;
+
+  private async preview(pcm: Float32Array): Promise<void> {
+    const { session, editor } = this.state;
+    if (this.previewing || this.previewOff || !session || !editor || this.state.input !== 'listening') return;
+    this.previewing = true;
+    try {
+      const q = currentQuestion(editor.doc, session.paper);
+      const heard = await api.upload<SttPreview>(`/api/candidate/stt/preview?question=${q.number}`, encodeWav(pcm, SAMPLE_RATE), 'audio/wav');
+      if (heard.text.trim() && this.state.input === 'listening') this.set({ interim: heard.text.trim() });
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) this.previewOff = true; // turned off on this server
+    } finally {
+      this.previewing = false;
+    }
+  }
+
   pause(): void {
     this.capture?.stop();
     this.capture = undefined;
@@ -522,6 +546,7 @@ export class ExamController {
   private async handleSegment(segment: CapturedSegment): Promise<void> {
     const { session, editor } = this.state;
     if (!session || !editor || this.state.phase !== 'ready') return;
+    if (this.state.interim) this.set({ interim: '' }); // the finished clip's words take over
     if (this.state.paused) {
       await this.sayIn('pausedWait');
       return;

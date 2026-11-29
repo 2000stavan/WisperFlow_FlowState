@@ -72,6 +72,9 @@ class Settings(BaseSettings):
     models_dir: Path | None = None
     #: DeepFilterNet before speech-to-text. Off by default: in our A/B test it made Sarvam's results worse.
     noise_removal: bool = False
+    #: Audit B4: show the words while the student is still speaking (extra short recognition calls; LIVE_PREVIEW=false
+    #: turns it off to save Sarvam credits).
+    live_preview: bool = True
     #: Below this cosine similarity to the student's voiceprint, a clip is marked "check voice" (only a flag).
     voice_match_threshold: float = 0.30
     #: At or above this AASIST score, a clip is marked "possible recording" (only a flag).

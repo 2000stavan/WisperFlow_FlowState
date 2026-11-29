@@ -348,6 +348,12 @@ function ExamView({ controller }: { controller: ExamController }) {
             <p className="dock-message" role={reader ? 'status' : undefined} aria-live={live}>
               {state.message}
             </p>
+            {state.interim && (
+              // Audit B4: the words as they are spoken. Hidden from screen readers: the finished sentence is announced instead.
+              <p className="dock-interim" aria-hidden="true">
+                {state.interim}…
+              </p>
+            )}
             {state.heard && <p className="dock-heard">{state.heard}</p>}
             {showTyping && (rules.allowKeyboard || rules.scribeAssist) && !submitted && (
               <form className="typer" onSubmit={onType}>

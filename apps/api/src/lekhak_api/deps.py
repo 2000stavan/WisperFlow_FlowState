@@ -50,6 +50,8 @@ class AppState:
     public_limiter: RateLimiter = field(default_factory=lambda: RateLimiter(30, 60))
     #: Speech-to-text per exam session: dictation makes a clip every few seconds; this stops a script, not a student.
     stt_limiter: RateLimiter = field(default_factory=lambda: RateLimiter(120, 60))
+    #: Live previews (audit B4): at most one every 2 seconds per student, on average.
+    preview_limiter: RateLimiter = field(default_factory=lambda: RateLimiter(30, 60))
     #: Text-to-speech for signed-in users (students and teachers), per sign-in.
     speech_limiter: RateLimiter = field(default_factory=lambda: RateLimiter(120, 60))
     #: Joining: a whole exam hall often reaches the server from one address (school network), so the limit is

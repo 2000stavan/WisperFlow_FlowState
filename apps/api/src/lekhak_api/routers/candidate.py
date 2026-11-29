@@ -45,6 +45,7 @@ from ..schemas import (
     SecondOpinion,
     SnapshotRequest,
     SpeechSettings,
+    SttPreview,
     SubmitRequest,
     SubmitResponse,
     UnsureRequest,
@@ -492,6 +493,33 @@ async def _second_opinion(state, key, transcript_id: str, heard: str, local_task
     async with state.sessions() as db:
         await Store(db).set_second_opinion(transcript_id, encrypt(key, other.text))
     return asr.disagreements(heard, other.text)
+
+
+@router.post("/stt/preview")
+async def speech_preview(
+    request: Request,
+    candidate: CandidateDep,
+    state: State,
+    question: Annotated[int, Query(gt=0)] = 1,
+) -> SttPreview:
+    """Audit B4: the sentence so far, while the student is still speaking, so the words appear as they talk.
+    Only shown: nothing is stored, no transcript is made, and it can't become part of the answer. The finished
+    clip goes through /stt as before, and only that is written and witnessed."""
+    if not state.settings.live_preview:
+        raise ApiError(404, "Live preview is off on this server.")
+    if candidate.session.submitted_at or candidate.session.paused_at:
+        raise ApiError(409, "Not while the exam is paused or submitted.")
+    rate_limit(state.preview_limiter, f"preview:{candidate.session.id}")
+    data = await read_upload(request, MAX_CLIP_BYTES, "clip")
+    if not data:
+        raise ApiError(400, "Send the audio as an audio/wav body.")
+    paper = exam_paper(candidate.exam)
+    q = next((x for x in paper.questions if x.number == question), paper.questions[0])
+    keyterms = [*q.terms, *(candidate.student.keyterms or [])]
+    result = await state.sarvam.stt(
+        data, mode="dictation", language_code=q.lang, keyterms=keyterms, strict=exam_rules(candidate.exam).strict_mode
+    )
+    return SttPreview(text=result.text)
 
 
 @router.get("/stt/{transcript_id}/second-opinion")

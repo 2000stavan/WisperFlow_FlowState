@@ -2502,6 +2502,51 @@
     }
    }
   },
+  "/api/candidate/stt/preview": {
+   "post": {
+    "tags": [
+     "candidate"
+    ],
+    "summary": "Speech Preview",
+    "description": "Audit B4: the sentence so far, while the student is still speaking, so the words appear as they talk.\nOnly shown: nothing is stored, no transcript is made, and it can't become part of the answer. The finished\nclip goes through /stt as before, and only that is written and witnessed.",
+    "operationId": "speech_preview_api_candidate_stt_preview_post",
+    "parameters": [
+     {
+      "name": "question",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "exclusiveMinimum": 0,
+       "default": 1,
+       "title": "Question"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SttPreview"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/candidate/stt/{transcript_id}/second-opinion": {
    "get": {
     "tags": [
@@ -7031,6 +7076,20 @@
      "status"
     ],
     "title": "StatusRequest"
+   },
+   "SttPreview": {
+    "properties": {
+     "text": {
+      "type": "string",
+      "title": "Text"
+     }
+    },
+    "type": "object",
+    "required": [
+     "text"
+    ],
+    "title": "SttPreview",
+    "description": "Audit B4: what recognition hears so far in the sentence being spoken. Shown, never stored or written."
    },
    "SttResult": {
     "properties": {
