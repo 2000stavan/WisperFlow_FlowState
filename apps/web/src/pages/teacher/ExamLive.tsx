@@ -170,6 +170,14 @@ export function ExamLive() {
           <a className="btn" href={`/api/teacher/exams/${id}/export`} download>
             Download results
           </a>
+          <a
+            className="btn"
+            href={`/api/teacher/exams/${id}/box-export`}
+            download
+            title="Running the exam offline in the hall? This file carries the signed answers to the school's server (Exam box imports there)."
+          >
+            Download for the school server
+          </a>
           <button className="btn btn-ghost" onClick={() => void remove()}>
             Delete exam
           </button>

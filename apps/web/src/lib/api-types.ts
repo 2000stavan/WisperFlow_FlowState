@@ -511,6 +511,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/teacher/exams/{exam_id}/box-export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Exam Box Export
+         * @description Audit B8: this server as the hall's exam box: every submitted answer with its signed seal, for the school.
+         */
+        get: operations["exam_box_export_api_teacher_exams__exam_id__box_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/teacher/box-imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Exam Box Imports */
+        get: operations["exam_box_imports_api_teacher_box_imports_get"];
+        put?: never;
+        /**
+         * Exam Box Import
+         * @description Audit B8: imports an exam box's bundle on the school's server after checking every seal.
+         */
+        post: operations["exam_box_import_api_teacher_box_imports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/teacher/box-imports/{import_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Exam Box Import Detail */
+        get: operations["exam_box_import_detail_api_teacher_box_imports__import_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/teacher/exams/{exam_id}/export": {
         parameters: {
             query?: never;
@@ -1186,6 +1244,83 @@ export interface components {
             /** Deletedat */
             deletedAt: string | null;
         };
+        /** BoxImportDetail */
+        BoxImportDetail: {
+            /** Id */
+            id: string;
+            /** Examtitle */
+            examTitle: string;
+            /** Keyid */
+            keyId: string;
+            /** Importedat */
+            importedAt: string;
+            /** Exportedat */
+            exportedAt: string;
+            /** Results */
+            results: number;
+            paper: components["schemas"]["QuestionPaper-Output"];
+            /** Rows */
+            rows: components["schemas"]["BoxResult-Output"][];
+        };
+        /** BoxImportRequest */
+        BoxImportRequest: {
+            bundle: components["schemas"]["ExamBoxBundle"];
+            /** Expectedkeyid */
+            expectedKeyId: string;
+        };
+        /** BoxImportSummary */
+        BoxImportSummary: {
+            /** Id */
+            id: string;
+            /** Examtitle */
+            examTitle: string;
+            /** Keyid */
+            keyId: string;
+            /** Importedat */
+            importedAt: string;
+            /** Exportedat */
+            exportedAt: string;
+            /** Results */
+            results: number;
+        };
+        /**
+         * BoxResult
+         * @description One submitted answer in an exam-box bundle (audit B8).
+         */
+        "BoxResult-Input": {
+            /** Name */
+            name: string;
+            /** Rollnumber */
+            rollNumber: string;
+            /** Submittedat */
+            submittedAt: string;
+            /** Submittedby */
+            submittedBy?: string | null;
+            /** Verified */
+            verified?: boolean | null;
+            /** Payload */
+            payload: string;
+            document: components["schemas"]["AnswerDocument-Input"];
+        };
+        /**
+         * BoxResult
+         * @description One submitted answer in an exam-box bundle (audit B8).
+         */
+        "BoxResult-Output": {
+            /** Name */
+            name: string;
+            /** Rollnumber */
+            rollNumber: string;
+            /** Submittedat */
+            submittedAt: string;
+            /** Submittedby */
+            submittedBy: string | null;
+            /** Verified */
+            verified: boolean | null;
+            /** Payload */
+            payload: string;
+            document: components["schemas"]["AnswerDocument-Output"];
+        };
         /** CandidateExam */
         CandidateExam: {
             /** Id */
@@ -1204,7 +1339,7 @@ export interface components {
             /** Sessionid */
             sessionId: string;
             exam: components["schemas"]["CandidateExam"];
-            paper: components["schemas"]["QuestionPaper"];
+            paper: components["schemas"]["QuestionPaper-Output"];
             student: components["schemas"]["CandidateStudent"];
             /** Startedat */
             startedAt: string;
@@ -1480,6 +1615,29 @@ export interface components {
             /** Closedat */
             closedAt: string | null;
         };
+        /**
+         * ExamBoxBundle
+         * @description Audit B8: a hall server's ("exam box") signed results, to carry to the school's server.
+         */
+        ExamBoxBundle: {
+            /**
+             * Format
+             * @constant
+             */
+            format: "lekhak-exam-box/1";
+            /** Exportedat */
+            exportedAt: string;
+            /** Keyid */
+            keyId: string;
+            /** Publickey */
+            publicKey: string;
+            /** Examtitle */
+            examTitle: string;
+            rules: components["schemas"]["ExamRules-Input"];
+            paper: components["schemas"]["QuestionPaper-Input"];
+            /** Results */
+            results: components["schemas"]["BoxResult-Input"][];
+        };
         /** ExamDetail */
         ExamDetail: {
             /** Id */
@@ -1508,7 +1666,7 @@ export interface components {
             audioRetentionDays: number | null;
             /** Closedat */
             closedAt: string | null;
-            paper: components["schemas"]["QuestionPaper"];
+            paper: components["schemas"]["QuestionPaper-Output"];
             /**
              * Rubric
              * @default []
@@ -1938,7 +2096,7 @@ export interface components {
             /** Subject */
             subject: string;
             /** Questions */
-            questions: components["schemas"]["Question"][];
+            questions: components["schemas"]["Question-Output"][];
             /** Createdat */
             createdAt: string;
             /** Updatedat */
@@ -2069,7 +2227,29 @@ export interface components {
             extendedMinutes: number;
         };
         /** Question */
-        Question: {
+        "Question-Input": {
+            /** Id */
+            id: string;
+            /** Number */
+            number: number;
+            /** Text */
+            text: string;
+            /** Marks */
+            marks: number;
+            /**
+             * Lang
+             * @enum {string}
+             */
+            lang: "en-IN" | "hi-IN" | "mr-IN" | "bn-IN" | "gu-IN" | "kn-IN" | "ml-IN" | "od-IN" | "pa-IN" | "ta-IN" | "te-IN";
+            /** Terms */
+            terms: string[];
+            /** Words */
+            words?: number | null;
+            /** Options */
+            options?: string[] | null;
+        };
+        /** Question */
+        "Question-Output": {
             /** Id */
             id: string;
             /** Number */
@@ -2167,7 +2347,7 @@ export interface components {
             outOf: number;
         };
         /** QuestionPaper */
-        QuestionPaper: {
+        "QuestionPaper-Input": {
             /** Id */
             id: string;
             /** Title */
@@ -2175,7 +2355,18 @@ export interface components {
             /** Subject */
             subject: string;
             /** Questions */
-            questions: components["schemas"]["Question"][];
+            questions: components["schemas"]["Question-Input"][];
+        };
+        /** QuestionPaper */
+        "QuestionPaper-Output": {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Subject */
+            subject: string;
+            /** Questions */
+            questions: components["schemas"]["Question-Output"][];
         };
         /** ReadAction */
         ReadAction: {
@@ -2471,7 +2662,7 @@ export interface components {
             sessionId: string;
             exam: components["schemas"]["ReviewExam"];
             student: components["schemas"]["Student"];
-            paper: components["schemas"]["QuestionPaper"];
+            paper: components["schemas"]["QuestionPaper-Output"];
             /** Startedat */
             startedAt: string;
             /** Deadline */
@@ -4011,6 +4202,121 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RosterImport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    exam_box_export_api_teacher_exams__exam_id__box_export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    exam_box_imports_api_teacher_box_imports_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoxImportSummary"][];
+                };
+            };
+        };
+    };
+    exam_box_import_api_teacher_box_imports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BoxImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoxImportSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    exam_box_import_detail_api_teacher_box_imports__import_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoxImportDetail"];
                 };
             };
             /** @description Validation Error */

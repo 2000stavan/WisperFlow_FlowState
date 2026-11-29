@@ -187,6 +187,22 @@ class LogEntryRow(Base):
     received_at: Mapped[str] = mapped_column(String(32))
 
 
+class BoxImportRow(Base):
+    """Audit B8: results imported from an offline exam box, every seal checked on import. Encrypted at rest."""
+
+    __tablename__ = "box_imports"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    teacher_id: Mapped[str] = mapped_column(ForeignKey("teachers.id", ondelete="CASCADE"), index=True)
+    key_id: Mapped[str] = mapped_column(String(64))
+    exam_title: Mapped[str] = mapped_column(String(200))
+    imported_at: Mapped[str] = mapped_column(String(32))
+    exported_at: Mapped[str] = mapped_column(String(32))
+    results: Mapped[int] = mapped_column(Integer)
+    #: The bundle (paper and answers), encrypted with this row's data key.
+    bundle_enc: Mapped[bytes] = mapped_column(LargeBinary)
+    data_key: Mapped[bytes | None] = mapped_column(LargeBinary)
+
+
 class AudioClipRow(Base):
     __tablename__ = "audio_clips"
     session_id: Mapped[str] = mapped_column(ForeignKey("exam_sessions.id", ondelete="CASCADE"), primary_key=True)
