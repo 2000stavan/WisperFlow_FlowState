@@ -1,6 +1,7 @@
 """Students taking an exam: join, write (log, audio, snapshots), submit, speech and AI help."""
 
 import asyncio
+import difflib
 import logging
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
@@ -29,6 +30,8 @@ from ..schemas import (
     ClockStart,
     CommandOutcome,
     CommandRequest,
+    CorrectionLearned,
+    CorrectionRequest,
     Feedback,
     FeedbackRequest,
     FormulaRequest,
@@ -196,6 +199,37 @@ async def voice_phrase(
         added = True
         await store.commit()
     return PhraseCheck(term=term, heard=result.text, matched=matched, added=added)
+
+
+def is_mishearing(heard: str, meant: str) -> bool:
+    """A correction of a misheard word ("Agba" → "Akbar"), not a change of wording ("weak" → "feeble"):
+    the two sound alike, judged by spelling. A spelled-out word (heard empty) always counts."""
+    if not heard:
+        return True
+    a, b = heard.casefold(), meant.casefold()
+    return a != b and difflib.SequenceMatcher(None, a, b).ratio() >= 0.5
+
+
+@router.post("/voice/learn")
+async def voice_learn(body: CorrectionRequest, candidate: CandidateDep, store: StoreDep) -> CorrectionLearned:
+    """Audit C9, the part that fits a hackathon: the voice profile learns from the student's own corrections.
+    When recognition mishears a word and the student fixes it by voice (replace, or spelling it out), the right
+    word joins their voice profile, so recognition favours it in this exam and the next. It only steers what
+    recognition listens for: it never changes what was heard or what verifies. (Models trained on one student's
+    speech are future research.)"""
+    meant = " ".join(body.meant.split())
+    student = candidate.student
+    known = {k.casefold() for k in student.keyterms or []}
+    if (
+        len(meant) < 3
+        or not is_mishearing(body.heard, meant)
+        or meant.casefold() in known
+        or len(student.keyterms or []) >= 50
+    ):
+        return CorrectionLearned(added=False)
+    student.keyterms = [*(student.keyterms or []), meant]
+    await store.commit()
+    return CorrectionLearned(added=True)
 
 
 @router.post("/voice/settings")

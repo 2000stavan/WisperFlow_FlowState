@@ -2076,6 +2076,48 @@
     }
    }
   },
+  "/api/candidate/voice/learn": {
+   "post": {
+    "tags": [
+     "candidate"
+    ],
+    "summary": "Voice Learn",
+    "description": "Audit C9, the part that fits a hackathon: the voice profile learns from the student's own corrections.\nWhen recognition mishears a word and the student fixes it by voice (replace, or spelling it out), the right\nword joins their voice profile, so recognition favours it in this exam and the next. It only steers what\nrecognition listens for: it never changes what was heard or what verifies. (Models trained on one student's\nspeech are future research.)",
+    "operationId": "voice_learn_api_candidate_voice_learn_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CorrectionRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CorrectionLearned"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/candidate/voice/settings": {
    "post": {
     "tags": [
@@ -3398,6 +3440,41 @@
      "questionCount"
     ],
     "title": "CommandRequest"
+   },
+   "CorrectionLearned": {
+    "properties": {
+     "added": {
+      "type": "boolean",
+      "title": "Added"
+     }
+    },
+    "type": "object",
+    "required": [
+     "added"
+    ],
+    "title": "CorrectionLearned"
+   },
+   "CorrectionRequest": {
+    "properties": {
+     "heard": {
+      "type": "string",
+      "maxLength": 64,
+      "title": "Heard",
+      "default": ""
+     },
+     "meant": {
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Meant"
+     }
+    },
+    "type": "object",
+    "required": [
+     "meant"
+    ],
+    "title": "CorrectionRequest",
+    "description": "Audit C9: a word the student corrected. heard: what recognition wrote (\"\" when the word was spelled out);\nmeant: the student's word."
    },
    "DeleteAction": {
     "properties": {
