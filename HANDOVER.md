@@ -69,7 +69,7 @@ npm run gen:api    # regenerate web types after changing API schemas
 - **Privacy (Phase 8).** Per exam, recordings can be set to delete a number of days after the exam closes; a "Deleted data" log on the dashboard lists every deletion. Students page: export everything about a student as a ZIP, or delete it all (audio files included). Forgotten password: an administrator runs `python -m lekhak_api.admin reset-link email` and sends the one-time link.
 - **Practice and diagrams (Phase 9).** A practice paper talks the student through each command once ("Well done. Exercise 3 of 10…"). "Add box Sun, arrow to Leaf labelled light" draws a labelled diagram, checked like any voice edit and read aloud. `desktop/kiosk` is an Electron shell that locks a laptop to Lekhak (not yet run).
 - **Tested like a school would use it (Phase 10).** A browser test of the whole exam; 100 students joining, writing and submitting at once (two bugs found and fixed: the join limit and SQLite locking); NVDA's log checked, with a "Speech: my screen reader" choice so nothing is said twice; the kiosk run. The demo: `docs/demo-script.md`.
-- **Docker (Phase 10.3, done early).** `docker compose up --build` runs the API and the built web app in one container, data in a volume.
+- **Docker (Phase 10.3).** `docker compose up --build` runs the API and the built web app in one container, data and model weights in a volume. Verified with the voice models loaded in the container. The Sarvam key must be in `apps/api/.env` for Compose to see it.
 - **Teacher tools (Phase 7).** Import a class from CSV (with a preview), download every answer sheet, Braille file and a summary CSV as one ZIP, and get AI-suggested marks from your marking scheme (you decide; students never see them).
 - Commands in **Marathi and other Indian languages** are understood by meaning (no per-language rules); numbers and negatives are read back with emphasis ("can NOT", "15, one five").
 - **Hindi answers** (and mixed Hindi–English), and **formulas** rendered properly.
@@ -113,10 +113,10 @@ npm run gen:api    # regenerate web types after changing API schemas
 | 3 (rest) | Second-voice detection (needs a Hugging Face token); test anti-spoofing with TTS played into a mic; noise removal failed its A/B and is off | Catches whispered help; confirms the recording check in a real room |
 | 5 (rest) | IndicConformer for Hindi and Marathi offline (needs a Hugging Face token) | Offline recognition is only good in English today |
 | 9 (rest) | **Live-microphone test** (`docs/handoff/live-tests.md`) | Needs a person and the demo laptop |
-| 10 (rest) | Run `docker compose up` on a machine with the compose plugin; deploy the live link | Delivery |
+| Delivery | Deploy the live link (the Docker image is ready and verified) | Judges need a URL |
 
 ### Known gaps right now
-- Never tested with a **live microphone** or with **NVDA** (tested with typed input, real Sarvam calls, and recorded speech fed through the API and the browser VAD).
+- Never tested with a **live microphone** (tested with typed input, real Sarvam calls, and recorded speech fed through the API and the browser VAD). NVDA was run with its speech logged (Phase 10); a person should still listen once.
 - On a plain-http classroom address (not localhost) the browser has no Web Crypto, so the exam page keeps no local copy (the server still has everything). Serve over HTTPS.
 - The answer-sheet signing key (Phase 6) isn't rotated with the master key.
 

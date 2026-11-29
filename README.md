@@ -23,7 +23,7 @@ Open http://localhost:5173. API docs: http://localhost:8787/api/docs.
 **Docker (one command):** put `SARVAM_API_KEY` in `apps/api/.env`, then
 
 ```bash
-docker compose up --build            # http://localhost:8787 (API + built web app, one container)
+docker compose up --build            # http://localhost:8787 (API + built web app, one container; reads SARVAM_API_KEY from apps/api/.env, not your shell)
 ```
 
 Everything the server keeps (database, `secret.key`, `signing.key`, audio, model weights) is in the `lekhak-data` volume, so it survives restarts and rebuilds; back it up. The image installs CPU-only PyTorch (about 2.6 GB); `docker compose build --build-arg LEKHAK_ML=0` makes a 550 MB image without the voice models. Behind HTTPS set `SECURE_COOKIES=true`, and set `FORWARDED_ALLOW_IPS` to your reverse proxy's address so rate limits see the real client address. The container runs one API worker (the auto-submit and retention jobs run inside it).

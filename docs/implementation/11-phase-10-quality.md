@@ -1,6 +1,6 @@
 # Phase 10: Quality and delivery (plus finishing 9.3 and 9.4)
 
-- **Completed:** 29 Nov 2026 (10.3's `docker compose up` not run here)
+- **Completed:** 29 Nov 2026 (10.3 finished the same day on macOS: see the 10.3 section)
 - **Branch:** `phase-10` (stacked on `phase-9`)
 - **Goal:** prove the whole thing works the way a school would use it: a browser test of the full exam, 100 students at once, one-command delivery, docs and a demo script that match the build. Also: run the kiosk and do the screen-reader pass, both left open in Phase 9.
 
@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | 10.1 Playwright end-to-end | ✅ | Teacher sign-up → student → paper → exam → open; student joins, types, `/replace`, submits; review says **Verified.**; plus a CSRF refusal. Runs in the installed Chrome (no browser download) |
 | 10.2 Load test, 100 candidates | ✅ with a change | `python -m lekhak_api.loadtest` (asyncio + httpx, not k6/Locust). Found and fixed two real failures; after the fixes 100 of 100 submitted and verified |
-| 10.3 Docker Compose | ⏳ | Image built and run in Phase 8 (`docker build` / `docker run`, data survived a restart); `docker compose up` itself not run (no compose plugin on this machine) |
+| 10.3 Docker Compose | ✅ | `docker compose up --build` on macOS with the voice models loaded in the container; load test, a spoken exam with real Sarvam, and a down/up restart all passed |
 | 10.4 README, team guide, demo script | ✅ | `docs/demo-script.md` checked against this build; README, HANDOVER, setup guide updated |
 | 9.3 Kiosk (from Phase 9) | ✅ | Electron 45.5 installed and run: Lekhak loads; `window.open` refused; navigating away blocked; microphone granted, camera refused |
 | 9.4 NVDA (from Phase 9) | ✅ with a caveat | NVDA 2025.3.2 (portable, silent voice, speech logged) during a keyboard walk-through; found double speech and chatter, fixed with a speech choice; a person should still listen once |
@@ -97,9 +97,12 @@ Caveat: this is NVDA's own log of what it would say, not a blind student using i
 | NVDA ignored a hand-written settings file (missing `schemaVersion`) and started with its real voice | `schemaVersion = 18`; quit at once and restarted silent |
 | Playwright `getByLabel('Question')` matched "Move question 1 up" | Exact labels |
 
+## 10.3 Docker Compose (finished on macOS)
+
+Run 29 Nov 2026 on macOS (Docker Desktop 29.8, Compose v5.6, Apple M4, linux/arm64): `docker compose up --build` built the image in 2 min 41 s (2.31 GB, CPU-only PyTorch) and served health 200 with Sarvam connected; inside the container the voice models downloaded into the volume (1.1 GB) and all five enabled models reached `ready` (vad, voiceprint, spoof, whisper, commands; 1.46 GB RAM). Load test against the container: 30 × 10, 480 requests, no errors, 30/30 verified. A spoken exam through the container with real Sarvam STT: consent, a 30 s enrolment (26.6 s of speech), the enrolled student `match` (0.6546, identical to the host), another speaker `check`, a TTS clip `check`; verified. After `docker compose down` and `up`: models reloaded from the volume without downloading, the review still verified, the audio decrypted (200), `secret.key` and `signing.key` mode 600, CSP served, and the browser compiled the bundled VAD WebAssembly under that CSP. Note: Compose reads the Sarvam key from `apps/api/.env` only; a key exported in your shell is not passed into the container.
+
 ## Open points
 
-- `docker compose up` on a machine with the compose plugin (and with the voice models downloaded in the container).
 - 9.5 live microphone (a person, the demo laptop).
 - Live-feed updates per log entry are heavy at 100 students (several queries each); batch them.
 - Postgres for halls much bigger than 100.
