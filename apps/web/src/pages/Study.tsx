@@ -84,8 +84,12 @@ export function StudyPage() {
     setMessage('Tidying your notes with AI…');
     try {
       const { text } = await api.post<{ text: string }>('/api/study/cleanup', { text: notes, language });
-      setNotes(text);
-      setMessage('Tidied. Read it back to check nothing changed in meaning.');
+      if (text.trim() === notes.trim()) {
+        setMessage('The AI found nothing to tidy. Your notes are unchanged.');
+      } else {
+        setNotes(text);
+        setMessage('Tidied. Read it back to check nothing changed in meaning.');
+      }
     } catch (err) {
       setMessage(errorMessage(err));
     } finally {
