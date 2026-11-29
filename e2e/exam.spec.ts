@@ -36,7 +36,7 @@ test('teacher sets up an exam, a student writes and submits, the review verifies
   await teacher.getByLabel('Name', { exact: true }).fill('Aarti Desai');
   await teacher.getByLabel('Roll number').fill('12');
   await teacher.getByRole('button', { name: 'Save student' }).click();
-  await expect(teacher.getByRole('cell', { name: 'Aarti Desai' })).toBeVisible();
+  await expect(teacher.getByRole('cell', { name: 'Aarti Desai', exact: true })).toBeVisible();
 
   await teacher.goto('/teacher/papers/new');
   await teacher.getByLabel('Title', { exact: true }).fill('History unit test');

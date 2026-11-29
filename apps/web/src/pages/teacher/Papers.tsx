@@ -23,11 +23,11 @@ export function Papers() {
             <table className="table">
               <thead>
                 <tr>
-                  <th>Paper</th>
-                  <th>Questions</th>
-                  <th>Marks</th>
-                  <th>Languages</th>
-                  <th>Updated</th>
+                  <th scope="col">Paper</th>
+                  <th scope="col">Questions</th>
+                  <th scope="col">Marks</th>
+                  <th scope="col">Languages</th>
+                  <th scope="col">Updated</th>
                 </tr>
               </thead>
               <tbody>

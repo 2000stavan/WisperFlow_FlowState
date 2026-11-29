@@ -251,12 +251,12 @@ export function Review() {
           <table className="table">
             <thead>
               <tr>
-                <th>#</th>
-                <th>Received</th>
-                <th>Change</th>
-                <th>Sentence</th>
-                <th>Source</th>
-                <th>Fingerprint</th>
+                <th scope="col">#</th>
+                <th scope="col">Received</th>
+                <th scope="col">Change</th>
+                <th scope="col">Sentence</th>
+                <th scope="col">Source</th>
+                <th scope="col">Fingerprint</th>
               </tr>
             </thead>
             <tbody>

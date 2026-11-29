@@ -84,9 +84,9 @@ export function DeletionLog({ records }: { records: DeletionRecord[] }) {
         <table className="table">
           <thead>
             <tr>
-              <th>When</th>
-              <th>What</th>
-              <th>Why</th>
+              <th scope="col">When</th>
+              <th scope="col">What</th>
+              <th scope="col">Why</th>
             </tr>
           </thead>
           <tbody>

@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { Announcement, CandidateStatus, Exam, LiveMessage, QuestionPaper, RubricItem, TimerChange } from '@lekhak/contracts';
 import { RetentionSetting } from '../../components/Privacy';
 import { formatDuration, timeAgo } from '../../components/ui';
 import { api, errorMessage } from '../../lib/api';
+import { alertsFor, isOffline } from '../../lib/live-alerts';
 import { ExamStatusPill } from './Exams';
 import { useLoad } from './Layout';
 
@@ -22,6 +23,12 @@ export function ExamLive() {
   const [draft, setDraft] = useState('');
   const [rubric, setRubric] = useState<Record<number, string> | null>(null);
   const [rubricSaved, setRubricSaved] = useState(false);
+  /** Spoken by screen readers as they happen (audit C8); the last few stay visible. */
+  const [alerts, setAlerts] = useState<{ at: number; text: string }[]>([]);
+  const known = useRef<Map<string, CandidateStatus>>(new Map());
+  const offline = useRef<Set<string>>(new Set());
+  const raise = (texts: string[]) =>
+    texts.length && setAlerts((list) => [...texts.map((text) => ({ at: Date.now(), text })), ...list].slice(0, 8));
 
   useEffect(() => {
     api.get<Announcement[]>(`/api/teacher/exams/${id}/announcements`).then(setAnnouncements, () => undefined);
@@ -45,7 +52,8 @@ export function ExamLive() {
   const timer = async (c: CandidateStatus, change: TimerChange) => {
     try {
       const updated = await api.post<CandidateStatus>(`/api/teacher/sessions/${c.sessionId}/timer`, change);
-      setCandidates((current) => new Map(current).set(updated.sessionId, updated));
+      known.current.set(updated.sessionId, updated);
+      setCandidates(new Map(known.current));
     } catch (err) {
       setActionError(errorMessage(err));
     }
@@ -75,17 +83,26 @@ export function ExamLive() {
       source.onmessage = (event) => {
         lastHeard = Date.now();
         const message = JSON.parse(event.data as string) as LiveMessage;
-        setCandidates((current) => {
-          if (message.type === 'snapshot') return new Map(message.candidates.map((c) => [c.sessionId, c]));
-          const next = new Map(current);
-          next.set(message.candidate.sessionId, message.candidate);
-          return next;
-        });
+        if (message.type === 'snapshot') {
+          known.current = new Map(message.candidates.map((c) => [c.sessionId, c]));
+        } else {
+          raise(alertsFor(known.current.get(message.candidate.sessionId), message.candidate));
+          known.current.set(message.candidate.sessionId, message.candidate);
+        }
+        setCandidates(new Map(known.current));
       };
     };
     connect();
     const timer = setInterval(() => {
       setTick((t) => t + 1);
+      const now = Date.now();
+      for (const c of known.current.values()) {
+        const off = isOffline(c, now);
+        if (off && !offline.current.has(c.sessionId)) raise([`${c.studentName} (roll ${c.rollNumber}) is offline.`]);
+        if (!off && offline.current.has(c.sessionId) && c.state === 'writing') raise([`${c.studentName} (roll ${c.rollNumber}) is back online.`]);
+        if (off) offline.current.add(c.sessionId);
+        else offline.current.delete(c.sessionId);
+      }
       // The server pings every 15 s; silence for 40 s means the connection died quietly.
       if (Date.now() - lastHeard > 40_000) {
         setConnected(false);
@@ -230,19 +247,26 @@ export function ExamLive() {
             {connected ? 'Live' : 'Reconnecting…'}
           </span>
         </div>
+        <div role="log" aria-live="polite" aria-label="Alerts" className={alerts.length ? 'stack-sm' : 'sr-only'}>
+          {alerts.slice(0, 3).map((a) => (
+            <p key={`${a.at}-${a.text}`} className="small banner banner-warn" style={{ margin: 0 }}>
+              {new Date(a.at).toLocaleTimeString()} · {a.text}
+            </p>
+          ))}
+        </div>
         {list.length ? (
           <div className="table-wrap">
             <table className="table">
               <thead>
                 <tr>
-                  <th>Roll</th>
-                  <th>Student</th>
-                  <th>Status</th>
-                  <th>Progress</th>
-                  <th>Time left</th>
-                  <th>Last activity</th>
-                  <th>Integrity</th>
-                  <th>Time controls</th>
+                  <th scope="col">Roll</th>
+                  <th scope="col">Student</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Progress</th>
+                  <th scope="col">Time left</th>
+                  <th scope="col">Last activity</th>
+                  <th scope="col">Integrity</th>
+                  <th scope="col">Time controls</th>
                 </tr>
               </thead>
               <tbody>
@@ -275,7 +299,7 @@ export function ExamLive() {
                       <div className="row" style={{ gap: 6 }}>
                         <span className="pill">{c.entries} witnessed</span>
                         {/* Audit B3: a page that stopped checking in (every 5 s) is offline; one that did but still holds changes is not syncing. */}
-                        {c.state === 'writing' && c.lastSeenAt && Date.now() - Date.parse(c.lastSeenAt) > 20_000 && (
+                        {isOffline(c, Date.now()) && (
                           <span className="pill pill-bad" title="The exam page hasn't reached the server recently: laptop asleep, closed, or off the network. Its work is kept on the laptop.">
                             offline {timeAgo(c.lastSeenAt)}
                           </span>
@@ -307,7 +331,11 @@ export function ExamLive() {
                     <td onClick={(e) => e.stopPropagation()}>
                       {c.state !== 'submitted' && (
                         <div className="row" style={{ gap: 6 }}>
-                          <button className="btn btn-small" onClick={() => void timer(c, { action: c.paused ? 'resume' : 'pause' })}>
+                          <button
+                            className="btn btn-small"
+                            aria-label={`${c.paused ? 'Resume' : 'Pause'} ${c.studentName}'s exam`}
+                            onClick={() => void timer(c, { action: c.paused ? 'resume' : 'pause' })}
+                          >
                             {c.paused ? 'Resume' : 'Pause'}
                           </button>
                           <button

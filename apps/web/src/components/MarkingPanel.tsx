@@ -78,9 +78,9 @@ export function MarkingPanel({ review, onSaved }: { review: SessionReview; onSav
         <table className="table">
           <thead>
             <tr>
-              <th>Question</th>
-              <th>Marks</th>
-              <th>Reason</th>
+              <th scope="col">Question</th>
+              <th scope="col">Marks</th>
+              <th scope="col">Reason</th>
             </tr>
           </thead>
           <tbody>

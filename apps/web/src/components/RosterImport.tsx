@@ -73,11 +73,11 @@ export function RosterImport({ onDone }: { onDone: () => void }) {
             <table className="table">
               <thead>
                 <tr>
-                  <th>Line</th>
-                  <th>Roll</th>
-                  <th>Name</th>
-                  <th>Language</th>
-                  <th>Result</th>
+                  <th scope="col">Line</th>
+                  <th scope="col">Roll</th>
+                  <th scope="col">Name</th>
+                  <th scope="col">Language</th>
+                  <th scope="col">Result</th>
                 </tr>
               </thead>
               <tbody>

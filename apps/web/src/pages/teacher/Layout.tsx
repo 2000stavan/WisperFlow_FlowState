@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { NavLink, Navigate, Outlet, useNavigate, useOutletContext } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { NavLink, Navigate, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import type { Teacher } from '@lekhak/contracts';
 import { Brand } from '../../components/ui';
 import { ApiError, api, errorMessage } from '../../lib/api';
@@ -32,6 +32,26 @@ export function TeacherLayout() {
   const navigate = useNavigate();
   const [teacher, setTeacher] = useState<Teacher | null>(null);
   const [signedOut, setSignedOut] = useState(false);
+  const location = useLocation();
+  const content = useRef<HTMLDivElement>(null);
+  const firstPage = useRef(true);
+
+  useEffect(() => {
+    // A screen reader hears nothing when a link changes the page in place (audit C8): move focus to the new
+    // page's heading, which also says where you are. Not on the first load, where the browser does it.
+    if (firstPage.current) {
+      firstPage.current = false;
+      return;
+    }
+    const id = window.setTimeout(() => {
+      const heading = content.current?.querySelector<HTMLElement>('h1');
+      if (!heading) return;
+      heading.tabIndex = -1;
+      heading.focus();
+      if (heading.textContent) document.title = `${heading.textContent} · Lekhak`;
+    }, 50);
+    return () => window.clearTimeout(id);
+  }, [location.pathname]);
 
   useEffect(() => {
     api
@@ -52,6 +72,9 @@ export function TeacherLayout() {
 
   return (
     <div className="shell">
+      <a className="skip-link" href="#content">
+        Skip to main content
+      </a>
       <aside className="sidebar">
         <Brand to="/teacher" />
         <nav className="nav" aria-label="Teacher">
@@ -73,7 +96,7 @@ export function TeacherLayout() {
           </button>
         </div>
       </aside>
-      <div>
+      <div id="content" ref={content} tabIndex={-1}>
         <div className="spread no-print" style={{ padding: '16px 40px 0', justifyContent: 'flex-end' }}>
           <DisplayControls />
         </div>
