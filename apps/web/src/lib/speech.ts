@@ -75,7 +75,7 @@ function browserSpeak(text: string, language: string): Promise<void> {
 
 let cueContext: AudioContext | null = null;
 
-export type Earcon = 'start' | 'command-on' | 'command-off' | 'saved' | 'error' | 'warning';
+export type Earcon = 'start' | 'command-on' | 'command-off' | 'saved' | 'error' | 'warning' | 'unsure';
 
 const TONES: Record<Earcon, Array<[frequency: number, ms: number]>> = {
   start: [[523, 90], [784, 140]],
@@ -84,6 +84,8 @@ const TONES: Record<Earcon, Array<[frequency: number, ms: number]>> = {
   saved: [[1046, 60]],
   error: [[220, 180], [196, 220]],
   warning: [[880, 120], [880, 120], [880, 120]],
+  /** A word to check (A1): a soft falling pair, unlike the error tone. */
+  unsure: [[740, 90], [587, 140]],
 };
 
 export function earcon(kind: Earcon): void {

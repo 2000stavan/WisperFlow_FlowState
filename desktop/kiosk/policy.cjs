@@ -14,10 +14,12 @@ function originOf(url) {
   return u.origin;
 }
 
-/** May the window go to this address? Only pages of the same Lekhak server. */
+/** May the window go to this address? Only pages of the same Lekhak server, and never study mode (A4):
+ *  its AI tidying must not be one click away during an exam. */
 function allowNavigation(appOrigin, target) {
   try {
-    return new URL(target).origin === appOrigin;
+    const url = new URL(target);
+    return url.origin === appOrigin && !/^\/study(?:\/|$)/i.test(url.pathname);
   } catch {
     return false;
   }

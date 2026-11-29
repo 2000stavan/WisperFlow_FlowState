@@ -64,7 +64,7 @@ async def candidate(new_client):
 
 
 async def enrol(student, hz: float = 200, seconds: float = 20):
-    r = await student.post("/api/candidate/voice/consent", json={"accepted": True, "version": "2026-11-28"})
+    r = await student.post("/api/candidate/voice/consent", json={"accepted": True, "version": "2026-11-29"})
     assert r.status_code == 200 and r.json()["consent"] == "accepted"
     return await student.post(
         "/api/candidate/voice/enrol", content=tone(hz, seconds), headers={"content-type": "audio/wav"}
@@ -73,7 +73,7 @@ async def enrol(student, hz: float = 200, seconds: float = 20):
 
 async def test_voice_setup_is_offered_only_when_the_model_is_ready(new_client, app: FastAPI):
     _, student, _, session = await candidate(new_client)
-    assert session["voice"] == {"available": False, "consent": None, "enrolled": False, "consentVersion": "2026-11-28"}
+    assert session["voice"] == {"available": False, "consent": None, "enrolled": False, "consentVersion": "2026-11-29"}
     app.state.lekhak.ml.provide("voiceprint", FakeVoiceprint())
     assert (await student.get("/api/candidate/session")).json()["voice"]["available"] is True
 
@@ -99,8 +99,8 @@ async def test_consent_then_enrolment(new_client, models, sarvam: FakeSarvam):
 async def test_declining_turns_checks_off_and_deletes_the_voiceprint(new_client, models, sarvam: FakeSarvam):
     teacher, student, _, session = await candidate(new_client)
     await enrol(student)
-    r = await student.post("/api/candidate/voice/consent", json={"accepted": False, "version": "2026-11-28"})
-    assert r.json() == {"available": True, "consent": "declined", "enrolled": False, "consentVersion": "2026-11-28"}
+    r = await student.post("/api/candidate/voice/consent", json={"accepted": False, "version": "2026-11-29"})
+    assert r.json() == {"available": True, "consent": "declined", "enrolled": False, "consentVersion": "2026-11-29"}
 
     w = Writer(student, session["sessionId"])
     await w.start()

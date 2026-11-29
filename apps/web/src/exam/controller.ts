@@ -46,7 +46,7 @@ import {
   type SentenceMeta,
 } from './model';
 import { emphasise } from './emphasis';
-import { HELP_TEXT, parseCommand } from './parser';
+import { HELP_TEXT, parseCommand, repeatRequest } from './parser';
 import { advance, exercisesFor, instruction, practiceCommand, skip, startPractice, type Exercise, type PracticeEvent, type PracticeState } from './practice';
 
 export type InputState = 'off' | 'listening' | 'command' | 'processing';
@@ -54,6 +54,8 @@ export type InputState = 'off' | 'listening' | 'command' | 'processing';
 type Pending =
   | { kind: 'submit' }
   | { kind: 'formula'; result: FormulaResult; audioHash: string | null; audioId: string | null; transcriptId: string | null }
+  /** Deleting a whole paragraph waits for "yes" (A7); a single sentence is deleted at once. */
+  | { kind: 'delete'; action: EditAction; audioHash: string | null; audioId: string | null; transcriptId: string | null }
   | null;
 
 export interface ExamView {
@@ -128,6 +130,10 @@ export class ExamController {
     practice: null,
   };
   private exercises: Exercise[] = [];
+  /** Said once when the student presses Start after a recovery (A5). */
+  private restored: string | null = null;
+  /** The last thing Lekhak said, for "repeat that" (A6). */
+  private lastSaid: { text: string; lang: Parameters<typeof speak>[1] } | null = null;
   private readonly listeners = new Set<() => void>();
   private history: EditorState[] = [];
   private log?: IntegrityLog;
@@ -220,7 +226,7 @@ export class ExamController {
       message: submitted
         ? 'This exam is submitted.'
         : allSentences(editor.doc).length
-          ? `Welcome back. Your work is restored: ${allSentences(editor.doc).length} sentences.`
+          ? this.welcomeBack(editor, session)
           : 'Press Start when you are ready.',
     });
     this.syncLog();
@@ -333,6 +339,18 @@ export class ExamController {
     await this.log?.append({ op: 'event', sentenceId: null, textHash: null, audioHash: null, source: 'system', detail });
   }
 
+  /** After a reload or a new laptop (A5): what was restored, where the cursor is, and the time left. */
+  private welcomeBack(editor: EditorState, session: CandidateSession): string {
+    const n = allSentences(editor.doc).length;
+    const q = currentQuestion(editor.doc, session.paper);
+    const left = Math.max(0, Date.parse(session.deadline) - (Date.now() + this.clockOffset));
+    const minutes = Math.ceil(left / 60_000);
+    const time = minutes > 1 ? `${minutes} minutes left.` : 'Less than a minute left.';
+    const here = session.paper.questions.length > 1 ? `Question ${q.number}. ` : '';
+    this.restored = `Welcome back. Your work is restored: ${n} ${n === 1 ? 'sentence' : 'sentences'}. ${here}${landmark(editor)} ${time}`;
+    return this.restored;
+  }
+
   private formatRemaining(): string {
     const minutes = Math.ceil(this.state.remainingMs / 60_000);
     return minutes > 1 ? `${minutes} minutes left.` : 'Less than a minute left.';
@@ -381,16 +399,22 @@ export class ExamController {
       await this.capture.start();
     } catch (err) {
       earcon('error');
-      this.set({ message: `The microphone is not available (${errorMessage(err)}).${session.exam.rules.allowKeyboard ? ' You can type instead.' : ''}` });
+      const why = window.isSecureContext
+        ? `The microphone is not available (${errorMessage(err)}).`
+        : 'The microphone only works when Lekhak is opened over a secure https address, or on the exam server itself. Please tell your invigilator.';
+      await this.say(`${why}${session.exam.rules.allowKeyboard ? ' You can type instead.' : ''}`);
       return;
     }
     this.set({ input: 'listening' });
     earcon('start');
     const q = currentQuestion(editor.doc, session.paper);
     const practice = this.state.practice;
-    const intro = practice
+    const intro = this.restored
+      ? `${this.restored} Hold the space bar to give a command. `
+      : practice
       ? 'This is a practice paper. Lekhak will talk you through each command once. To move on, hold the space bar and say skip; to hear the exercise again, say what should I do. '
       : 'Exam started. Hold the space bar to give a command, or say help while holding it. ';
+    this.restored = null;
     await this.say(intro);
     await this.say(questionIntro(q), q.lang);
     if (practice) await this.say(instruction(practice, this.exercises));
@@ -452,7 +476,7 @@ export class ExamController {
       }
     } catch (err) {
       earcon('error');
-      this.set({ message: `I couldn't hear that clearly (${errorMessage(err)}). Please say it again.` });
+      await this.say(`I couldn't hear that clearly (${errorMessage(err)}). Please say it again.`);
     } finally {
       if (this.state.input === 'processing') this.set({ input: back });
     }
@@ -478,6 +502,14 @@ export class ExamController {
     if (!found.length) return;
     const known = (u: UnsureWord) => found.some((f) => f.sentenceId === u.sentenceId && f.word === u.word);
     this.set({ unsure: [...this.state.unsure.filter((u) => !known(u)), ...found] });
+    // The underline is invisible to a blind student: a tone always, and a short note unless they chose brief (A1).
+    earcon('unsure');
+    if (this.speech.verbosity !== 'brief') {
+      const words = found.map((f) => f.word).join(', ');
+      void this.enqueue(() =>
+        this.say(`${found.length} ${found.length === 1 ? 'word' : 'words'} to check: ${words}. Hold the key and say check words, or replace.`),
+      );
+    }
   }
 
   // ── Keyboard fallback ──────────────────────────────────
@@ -619,6 +651,10 @@ export class ExamController {
 
   private async runCommand(text: string, audioHash: string | null, audioId: string | null, transcriptId: string | null): Promise<void> {
     if (await this.practiceWords(text)) return;
+    if (repeatRequest(text)) {
+      await (this.lastSaid ? this.say(this.lastSaid.text, this.lastSaid.lang) : this.say('Nothing to repeat yet.'));
+      return;
+    }
     const ruled = parseCommand(text);
     if (ruled) {
       const handled = await this.run(ruled, audioHash, audioId, transcriptId);
@@ -650,7 +686,13 @@ export class ExamController {
   }
 
   /** Returns false only when an edit found nothing to change. */
-  private async execute(action: EditAction, audioHash: string | null, audioId: string | null, transcriptId: string | null): Promise<boolean> {
+  private async execute(
+    action: EditAction,
+    audioHash: string | null,
+    audioId: string | null,
+    transcriptId: string | null,
+    confirmed = false,
+  ): Promise<boolean> {
     const { editor, session, pending } = this.state;
     if (!editor || !session) return true;
 
@@ -667,6 +709,9 @@ export class ExamController {
       if (pending.kind === 'submit') {
         await this.doSubmit(false);
         return true;
+      }
+      if (pending.kind === 'delete') {
+        return this.execute(pending.action, pending.audioHash, pending.audioId, pending.transcriptId, true);
       }
       await this.commit(appendFormula(editor, pending.result.latex, { source: 'voice', audioId: pending.audioId }), {
         source: 'command',
@@ -747,6 +792,14 @@ export class ExamController {
           { source: audioHash ? 'voice' : 'keyboard', audioId },
           { verbosity: this.speech.verbosity },
         );
+        if (outcome.kind === 'changed' && action.action === 'delete' && action.target.kind === 'paragraph' && !confirmed) {
+          // A misheard "delete paragraph" under exam stress costs a lot: ask first (A7). Undo still works after.
+          const lost = allSentences(editor.doc).length - allSentences(outcome.state.doc).length;
+          this.set({ pending: { kind: 'delete', action, audioHash, audioId, transcriptId } });
+          earcon('warning');
+          await this.say(`Delete this paragraph and its ${lost} ${lost === 1 ? 'sentence' : 'sentences'}? Hold the key and say yes, or no.`);
+          return true;
+        }
         if (outcome.kind === 'changed') {
           await this.commit(outcome.state, {
             source: 'command',
@@ -895,8 +948,9 @@ export class ExamController {
       this.set({ message: timeUp ? 'Time is up. Your answers were submitted.' : 'Submitted. Your teacher has your answers.' });
       await this.say(this.state.message);
     } catch (err) {
-      this.set({ phase: 'ready', message: `Could not submit (${errorMessage(err)}). Your work is safe; try again.${drained ? '' : ' Some changes are still waiting for the network.'}` });
+      this.set({ phase: 'ready' });
       earcon('error');
+      await this.say(`Could not submit (${errorMessage(err)}). Your work is safe; try again.${drained ? '' : ' Some changes are still waiting for the network.'}`);
     }
   }
 
@@ -978,6 +1032,7 @@ export class ExamController {
   private async say(text: string, lang: Parameters<typeof speak>[1] = 'en-IN', show = true): Promise<void> {
     if (this.disposed) return;
     if (show) this.set({ message: text });
+    if (show) this.lastSaid = { text, lang };
     this.set({ speaking: true });
     this.capture?.setMuted(true);
     try {

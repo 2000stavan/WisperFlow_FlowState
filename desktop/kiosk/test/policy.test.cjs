@@ -13,6 +13,8 @@ test('the kiosk stays on the Lekhak server', () => {
   assert.ok(!allowNavigation(APP, 'http://lekhak.school.in/exam')); // not a downgrade to http
   assert.ok(!allowNavigation(APP, 'file:///C:/Windows'));
   assert.ok(!allowNavigation(APP, 'not a url'));
+  assert.ok(!allowNavigation(APP, 'https://lekhak.school.in/study'));
+  assert.ok(!allowNavigation(APP, 'https://lekhak.school.in/Study/'));
   assert.throws(() => originOf('file:///C:/'), /http\(s\)/);
 });
 
