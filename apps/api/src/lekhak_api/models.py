@@ -138,6 +138,10 @@ class ExamSessionRow(Base):
     timer_log: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON)
     #: "candidate", or "server" when the server submitted at the deadline (TASKS 7.5).
     submitted_by: Mapped[str | None] = mapped_column(String(16))
+    #: How many times this session was joined. Each join signs the previous device out, so more than one
+    #: join means the exam was reopened somewhere: a crash and rejoin, or another device. The invigilator sees it.
+    joins: Mapped[int] = mapped_column(Integer, default=0)
+    last_joined_at: Mapped[str | None] = mapped_column(String(32))
     #: Marks the teacher accepted: {number: {marks, outOf, reason, suggested}} (TASKS 7.6).
     marks: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     #: This session's data key, wrapped by the master key (TASKS 8.2). It encrypts the saved answer,
@@ -189,7 +193,7 @@ class DeletionRow(Base):
     session_id: Mapped[str | None] = mapped_column(String(36))
     #: "Name (roll)" of the student concerned, if any.
     student: Mapped[str | None] = mapped_column(String(200))
-    #: audio | student
+    #: audio | student | exam
     what: Mapped[str] = mapped_column(String(32))
     #: retention | request
     reason: Mapped[str] = mapped_column(String(32))
@@ -220,6 +224,8 @@ class TranscriptRow(Base):
     voice_similarity: Mapped[float | None] = mapped_column(Float)
     #: AASIST probability that the clip is recorded or synthetic (None: model not ready).
     spoof_score: Mapped[float | None] = mapped_column(Float)
+    #: Seconds spoken by a second person in the clip (pyannote; None: model not ready or clip too short).
+    second_voice_seconds: Mapped[float | None] = mapped_column(Float)
     #: The engine that heard it, e.g. "sarvam:saaras:v4", or "local:faster-whisper:small" offline (None: before Phase 5).
     provider: Mapped[str | None] = mapped_column(String(48))
     #: What the local engine heard in the same clip, encrypted: its second opinion (TASKS 5.3).

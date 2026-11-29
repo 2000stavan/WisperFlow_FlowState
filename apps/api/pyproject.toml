@@ -53,6 +53,7 @@ dev = [
 ml = [
     "faster-whisper>=1.1",
     "numpy",
+    "pyannote-audio>=3.4.0",
     "silero-vad>=6.3",
     "soundfile>=0.14.0",
     "speechbrain>=1.1.2",

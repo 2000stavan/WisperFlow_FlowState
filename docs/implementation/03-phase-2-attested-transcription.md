@@ -1,7 +1,7 @@
 # Phase 2: Server-attested transcription
 
 - **Completed:** 28 Nov 2026
-- **Commit:** not committed yet at the time of writing
+- **Commit:** `03c4da0`
 - **Goal:** close the integrity hole where the browser decided which text went with which audio, so a modified browser could log words that were never spoken.
 
 ## The idea

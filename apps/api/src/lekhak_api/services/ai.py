@@ -3,7 +3,6 @@
 The AI may interpret what the student said, but it can never add words they didn't say.
 """
 
-import math
 import re
 import unicodedata
 from typing import TYPE_CHECKING, Literal
@@ -125,12 +124,15 @@ def edit_distance(a: str, b: str) -> int:
 
 
 def comes_from_speech(candidate: str, spoken: str) -> bool:
-    """True if every word in `candidate` is (close to) a word the student actually said."""
-    said = words(spoken)
-    return all(
-        any(s == w or edit_distance(s, w) <= max(1, math.floor(max(len(s), len(w)) * 0.34)) for s in said)
-        for w in words(candidate)
-    )
+    """True if every word in `candidate` is a word the student actually said, exactly (case aside).
+
+    No spelling tolerance: if the AI "corrects" a word the student said ("Baber" → "Babur", or a misspelling
+    in a strict-mode language paper), the answer would hold words nobody said, and attestation would rightly
+    flag it. Sound-alike matching applies only to the words being *found* (closest_phrase), never to new text.
+    """
+    from .attest import from_speech
+
+    return bool(words(candidate)) and from_speech(candidate, [spoken])
 
 
 def sound_key(word: str) -> str:

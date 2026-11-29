@@ -133,6 +133,10 @@ async def _transcript_problem(store: Store, session_id: str, entry: LogEntry) ->
         if entry.op in ("insert", "replace") and spoken:
             return "spoken changes must carry the server's transcriptId"
         return None
+    if entry.source == "voice" and entry.op == "replace":
+        # Dictation only ever adds sentences; changing one takes a spoken command. A "voice" replace can only
+        # come from a modified browser re-using a dictation transcript to rewrite a sentence.
+        return "dictation can only add sentences; changes need a spoken command"
     transcript = await store.transcript(session_id, entry.transcript_id)
     if not transcript or transcript.kind not in ("dictation", "command"):
         return "unknown transcriptId for this session"

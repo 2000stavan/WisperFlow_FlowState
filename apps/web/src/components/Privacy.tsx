@@ -96,7 +96,9 @@ export function DeletionLog({ records }: { records: DeletionRecord[] }) {
                 <td>
                   {r.what === 'audio'
                     ? `${r.items} recording${r.items === 1 ? '' : 's'} (${size(r.bytes)}) from “${r.examTitle ?? 'an exam'}”`
-                    : `${r.student ?? 'A student'} and their ${r.items} exam record${r.items === 1 ? '' : 's'}`}
+                    : r.what === 'exam'
+                      ? `The exam “${r.examTitle ?? 'untitled'}” with ${r.items} candidate record${r.items === 1 ? '' : 's'} (${size(r.bytes)} of audio)`
+                      : `${r.student ?? 'A student'} and their ${r.items} exam record${r.items === 1 ? '' : 's'}`}
                 </td>
                 <td className="small">{r.reason === 'retention' ? 'Audio retention setting' : 'Deleted on request'}</td>
               </tr>

@@ -15,7 +15,7 @@ The working checklist for moving the backend to **FastAPI (Python)** and adding 
 
 ## Decisions needed before Phase 3 (answer in chat)
 
-- [ ] **Hugging Face token:** pyannote speaker diarization (second-voice detection) is a gated model. Someone must accept its terms on huggingface.co and add `HF_TOKEN` to `.env`. Without it, task 3.6 is skipped (it was skipped in Phase 3; can be done later).
+- [x] **Hugging Face token:** pyannote speaker diarization (second-voice detection) is a gated model. Someone must accept its terms on huggingface.co and add `HF_TOKEN` to `.env`. Without it, task 3.6 is skipped (it was skipped in Phase 3; can be done later). Done 29 Nov 2026: token added (read access) with the terms of pyannote/speaker-diarization-3.1, pyannote/segmentation-3.0 and IndicConformer accepted; 3.6 and 5.2 built.
 - [x] **Password reset email:** which email service (e.g. Resend, SendGrid, Gmail SMTP)? Without one, task 8.4 uses admin-issued reset links instead. Decided 29 Nov 2026: admin-issued links, no email service.
 - [ ] **Model sizes:** default is CPU-friendly sizes for the M4 Mac (`large-v3-turbo` for Whisper). Confirm, or choose smaller models for older school laptops.
 
@@ -137,7 +137,7 @@ Notes from Phase 2:
 - [x] **3.4 Consent screen** (required before any voiceprint): the student hears and accepts what is recorded, why, and when it is deleted; consent stored with a timestamp.
 - [x] **3.5 Voiceprint enrolment and checks** (SpeechBrain ECAPA `speechbrain/spkrec-ecapa-voxceleb`): a 30-second enrolment at the first exam; each sentence's audio scored against it.
   Done when: the review page shows "voice matches" or "check voice" per sentence. A mismatch only flags, never blocks.
-- [ ] **3.6 Second-voice detection** (pyannote speaker diarization; needs `HF_TOKEN`): flags clips where two speakers are present.
+- [x] **3.6 Second-voice detection** (pyannote speaker diarization; needs `HF_TOKEN`): flags clips where two speakers are present.
 - [ ] **3.7 Anti-spoofing** (AASIST, pretrained on ASVspoof 2019): flags recorded or AI-generated audio.
   Done when: playing a TTS clip into the mic is flagged in review.
 - [x] **3.8 Invigilator view** shows voice warnings live (the count per candidate).
@@ -150,7 +150,7 @@ Notes from Phase 3:
 - 3.3: built (`NOISE_REMOVAL=true`, off by default) but **the Done-when failed**. A/B on 5 real recordings with Sarvam: fan at 0 dB 3.7% → 3.7% word errors, babble at 5 dB 5.3% → 7.9%, fan at −10 dB 5.1% → 5.8%, babble at 0 dB 21.6% → 49.7% (one clip improved 42% → 21%, others got worse). Sarvam already copes with noise; keep it off. DeepFilterNet 0.5.6 needs a small shim for a torchaudio module newer versions removed.
 - 3.4: shown and read aloud before the exam; Enter agrees, Tab then Enter declines; declining deletes any voiceprint and the exam goes on normally. Stored on the student with time and wording version. The exam clock (which starts at join) keeps running during set-up, about a minute.
 - 3.5: the student talks freely for 30 s (a passage is offered for sighted students), because a blind student can't read a passage aloud. Needs at least 15 s of speech (Silero VAD on the server), else asks again; only the voiceprint is kept, encrypted, never the recording. Each clip is scored during transcription (no extra waiting). Threshold 0.30 chosen on 26 real speakers: own clips flagged 0–0.8% (1.5–5 s clips), other speakers passing 2–4%.
-- 3.6: skipped, no `HF_TOKEN` yet (see decisions above).
+- 3.6: built 29 Nov 2026 (after Phase 10, once the token existed). pyannote/speaker-diarization-3.1 via pyannote.audio 3.4, about 17 MB of weights, 0.3 s per 8 s clip on the CPU, run beside Sarvam like the other voice checks. Flag at ≥ 0.5 s of a second speaker: 0 of 127 single-speaker clips flagged; 81% of 2 s whispers underneath and 62% of a quieter second speaker taking a turn caught (26 real speakers, Mini LibriSpeech). Live with the real model: a clip with someone whispering under the enrolled student was flagged (1.5 s) while its voiceprint still matched, which is the case no other check catches. pyannote 3.4 needed three contained adaptations (removed torchaudio names, renamed `use_auth_token`, and four classes allowed for PyTorch's safe checkpoint loading instead of turning that off); see `ml/diarize.py`.
 - 3.7: built and working on TTS sent as audio files; **not yet verified by playing TTS through a speaker into a mic**, which is what the Done-when asks. On 130 real human clips 1.5% scored ≥ 0.90 (the threshold); 58% of 24 synthetic voices were caught (all 4 macOS voices, 10 of 20 Sarvam voices). AASIST was trained on 2019-era voices, so newer TTS often passes: treat it as one signal, alongside the voiceprint (which flagged every TTS clip).
 - 3.8: per-candidate "N voice" pill and a total in the live view; a warning is published to the live feed as soon as the clip is transcribed.
 
@@ -180,7 +180,7 @@ Notes from Phase 4:
 ## Phase 5 — Better recognition: two engines and offline mode
 
 - [x] **5.1 Local Whisper** (`faster-whisper`, `large-v3-turbo`) with word probabilities.
-- [ ] **5.2 IndicConformer** (`ai4bharat/indic-conformer-600m-multilingual`) for Marathi and other Indian languages offline (check licence and size first).
+- [x] **5.2 IndicConformer** (`ai4bharat/indic-conformer-600m-multilingual`) for Marathi and other Indian languages offline (check licence and size first).
 - [x] **5.3 Two-engine confidence:** run Sarvam and the local model on each clip; words where they disagree become "unsure" automatically.
   Done when: unsure words are underlined without the student asking.
 - [x] **5.4 Offline mode:** if Sarvam is unreachable, the local model is used; the UI says "offline recognition".
@@ -192,7 +192,7 @@ Notes from Phase 4:
 
 Notes from Phase 5:
 - 5.1: built with `faster-whisper` (CTranslate2, int8, CPU) and word probabilities. The default size is **`small`**, not `large-v3-turbo`: on this 12-core laptop CPU, small took about 0.5x real time and turbo about 2x real time (8.5 s for a 4 s clip), too slow to help during an exam. `WHISPER_MODEL=large-v3-turbo` still works on faster machines. Weights: small 486 MB, turbo 1.6 GB, downloaded into `data/models/whisper/<size>`.
-- 5.2: **skipped**. `ai4bharat/indic-conformer-600m-multilingual` is MIT-licensed but gated on Hugging Face, and no `HF_TOKEN` is set (same as 3.6). This matters: Whisper is weak in Hindi (25% word errors at turbo, 54% at small, against Sarvam's 3% on the same TTS clips), so offline recognition is only good in English for now.
+- 5.2: built 29 Nov 2026 once `HF_TOKEN` existed. MIT licence, 2.3 GB of ONNX weights (CTC path only; the RNNT files are skipped), about 2.7 GB of RAM. The repository's `trust_remote_code` loader is not run: `ml/indic.py` does the same steps (TorchScript preprocessor, ONNX encoder, ONNX CTC decoder, greedy decoding) and adds word probabilities. On Sarvam TTS clips: Hindi 0% word errors (Whisper small 61%), Marathi 7% (Whisper small 106%), faster than real time. Offline recognition now uses it for the 22 Indian languages it covers and Whisper for English and commands; Hindi and Marathi second opinions (5.3) are on only when it is loaded. Live: a server with no Sarvam key transcribed two Hindi sentences perfectly, and the teacher's review verified them.
 - 5.3: the local engine hears each English dictation clip alongside Sarvam; Sarvam's reply goes back at once (about 0.4 s live) and the comparison follows (about 1.8 s), so the student never waits. Number formats ("1789" / "seventeen eighty nine") and spelling variants of long words are not counted as disagreement. Verified in the browser with real Sarvam TTS fed in as the microphone: "phloem" and "rupee" were underlined without asking ("rupee" was really wrong: the clip said "rupiya"). English only (`SECOND_OPINION_LANGUAGES=en`), because in Hindi the local engine would flag correct words. On 52 real-speaker clips (LibriSpeech, 947 words) it underlined 1.8% of words; 5 of those 17 were real Sarvam mistakes, catching 5 of Sarvam's 13. A useful but noisy hint; most false underlines were rare names Whisper small misheard.
 - 5.4: any Sarvam failure (unreachable, no key, server error, quota) falls back to the local engine; the transcript is stored with `provider = local:faster-whisper:small`, so attestation and verification work unchanged. Server speech (TTS) is unavailable offline; the browser's own voice takes over, as before.
 - 5.5: multilingual-e5-small, examples written once (mostly English, a few Hindi), plus "leave it to the language model" examples for commands with content or numbers. Accepted only at similarity ≥ 0.90 and a lead of ≥ 0.015 over any other action. On commands not in the examples (Marathi, Kannada, Telugu, Punjabi, English): 12 of 17 understood, **0 wrong**, 5 left to the language model; without the lead rule 4 of 17 ran the wrong action. About 20 ms per command. Offline, a command it can't match gets "I only understand the usual commands".
@@ -292,6 +292,23 @@ Notes from Phase 10:
 - 10.3: `docker compose up --build` verified on macOS with the voice models (see 10.3 above).
 - 10.4: `docs/demo-script.md` (the demo, step by step, with fallbacks); README, HANDOVER and the setup guide updated.
 - 9.3 / 9.4 finished here: the kiosk ran (`LEKHAK_SMOKE=1`: loaded, `window.open` refused, navigation away blocked, mic granted, camera refused); NVDA 2025.3.2 portable with a silent voice and its speech log showed double speech (Lekhak's voice plus the status line) and "Saving…/Saved" chatter after every sentence. Fixed with **Speech: Lekhak voice / my screen reader** (live regions follow the choice) and a quiet save pill; re-run showed one announcement per message in screen-reader mode and none in Lekhak-voice mode.
+
+---
+
+## Review fixes (29 Nov 2026, from the teammate review of Phases 1–3)
+
+- [x] **One device per exam:** a new join signs every other device out of the session; the number of joins shows to the invigilator ("opened 2×") and in the candidate list.
+- [x] **Voice set-up locked once answering starts:** consent and the voiceprint can't be changed (re-recorded or declined) after the first dictation.
+- [x] **Refused changes are spoken:** when the server refuses a change for good (signed out, another device writing, submitted), the exam page says so aloud and stops, instead of silently saving nothing.
+- [x] **Attestation:** a reused transcript counts once; a spoken (`voice`) entry can only add a sentence, never rewrite one.
+- [x] **AI guard:** words the AI writes in (replace, formula) must be exactly words the student said; no spelling "corrections", including in strict mode.
+- [x] **Limits:** uploads capped (clips 2 MB, enrolment 4 MB, imports 20 MB; 413 above), speech-to-text 120 a minute per session, signed-in text-to-speech 120 a minute per sign-in; the unused `/api/candidate/audio` upload removed.
+- [x] **Deleting an exam:** refused while it is open with candidates; otherwise removes the audio files too and writes a line to the deletion log.
+- [x] **Smaller:** the VAD code loads only when the microphone starts (its own 80 KB chunk); README and two phase records corrected.
+
+Already fixed by Phase 8: `X-Forwarded-For` no longer trusted for rate limits, and the limiter no longer forgets every window when full. Not done: a teacher "admit" step for rejoins, CI.
+
+**Check:** ✅ 29 Nov 2026: 159 API tests (7 new for these fixes, 6 for the gated models, 1 obsolete audio-upload test removed), web 37 (2 new), contracts 13, kiosk 3, browser e2e 2; live with every real model and Sarvam: re-enrolment after answering refused (409), a second join signed the first device out (401) and the live view showed "opened 2 times".
 
 ---
 

@@ -206,7 +206,7 @@ export class ExamController {
           })();
     }
 
-    this.log = new IntegrityLog(session.sessionId, send, this.syncLog, items);
+    this.log = new IntegrityLog(session.sessionId, send, this.syncLog, items, (err) => void this.onLogRefused(err));
     if (session.exam.rules.practice) {
       this.exercises = exercisesFor(session.exam.rules);
       this.set({ practice: this.loadPractice(session.sessionId) });
@@ -932,6 +932,47 @@ export class ExamController {
   }
 
   // ── Helpers ────────────────────────────────────────────
+
+  /**
+   * The server refused a change for good, so nothing after it can be saved. Work out why and say it: a blind
+   * student can't see the red banner, and would otherwise keep dictating into a log that no longer saves.
+   */
+  private async onLogRefused(err: ApiError): Promise<void> {
+    if (this.disposed) return;
+    const stopWriting = () => {
+      this.capture?.stop();
+      this.capture = undefined;
+      this.log?.stop();
+      this.set({ input: 'off', level: 0 });
+    };
+    let text: string;
+    if (err.status === 401) {
+      stopWriting();
+      text = 'This exam was opened on another device, so this one has been signed out. Your saved answers are safe. Please tell your invigilator.';
+    } else if (err.status === 409) {
+      let server: CandidateSession | null = null;
+      try {
+        server = await api.get<CandidateSession>('/api/candidate/session');
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 401) return this.onLogRefused(e);
+      }
+      const witnessed = this.log?.items.filter((i) => i.receipt).length ?? 0;
+      if (server?.submittedAt) {
+        stopWriting();
+        this.set({ phase: 'submitted' });
+        text = 'Your exam has been submitted. You cannot change it any more.';
+      } else if (server && server.chain.length > witnessed) {
+        stopWriting();
+        text = 'Your exam is being written on another device, so changes here can no longer be saved. Please tell your invigilator.';
+      } else {
+        text = `A change could not be saved: ${err.message}. Please tell your invigilator.`;
+      }
+    } else {
+      text = `A change could not be saved: ${err.message}. Please tell your invigilator.`;
+    }
+    earcon('error');
+    await this.say(text);
+  }
 
   /** Shows the message, speaks it, and mutes the microphone meanwhile so it isn't transcribed. */
   private async say(text: string, lang: Parameters<typeof speak>[1] = 'en-IN', show = true): Promise<void> {

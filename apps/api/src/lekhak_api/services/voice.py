@@ -24,14 +24,17 @@ CONSENT_VERSION = "2026-11-28"
 class Policy:
     match_threshold: float
     spoof_threshold: float
+    second_voice_seconds: float = 0.5
 
     @classmethod
     def of(cls, settings: Settings) -> "Policy":
-        return cls(settings.voice_match_threshold, settings.spoof_threshold)
+        return cls(settings.voice_match_threshold, settings.spoof_threshold, settings.second_voice_seconds)
 
-    def is_warning(self, similarity: float | None, spoof: float | None) -> bool:
-        return (similarity is not None and similarity < self.match_threshold) or (
-            spoof is not None and spoof >= self.spoof_threshold
+    def is_warning(self, similarity: float | None, spoof: float | None, second_voice: float | None = None) -> bool:
+        return (
+            (similarity is not None and similarity < self.match_threshold)
+            or (spoof is not None and spoof >= self.spoof_threshold)
+            or (second_voice is not None and second_voice >= self.second_voice_seconds)
         )
 
 
@@ -40,6 +43,8 @@ class ClipAnalysis:
     seconds: float | None = None
     similarity: float | None = None
     spoof: float | None = None
+    #: Seconds spoken by a second person (pyannote).
+    second_voice: float | None = None
     #: Noise-removed audio to transcribe instead, when noise removal is on.
     cleaned_wav: bytes | None = None
 
@@ -74,6 +79,8 @@ def analyse_clip(ml: ModelManager, settings: Settings, voiceprint: np.ndarray | 
     if (model := ml.get("voiceprint")) is not None and voiceprint is not None:
         if out.seconds >= settings.voice_check_min_seconds:
             out.similarity = round(similarity(model.embed(audio), voiceprint), 4)
+    if (diarizer := ml.get("diarize")) is not None and out.seconds >= settings.voice_check_min_seconds:
+        out.second_voice = diarizer.second_voice_seconds(audio)
     if (denoiser := ml.get("denoise")) is not None:
         out.cleaned_wav = encode_wav(denoiser.clean(audio))
     return out
@@ -133,19 +140,28 @@ def sentence_voice(used: list[Transcript], policy: Policy) -> SentenceVoice | No
         return None
     similarities = [t.voice_similarity for t in used if t.voice_similarity is not None]
     spoofs = [t.spoof_score for t in used if t.spoof_score is not None]
+    seconds = [t.second_voice_seconds for t in used if t.second_voice_seconds is not None]
     low = min(similarities) if similarities else None
     high = max(spoofs) if spoofs else None
+    other = max(seconds) if seconds else None
     return SentenceVoice(
         speaker="unchecked" if low is None else ("check" if low < policy.match_threshold else "match"),
         similarity=low,
         recording="unchecked" if high is None else ("suspected" if high >= policy.spoof_threshold else "ok"),
         spoof_score=high,
+        second_voice="unchecked"
+        if other is None
+        else ("suspected" if other >= policy.second_voice_seconds else "none"),
+        second_voice_seconds=other,
     )
 
 
 def count_warnings(rows: list[TranscriptRow], policy: Policy) -> int:
     return sum(
-        1 for r in rows if r.kind in ("dictation", "command") and policy.is_warning(r.voice_similarity, r.spoof_score)
+        1
+        for r in rows
+        if r.kind in ("dictation", "command")
+        and policy.is_warning(r.voice_similarity, r.spoof_score, r.second_voice_seconds)
     )
 
 
@@ -159,4 +175,5 @@ def profile_of(student: StudentRow, rows: list[TranscriptRow], policy: Policy) -
         warnings=count_warnings(rows, policy),
         match_threshold=policy.match_threshold,
         spoof_threshold=policy.spoof_threshold,
+        second_voice_threshold=policy.second_voice_seconds,
     )

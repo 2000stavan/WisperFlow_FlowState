@@ -46,6 +46,10 @@ class AppState:
     live: LiveHub = field(default_factory=LiveHub)
     ai_limiter: RateLimiter = field(default_factory=lambda: RateLimiter(60, 60))
     public_limiter: RateLimiter = field(default_factory=lambda: RateLimiter(30, 60))
+    #: Speech-to-text per exam session: dictation makes a clip every few seconds; this stops a script, not a student.
+    stt_limiter: RateLimiter = field(default_factory=lambda: RateLimiter(120, 60))
+    #: Text-to-speech for signed-in users (students and teachers), per sign-in.
+    speech_limiter: RateLimiter = field(default_factory=lambda: RateLimiter(120, 60))
     #: Joining: a whole exam hall often reaches the server from one address (school network), so the limit is
     #: per seat (address, code, roll number), with a much higher ceiling per address against code guessing.
     join_seat_limiter: RateLimiter = field(default_factory=lambda: RateLimiter(10, 60))
@@ -84,6 +88,27 @@ def cookie_options(settings: Settings, hours: int) -> dict:
         "path": "/",
         "max_age": hours * 3600,
     }
+
+
+#: Upload caps. A dictated clip is cut at 25 s in the browser (about 0.8 MB of 16 kHz WAV); 2 MB is about 60 s.
+MAX_CLIP_BYTES = 2 * 1024 * 1024
+#: The voiceprint recording is 30 s (about 1 MB); 4 MB is about 2 minutes.
+MAX_ENROL_BYTES = 4 * 1024 * 1024
+#: A scanned question paper (PDF or photo).
+MAX_IMPORT_BYTES = 20 * 1024 * 1024
+
+
+async def read_upload(request: Request, max_bytes: int, what: str = "recording") -> bytes:
+    """The request body, refused with 413 as soon as it passes `max_bytes` (never read whole into memory first)."""
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > max_bytes:
+        raise ApiError(413, f"That {what} is too large (limit {max_bytes // (1024 * 1024)} MB).")
+    body = bytearray()
+    async for chunk in request.stream():
+        body.extend(chunk)
+        if len(body) > max_bytes:
+            raise ApiError(413, f"That {what} is too large (limit {max_bytes // (1024 * 1024)} MB).")
+    return bytes(body)
 
 
 def rate_limit(limiter: RateLimiter, key: str) -> None:

@@ -37,8 +37,23 @@ def _commands(path: Path):
 
 
 def default_manager(
-    models_dir: Path, enabled: set[str], *, whisper_model: str = "small", whisper_threads: int = 4
+    models_dir: Path,
+    enabled: set[str],
+    *,
+    whisper_model: str = "small",
+    whisper_threads: int = 4,
+    hf_token: str | None = None,
 ) -> ModelManager:
+    def diarize(path: Path):
+        from .diarize import PyannoteSecondVoice
+
+        return PyannoteSecondVoice(path, hf_token)
+
+    def indic(path: Path):
+        from .indic import IndicConformer
+
+        return IndicConformer(path, hf_token, whisper_threads or 4)
+
     def whisper(path: Path):
         from .whisper import LocalWhisper
 
@@ -51,4 +66,6 @@ def default_manager(
     manager.register("denoise", "DeepFilterNet 3 noise removal", _denoise)
     manager.register("whisper", f"faster-whisper {whisper_model}: second engine and offline recognition", whisper)
     manager.register("commands", "multilingual-e5-small: commands matched by meaning", _commands)
+    manager.register("diarize", "pyannote speaker diarization: second-voice detection", diarize)
+    manager.register("indic", "IndicConformer 600M: offline recognition for Indian languages", indic)
     return manager

@@ -19,6 +19,7 @@ A running log of what has been built in Lekhak, written so that anyone (includin
 | [07-phase-6-signed-receipts.md](07-phase-6-signed-receipts.md) | Phase 6: Ed25519-signed receipts and submissions, a QR code on the printed sheet, and a public /verify page |
 | [08-phase-7-invigilator-tools.md](08-phase-7-invigilator-tools.md) | Phase 7: pause and extra time, announcements, server auto-submit, roster CSV, results ZIP, AI marking assistant |
 | [11-phase-10-quality.md](11-phase-10-quality.md) | Phase 10: Playwright browser tests, the 100-candidate load test and its two fixes, the kiosk and NVDA runs, the demo script |
+| [12-review-fixes-and-gated-models.md](12-review-fixes-and-gated-models.md) | After Phase 10: fixes from the teammate review, second-voice detection (3.6) and IndicConformer (5.2), with measurements |
 | [10-phase-9-product-plan.md](10-phase-9-product-plan.md) | Phase 9: guided practice exercises, voice-built diagrams, the Electron kiosk, and the live-test kit for NVDA and the microphone |
 | [09-phase-8-privacy.md](09-phase-8-privacy.md) | Phase 8: audio retention, data keys per session with master key rotation, encrypted browser copy, admin reset links, security headers and CSRF, student export and delete (plus Docker, done early) |
 | [decisions-and-lessons.md](decisions-and-lessons.md) | Design decisions with reasons, and bugs found with their fixes |
@@ -39,6 +40,7 @@ A running log of what has been built in Lekhak, written so that anyone (includin
 | 8. Privacy and security hardening | ✅ Done (signing key not rotated; no local copy on plain http) |
 | 9. Remaining product-plan items | ✅ Done except 9.5 (live microphone needs a person); 9.4 via NVDA's speech log |
 | 10. Quality and delivery | ✅ Done (10.3 `docker compose up` verified with the voice models on 29 Nov) |
+| Review fixes; 3.6 and 5.2 | ✅ Done 29 Nov (see file 12) |
 
 ## Adding an entry
 

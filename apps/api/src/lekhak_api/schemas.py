@@ -298,6 +298,10 @@ class SentenceVoice(Model):
     recording: Literal["ok", "suspected", "unchecked"]
     #: Highest anti-spoofing score among the sentence's clips.
     spoof_score: float | None
+    #: none / suspected (a second person spoke for long enough) / unchecked (model off or clip too short).
+    second_voice: Literal["none", "suspected", "unchecked"] = "unchecked"
+    #: Most seconds a second person spoke in any of the sentence's clips.
+    second_voice_seconds: float | None = None
 
 
 class SentenceVerdict(Model):
@@ -473,7 +477,7 @@ class DeletionRecord(Model):
     exam_id: str | None
     exam_title: str | None
     student: str | None
-    what: Literal["audio", "student"]
+    what: Literal["audio", "student", "exam"]
     reason: Literal["retention", "request"]
     items: Annotated[int, Field(ge=0)]
     bytes: Annotated[int, Field(ge=0)]
@@ -681,6 +685,8 @@ class CandidateStatus(Model):
     verified: bool | None
     #: Clips flagged "check voice" or "possible recording" so far.
     voice_warnings: int
+    #: Times the exam was opened; each join signs the previous device out (more than 1: reopened elsewhere).
+    joins: int = 1
 
 
 class LiveSnapshot(Model):
@@ -717,6 +723,7 @@ class VoiceProfile(Model):
     warnings: int
     match_threshold: float
     spoof_threshold: float
+    second_voice_threshold: float = 0.5
 
 
 class SessionReview(Model):
