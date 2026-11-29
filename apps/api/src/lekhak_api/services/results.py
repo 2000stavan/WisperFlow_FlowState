@@ -9,21 +9,32 @@ from ..models import ExamRow, ExamSessionRow, StudentRow
 from ..schemas import AnswerDocument, QuestionPaper
 from .braille import to_braille, to_brf
 from .diagram import describe as describe_diagram
+from .nemeth import to_nemeth
 
 
-def readable(sentence) -> str:
-    """A sentence as plain text: diagrams (TASKS 9.2) as their spoken description, not Mermaid source."""
-    return describe_diagram(sentence.text) if sentence.kind == "diagram" else sentence.text
+def readable(sentence, braille: bool = False) -> str:
+    """A sentence as plain text: diagrams (TASKS 9.2) as their spoken description, not Mermaid source; a
+    multiple-choice answer as "Answer: B" (survey S1); in braille, formulas in Nemeth Code (survey S7)."""
+    if sentence.kind == "diagram":
+        return describe_diagram(sentence.text)
+    if sentence.kind == "choice":
+        return f"Answer: {sentence.text}"
+    if braille and sentence.kind == "formula":
+        return to_nemeth(sentence.text) or sentence.text
+    return sentence.text
 
 
-def answer_lines(title: str, student: StudentRow, paper: QuestionPaper, document: AnswerDocument | None) -> list[str]:
+def answer_lines(
+    title: str, student: StudentRow, paper: QuestionPaper, document: AnswerDocument | None, *, braille: bool = False
+) -> list[str]:
     lines = [title, f"{student.name} ({student.roll_number})", ""]
     for q in paper.questions:
         answer = next((a for a in document.answers if a.number == q.number), None) if document else None
         lines.append(f"Q{q.number}. {q.text}")
+        lines.extend(f"({chr(65 + i)}) {o}" for i, o in enumerate(q.options or []))
         for p in answer.paragraphs if answer else []:
             if p.sentences:
-                lines.append(" ".join(readable(s) for s in p.sentences))
+                lines.append(" ".join(readable(s, braille) for s in p.sentences))
         lines.append("")
     return lines
 

@@ -640,7 +640,7 @@ async def session_braille(session_id: str, teacher: TeacherDep, store: StoreDep,
     document = document_of(state.vault.session(session), session)
     if not document:
         raise ApiError(404, "No answer saved yet.")
-    lines = answer_lines(exam.title, student, exam_paper(exam), document)
+    lines = answer_lines(exam.title, student, exam_paper(exam), document, braille=True)
     return Response(
         to_brf(to_braille("\n".join(lines))),
         media_type="text/plain; charset=utf-8",
