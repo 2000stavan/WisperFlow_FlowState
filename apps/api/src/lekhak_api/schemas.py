@@ -571,6 +571,9 @@ class Pulse(Model):
     submitted_at: str | None
     exam_status: str
     announcements: list[Announcement]
+    #: Minutes the invigilator has added in all. The page announces a change in this, not a later deadline:
+    #: starting the clock (audit B2) also moves the deadline, and that isn't extra time.
+    extended_minutes: int = 0
 
 
 class RosterImportRequest(Model):

@@ -159,6 +159,8 @@ export class ExamController {
   private restored: string | null = null;
   /** The paper overview (audit C2) is spoken once, on the first Start. */
   private overviewGiven = false;
+  /** Minutes the invigilator had added at the last pulse (null before the first: nothing to announce). */
+  private extendedMinutes: number | null = null;
   /** The last thing Lekhak said, for "repeat that" (A6). */
   private lastSaid: { text: string; lang: Parameters<typeof speak>[1] } | null = null;
   private readonly listeners = new Set<() => void>();
@@ -338,7 +340,9 @@ export class ExamController {
       this.set({ phase: 'submitted', message: 'Your exam was submitted when the time ran out.' });
       return;
     }
-    const added = Date.parse(pulse.deadline) - Date.parse(session.deadline);
+    // Extra time is what the invigilator added, not any later deadline: pressing Start moves the deadline too (B2).
+    const addedMinutes = this.extendedMinutes === null ? 0 : pulse.extendedMinutes - this.extendedMinutes;
+    this.extendedMinutes = pulse.extendedMinutes;
     this.set({ session: { ...session, deadline: pulse.deadline } });
     if (pulse.paused !== this.state.paused) {
       this.set({ paused: pulse.paused });
@@ -346,8 +350,8 @@ export class ExamController {
       earcon('warning');
       await (pulse.paused ? this.sayIn('paused') : this.sayIn('resumed'));
       if (!pulse.paused) await this.speakLocal(this.formatRemaining());
-    } else if (!pulse.paused && added >= 30_000) {
-      const minutes = Math.round(added / 60_000);
+    } else if (!pulse.paused && addedMinutes > 0) {
+      const minutes = addedMinutes;
       for (const m of [...this.warned]) if (Date.parse(pulse.deadline) - Date.now() > m * 60_000) this.warned.delete(m);
       await this.logSystem(`extra_time:${minutes}`);
       earcon('warning');

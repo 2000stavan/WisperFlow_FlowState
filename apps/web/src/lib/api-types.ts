@@ -1906,6 +1906,11 @@ export interface components {
             examStatus: string;
             /** Announcements */
             announcements: components["schemas"]["Announcement"][];
+            /**
+             * Extendedminutes
+             * @default 0
+             */
+            extendedMinutes: number;
         };
         /** Question */
         Question: {

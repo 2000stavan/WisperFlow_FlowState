@@ -4999,6 +4999,11 @@
       },
       "type": "array",
       "title": "Announcements"
+     },
+     "extendedMinutes": {
+      "type": "integer",
+      "title": "Extendedminutes",
+      "default": 0
      }
     },
     "type": "object",
@@ -5008,7 +5013,8 @@
      "paused",
      "submittedAt",
      "examStatus",
-     "announcements"
+     "announcements",
+     "extendedMinutes"
     ],
     "title": "Pulse",
     "description": "What the exam page asks for every few seconds: the clock, a pause, and new announcements."

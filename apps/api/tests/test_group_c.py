@@ -138,3 +138,19 @@ async def test_a_misheard_subject_word_joins_the_voice_profile(new_client, sarva
         session = (await student.get("/api/candidate/session")).json()
         review = (await teacher.get(f"/api/teacher/sessions/{session['sessionId']}")).json()
         assert review["audio"] == []
+
+
+# ── Found while checking C in the browser: starting the clock (B2) was announced as extra time ──
+
+
+async def test_the_pulse_counts_only_the_invigilators_extra_minutes(new_client, sarvam):
+    from tests.test_attestation import sitting
+
+    teacher, student, w = await sitting(new_client)
+    before = (await student.get("/api/candidate/pulse")).json()
+    await student.post("/api/candidate/start")  # moves the deadline: not extra time
+    started = (await student.get("/api/candidate/pulse")).json()
+    assert started["extendedMinutes"] == before["extendedMinutes"] == 0
+    await teacher.post(f"/api/teacher/sessions/{w.session_id}/timer", json={"action": "extend", "minutes": 5})
+    await teacher.post(f"/api/teacher/sessions/{w.session_id}/timer", json={"action": "extend", "minutes": 10})
+    assert (await student.get("/api/candidate/pulse")).json()["extendedMinutes"] == 15

@@ -398,6 +398,8 @@ export const Pulse = z.object({
   submittedAt: z.string().nullable(),
   examStatus: z.string(),
   announcements: z.array(Announcement),
+  /** Minutes the invigilator has added in all; a change is announced (a later deadline alone may be the clock starting). */
+  extendedMinutes: z.number().int().nonnegative().default(0),
 });
 export type Pulse = z.infer<typeof Pulse>;
 
