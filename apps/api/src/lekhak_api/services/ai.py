@@ -31,7 +31,7 @@ ACTIONS = (
     "delete", "replace", "spell", "write_formula", "new_paragraph", "undo", "read", "read_question",
     "go_to_question", "next_question", "previous_question", "where_am_i", "time_left", "check_unsure", "help",
     "submit", "confirm", "cancel", "go_to_sentence", "go_to_paragraph", "go_to", "read_from_here",
-    "insert_after_this", "move_sentence", "set_voice", "word_count", "read_all_questions", "unknown",
+    "insert_after_this", "move_sentence", "set_voice", "word_count", "read_all_questions", "rewrite", "read_flagged", "skim", "unknown",
 )  # fmt: skip
 PLACES = ("start", "end", "next", "previous")
 VOICE_CHANGES = ("faster", "slower", "reset_speed", "next_voice", "brief", "normal", "detailed")
@@ -283,6 +283,8 @@ class Ai:
                 "read (target sentence|paragraph|answer; number: which one, or null for the one at the cursor), read_question,",
                 "go_to_question (number), next_question, previous_question, where_am_i, time_left, check_unsure, help, submit,",
                 "word_count (how many words have I written), read_all_questions (read every question on the paper),",
+                "rewrite (number: the sentence to say again; null for the one at the cursor), read_flagged (read the words that may be misheard),",
+                "skim (the start of each sentence with its number),",
                 "confirm (yes), cancel (no). Moving within the answer: go_to_sentence (number; paragraph if named),",
                 "go_to_paragraph (number), go_to (place: start|end|next|previous sentence), read_from_here, insert_after_this,",
                 "move_sentence (direction up|down). Voice: set_voice (change: faster|slower|reset_speed|next_voice|brief|normal|detailed).",
@@ -338,6 +340,8 @@ class Ai:
                 if not spoken or not comes_from_speech(spoken, req.text):
                     return reject("Please say the formula again.")
                 return action(action="write_formula", spoken=spoken)
+            case "rewrite":
+                return action(action="rewrite", target={"kind": "sentence", "ref": _position(result.number)})
             case "delete":
                 kind = "paragraph" if result.target == "paragraph" else "sentence"
                 return action(action="delete", target={"kind": kind, "ref": _position(result.number)})

@@ -1255,7 +1255,7 @@ export interface components {
         /** CommandOutcome */
         CommandOutcome: {
             /** Action */
-            action: (components["schemas"]["DeleteAction"] | components["schemas"]["ReplaceAction"] | components["schemas"]["SpellAction"] | components["schemas"]["FormulaAction"] | components["schemas"]["ReadAction"] | components["schemas"]["GoToQuestionAction"] | components["schemas"]["SimpleAction"] | components["schemas"]["GoToSentenceAction"] | components["schemas"]["GoToParagraphAction"] | components["schemas"]["GoToAction"] | components["schemas"]["MoveSentenceAction"] | components["schemas"]["SetVoiceAction"] | components["schemas"]["DiagramAction"]) | null;
+            action: (components["schemas"]["DeleteAction"] | components["schemas"]["RewriteAction"] | components["schemas"]["ReplaceAction"] | components["schemas"]["SpellAction"] | components["schemas"]["FormulaAction"] | components["schemas"]["ReadAction"] | components["schemas"]["GoToQuestionAction"] | components["schemas"]["SimpleAction"] | components["schemas"]["GoToSentenceAction"] | components["schemas"]["GoToParagraphAction"] | components["schemas"]["GoToAction"] | components["schemas"]["MoveSentenceAction"] | components["schemas"]["SetVoiceAction"] | components["schemas"]["DiagramAction"]) | null;
             /** Say */
             say: string | null;
         };
@@ -2081,6 +2081,24 @@ export interface components {
             title: string;
             rules: components["schemas"]["ExamRules"];
         };
+        /**
+         * RewriteAction
+         * @description Survey S3: the next dictation replaces this sentence (a delete plus an insert from the new transcript).
+         */
+        RewriteAction: {
+            /**
+             * Type
+             * @default action
+             * @constant
+             */
+            type: "action";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "rewrite";
+            target: components["schemas"]["SentenceRef"];
+        };
         /** RosterImport */
         RosterImport: {
             /** Rows */
@@ -2373,7 +2391,7 @@ export interface components {
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
-            action: "cancel" | "check_unsure" | "confirm" | "help" | "insert_after_this" | "new_paragraph" | "next_question" | "previous_question" | "read_all_questions" | "read_from_here" | "read_question" | "submit" | "time_left" | "undo" | "where_am_i" | "word_count";
+            action: "cancel" | "check_unsure" | "confirm" | "help" | "insert_after_this" | "new_paragraph" | "next_question" | "previous_question" | "read_all_questions" | "read_flagged" | "read_from_here" | "read_question" | "skim" | "submit" | "time_left" | "undo" | "where_am_i" | "word_count";
         };
         /** SnapshotRequest */
         SnapshotRequest: {

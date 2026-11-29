@@ -1,0 +1,62 @@
+"""Survey features (survey.md, S-numbers)."""
+
+from lekhak_api.services.hashing import hash_layout, hash_text
+from tests.conftest import FakeSarvam
+from tests.test_attestation import dictate, sitting, verdicts
+
+# ── S3: say a sentence again by its number ──
+
+
+async def test_a_rewritten_sentence_still_verifies(new_client, sarvam: FakeSarvam):
+    teacher, student, w = await sitting(new_client)
+    for i, text in enumerate(["The rulers were weak.", "Taxes were hi.", "Trade fell."], start=1):
+        tid, audio = await dictate(student, sarvam, text, f"clip-{i}".encode())
+        r = await w.write("insert", f"q1-s{i}", text, source="voice", audioHash=audio, transcriptId=tid)
+        assert r.status_code == 201
+    # "Rewrite sentence 2", then the new dictation: the browser logs a delete of q1-s2 and an insert of a new
+    # sentence in the same place, both with the final layout (as ExamController.commit does).
+    tid, audio = await dictate(student, sarvam, "Taxes were high.", b"clip-4")
+    w.sentences["q1-s4"] = ("Taxes were high.", "text")
+    w.paragraphs = [["q1-s1", "q1-s4", "q1-s3"]]
+    del w.sentences["q1-s2"]
+    layout = hash_layout(w.document())
+    voice = {"source": "voice", "layoutHash": layout}
+    assert (await w.send(op="delete", sentenceId="q1-s2", **voice)).status_code == 201
+    inserted = await w.send(
+        op="insert",
+        sentenceId="q1-s4",
+        textHash=hash_text("Taxes were high."),
+        audioHash=audio,
+        transcriptId=tid,
+        **voice,
+    )
+    assert inserted.status_code == 201
+    await w.submit()
+    ok, sentences = await verdicts(teacher, w.session_id)
+    assert ok is True
+    assert sentences == [("ok", "spoken")] * 3
+
+
+async def test_a_rewrite_with_words_never_heard_is_flagged(new_client, sarvam: FakeSarvam):
+    teacher, student, w = await sitting(new_client)
+    tid, audio = await dictate(student, sarvam, "Taxes were hi.", b"clip-1")
+    assert (
+        await w.write("insert", "q1-s1", "Taxes were hi.", source="voice", audioHash=audio, transcriptId=tid)
+    ).status_code == 201
+    # The replacement claims the old clip but different words: no transcript has them.
+    w.sentences["q1-s2"] = ("Taxes were very high.", "text")
+    w.paragraphs = [["q1-s2"]]
+    del w.sentences["q1-s1"]
+    voice = {"source": "voice", "layoutHash": hash_layout(w.document())}
+    await w.send(op="delete", sentenceId="q1-s1", **voice)
+    await w.send(
+        op="insert",
+        sentenceId="q1-s2",
+        textHash=hash_text("Taxes were very high."),
+        audioHash=audio,
+        transcriptId=tid,
+        **voice,
+    )
+    await w.submit()
+    ok, _ = await verdicts(teacher, w.session_id)
+    assert ok is False

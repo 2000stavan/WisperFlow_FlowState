@@ -3187,6 +3187,9 @@
           "$ref": "#/components/schemas/DeleteAction"
          },
          {
+          "$ref": "#/components/schemas/RewriteAction"
+         },
+         {
           "$ref": "#/components/schemas/ReplaceAction"
          },
          {
@@ -3243,10 +3246,13 @@
           "previous_question": "#/components/schemas/SimpleAction",
           "read": "#/components/schemas/ReadAction",
           "read_all_questions": "#/components/schemas/SimpleAction",
+          "read_flagged": "#/components/schemas/SimpleAction",
           "read_from_here": "#/components/schemas/SimpleAction",
           "read_question": "#/components/schemas/SimpleAction",
           "replace": "#/components/schemas/ReplaceAction",
+          "rewrite": "#/components/schemas/RewriteAction",
           "set_voice": "#/components/schemas/SetVoiceAction",
+          "skim": "#/components/schemas/SimpleAction",
           "spell": "#/components/schemas/SpellAction",
           "submit": "#/components/schemas/SimpleAction",
           "time_left": "#/components/schemas/SimpleAction",
@@ -5522,6 +5528,32 @@
     ],
     "title": "ReviewExam"
    },
+   "RewriteAction": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "action",
+      "title": "Type",
+      "default": "action"
+     },
+     "action": {
+      "type": "string",
+      "const": "rewrite",
+      "title": "Action"
+     },
+     "target": {
+      "$ref": "#/components/schemas/SentenceRef"
+     }
+    },
+    "type": "object",
+    "required": [
+     "type",
+     "action",
+     "target"
+    ],
+    "title": "RewriteAction",
+    "description": "Survey S3: the next dictation replaces this sentence (a delete plus an insert from the new transcript)."
+   },
    "RosterImport": {
     "properties": {
      "rows": {
@@ -6343,7 +6375,9 @@
        "read_from_here",
        "insert_after_this",
        "word_count",
-       "read_all_questions"
+       "read_all_questions",
+       "read_flagged",
+       "skim"
       ],
       "title": "Action"
      }
