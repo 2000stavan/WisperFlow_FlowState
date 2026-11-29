@@ -18,6 +18,7 @@ A running log of what has been built in Lekhak, written so that anyone (includin
 | [06-phase-5-local-asr.md](06-phase-5-local-asr.md) | Phase 5: a local second speech engine that marks doubtful words, offline recognition, commands in any language, with measurements |
 | [07-phase-6-signed-receipts.md](07-phase-6-signed-receipts.md) | Phase 6: Ed25519-signed receipts and submissions, a QR code on the printed sheet, and a public /verify page |
 | [08-phase-7-invigilator-tools.md](08-phase-7-invigilator-tools.md) | Phase 7: pause and extra time, announcements, server auto-submit, roster CSV, results ZIP, AI marking assistant |
+| [11-phase-10-quality.md](11-phase-10-quality.md) | Phase 10: Playwright browser tests, the 100-candidate load test and its two fixes, the kiosk and NVDA runs, the demo script |
 | [10-phase-9-product-plan.md](10-phase-9-product-plan.md) | Phase 9: guided practice exercises, voice-built diagrams, the Electron kiosk, and the live-test kit for NVDA and the microphone |
 | [09-phase-8-privacy.md](09-phase-8-privacy.md) | Phase 8: audio retention, data keys per session with master key rotation, encrypted browser copy, admin reset links, security headers and CSRF, student export and delete (plus Docker, done early) |
 | [decisions-and-lessons.md](decisions-and-lessons.md) | Design decisions with reasons, and bugs found with their fixes |
@@ -36,8 +37,8 @@ A running log of what has been built in Lekhak, written so that anyone (includin
 | 6. Signed receipts and QR verification | ✅ Done (QR decoded from the page, not yet scanned with a phone camera) |
 | 7. Invigilator and teacher tools | ✅ Done (sheets exported as HTML, not PDF; AI marks under-mark) |
 | 8. Privacy and security hardening | ✅ Done (signing key not rotated; no local copy on plain http) |
-| 9. Remaining product-plan items | ⚠️ 9.1 and 9.2 done; 9.3 built, not run; 9.4 and 9.5 need a person |
-| 10. Quality and delivery | 10.3 Docker built and run (compose file not run here: no compose plugin); rest not started |
+| 9. Remaining product-plan items | ✅ Done except 9.5 (live microphone needs a person); 9.4 via NVDA's speech log |
+| 10. Quality and delivery | ✅ 10.1, 10.2, 10.4; 10.3 built and run with `docker run`, `docker compose up` not yet run |
 
 ## Adding an entry
 

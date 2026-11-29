@@ -68,7 +68,9 @@ async def _publish(state, store: Store, session_id: str) -> None:
 async def join(
     body: JoinRequest, request: Request, response: Response, state: State, store: StoreDep
 ) -> CandidateSession:
-    rate_limit(state.public_limiter, f"join:{client_ip(request)}")
+    ip = client_ip(request)
+    rate_limit(state.join_address_limiter, f"join:{ip}")
+    rate_limit(state.join_seat_limiter, f"join:{ip}:{body.join_code}:{body.roll_number.strip().lower()}")
     exam = await store.exam_by_code(body.join_code)
     if not exam:
         raise ApiError(404, "No exam has that code. Check it with your teacher.")
@@ -77,6 +79,7 @@ async def join(
     student = await store.student_by_roll(exam.teacher_id, body.roll_number)
     if not student:
         raise ApiError(404, "That roll number is not on this exam’s class list.")
+    await store.write_lock()
     session = await store.session_for(exam.id, student.id)
     if not session:
         rules = exam_rules(exam)
@@ -203,6 +206,7 @@ async def save_snapshot(body: SnapshotRequest, candidate: CandidateDep, store: S
         raise ApiError(409, "Already submitted.")
     if body.document.session_id != session.id:
         raise ApiError(400, "Document belongs to another session.")
+    await store.write_lock()
     session.snapshot_enc = encrypt_json(state.vault.session(session), body.document.wire())
     session.questions_answered, session.words = document_stats(body.document)
     session.last_activity_at = now_iso()
@@ -298,6 +302,7 @@ async def speech_to_text(
         result = asr.as_stt_result(heard, state.ml.get("whisper").provider)
         local_task = None  # its words are the transcript now, not a second opinion
     analysis = analysis or await analysis_task
+    await store.write_lock()  # the slow part (recognition) is done; keep the write short
     audio_hash = await _store_audio(state, store, candidate.session, data)  # the original, not the cleaned copy
     transcript = await store.add_transcript(
         candidate.session.id,

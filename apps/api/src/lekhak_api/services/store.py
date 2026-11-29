@@ -3,13 +3,14 @@
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, false, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import (
     AnnouncementRow,
     AudioClipRow,
     AuthTokenRow,
+    DeletionRow,
     ExamRow,
     ExamSessionRow,
     LogEntryRow,
@@ -92,6 +93,20 @@ class Store:
 
     async def commit(self) -> None:
         await self.db.commit()
+
+    async def write_lock(self) -> None:
+        """Starts a fresh transaction that holds SQLite's write lock from its first statement.
+
+        In WAL mode a transaction that has already read cannot become a writer once another writer has
+        committed: SQLite fails at once with "database is locked" (busy_timeout doesn't help). The
+        100-candidate load test hit it (TASKS 10.2). So the busy write paths end any read transaction
+        (loaded rows stay usable: expire_on_commit is off) and begin with a write that changes nothing,
+        which waits its turn for the lock; everything after it reads current data. Postgres needs none of this.
+        """
+        if self.db.bind.dialect.name != "sqlite":
+            return
+        await self.db.commit()
+        await self.db.execute(delete(DeletionRow).where(false()))
 
     # ── Teachers and sign-in tokens ───────────────────────
 

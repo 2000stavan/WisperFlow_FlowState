@@ -10,8 +10,8 @@
 | --- | --- | --- |
 | 9.1 Practice mode with guided exercises | ✅ | On a practice paper Lekhak talks the student through 10 exercises (11 with formulas), notices each one done, praises it and moves on; "skip" and "what should I do" |
 | 9.2 Voice-built diagrams | ✅ with a change | "add box Sun", "arrow to Leaf labelled light"; stored as Mermaid flowchart text, attested like a voice edit, read aloud, on answer sheets and in Braille. **Drawn by Lekhak's own small SVG view, not the Mermaid library** |
-| 9.3 Desktop kiosk (Electron) | ⏳ built, not run | `desktop/kiosk`: full-screen shell that opens only the Lekhak server; rules tested without Electron; Electron itself (about 100 MB) not downloaded yet |
-| 9.4 NVDA pass | ⏳ needs a person | Checklist in `docs/handoff/live-tests.md`; double speech expected (Lekhak's voice and the status regions) |
+| 9.3 Desktop kiosk (Electron) | ✅ run in Phase 10 (see 11-phase-10-quality.md) | `desktop/kiosk`: full-screen shell that opens only the Lekhak server; rules tested without Electron; Electron itself (about 100 MB) not downloaded yet |
+| 9.4 NVDA pass | ✅ in Phase 10, from NVDA's speech log (see 11-phase-10-quality.md) | Checklist in `docs/handoff/live-tests.md`; double speech expected (Lekhak's voice and the status regions) |
 | 9.5 Live microphone | ⏳ needs a person | Protocol and a scoring tool: `python -m lekhak_api.livetest export.zip reference.txt` (WER and voice-flag rates) |
 
 ## How it works

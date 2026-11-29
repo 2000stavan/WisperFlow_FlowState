@@ -60,6 +60,10 @@
 | 29 Nov 2026 | Diagrams stored as Mermaid text but drawn by a small SVG view | The Mermaid library is a large bundle for a few boxes and arrows; the text stays portable |
 | 29 Nov 2026 | Diagram labels attested like voice edits; only the editor's exact Mermaid shape accepted | A diagram must not become a way to put unspoken words in an answer |
 | 29 Nov 2026 | Kiosk outside the npm workspaces | The normal install shouldn't download Electron (about 100 MB) for everyone |
+| 29 Nov 2026 | Join limit per seat (address + code + roll) with a high per-address ceiling | A whole exam hall often reaches the server from one address; a per-address limit turned 70 of 100 students away |
+| 29 Nov 2026 | Lock SQLite for writing only on the busy write paths | Locking every transaction blocked a request that waits on a background writer |
+| 29 Nov 2026 | A speech choice (Lekhak voice / my screen reader) instead of always-live regions | NVDA repeated every message Lekhak spoke |
+| 29 Nov 2026 | Browser tests use the installed Chrome | No Playwright browser download; Edge works too |
 
 ## Still to decide
 
@@ -107,6 +111,10 @@
 - **Keep the old key before writing the new one.** Rotation saves the retired key first, so a crash at any step leaves everything readable.
 - **Read the whole console after adding a CSP.** A filtered check passed while the page's own Google Fonts were blocked; it showed up in the next phase.
 - **Test the instructions against the parser.** Every spoken practice instruction has an example the tests feed to the real command parser.
+- **Load-test the way a hall connects.** One school network means one address; per-address limits that look safe for the internet block a classroom.
+- **SQLite WAL: a reader can't become a writer after someone else wrote.** busy_timeout doesn't help; start write transactions with a write.
+- **Listen with a screen reader, or read its log.** Live regions plus our own voice meant everything twice; NVDA's IO log showed it without anyone listening.
+- **Don't lock what you then wait on.** Taking the write lock for a request that waits for a background writer is a deadlock until the timeout.
 
 ## Rules we follow
 

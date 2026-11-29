@@ -31,6 +31,7 @@ async def finalise(
     by: str,
 ) -> SealedSubmission:
     """Verifies against the witness, stores the final answer, seals it and tells the invigilator."""
+    await store.write_lock()
     final = document.model_copy(update={"submitted": True})
     verify = await witness.verify(
         store,

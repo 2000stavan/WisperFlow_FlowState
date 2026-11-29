@@ -46,6 +46,10 @@ class AppState:
     live: LiveHub = field(default_factory=LiveHub)
     ai_limiter: RateLimiter = field(default_factory=lambda: RateLimiter(60, 60))
     public_limiter: RateLimiter = field(default_factory=lambda: RateLimiter(30, 60))
+    #: Joining: a whole exam hall often reaches the server from one address (school network), so the limit is
+    #: per seat (address, code, roll number), with a much higher ceiling per address against code guessing.
+    join_seat_limiter: RateLimiter = field(default_factory=lambda: RateLimiter(10, 60))
+    join_address_limiter: RateLimiter = field(default_factory=lambda: RateLimiter(600, 60))
     background: set[asyncio.Task] = field(default_factory=set)
     #: transcript id -> the local engine's check of that clip, while it runs (TASKS 5.3)
     second_opinions: dict[str, asyncio.Task] = field(default_factory=dict)

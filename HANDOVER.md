@@ -29,6 +29,7 @@ Each person needs a **Sarvam API key**, either set as `SARVAM_API_KEY` in their 
 
 ```bash
 npm test           # 198 tests: API (pytest) 147, contracts 13, web 35, kiosk 3
+npm run e2e        # 2 browser tests of the full exam (Playwright, installed Chrome; build the web app first)
 npm run typecheck  # includes the API/frontend compatibility check
 npm run lint:api   # ruff
 npm run gen:api    # regenerate web types after changing API schemas
@@ -67,6 +68,7 @@ npm run gen:api    # regenerate web types after changing API schemas
 - **Invigilator tools (Phase 7).** Pause or give extra time to one candidate, and type announcements that are spoken to every candidate; all of it lands in each chain. If a laptop dies, the server submits the last saved answer when time runs out.
 - **Privacy (Phase 8).** Per exam, recordings can be set to delete a number of days after the exam closes; a "Deleted data" log on the dashboard lists every deletion. Students page: export everything about a student as a ZIP, or delete it all (audio files included). Forgotten password: an administrator runs `python -m lekhak_api.admin reset-link email` and sends the one-time link.
 - **Practice and diagrams (Phase 9).** A practice paper talks the student through each command once ("Well done. Exercise 3 of 10…"). "Add box Sun, arrow to Leaf labelled light" draws a labelled diagram, checked like any voice edit and read aloud. `desktop/kiosk` is an Electron shell that locks a laptop to Lekhak (not yet run).
+- **Tested like a school would use it (Phase 10).** A browser test of the whole exam; 100 students joining, writing and submitting at once (two bugs found and fixed: the join limit and SQLite locking); NVDA's log checked, with a "Speech: my screen reader" choice so nothing is said twice; the kiosk run. The demo: `docs/demo-script.md`.
 - **Docker (Phase 10.3, done early).** `docker compose up --build` runs the API and the built web app in one container, data in a volume.
 - **Teacher tools (Phase 7).** Import a class from CSV (with a preview), download every answer sheet, Braille file and a summary CSV as one ZIP, and get AI-suggested marks from your marking scheme (you decide; students never see them).
 - Commands in **Marathi and other Indian languages** are understood by meaning (no per-language rules); numbers and negatives are read back with emphasis ("can NOT", "15, one five").
@@ -92,7 +94,7 @@ npm run gen:api    # regenerate web types after changing API schemas
 | Backend | **FastAPI** (Python 3.12, uv), SQLAlchemy and Alembic (SQLite by default, works with Postgres) |
 | Frontend | React and TypeScript (Vite) |
 | AI | **Sarvam**: speech-to-text (saaras:v4), voices (bulbul), language model (sarvam-105b), Vision. **Local**: faster-whisper small (second opinion, offline), multilingual-e5-small (commands by meaning) |
-| Tests | 198: API 147, contracts 13, web 35, kiosk 3 |
+| Tests | 200: API 147, contracts 13, web 35, kiosk 3, browser 2 |
 | Safety nets | Browser and server fingerprints are checked against shared test cases (`packages/contracts/test-vectors.json`); a type check fails if the API and frontend drift apart |
 
 ### Repo layout
@@ -110,8 +112,8 @@ npm run gen:api    # regenerate web types after changing API schemas
 | --- | --- | --- |
 | 3 (rest) | Second-voice detection (needs a Hugging Face token); test anti-spoofing with TTS played into a mic; noise removal failed its A/B and is off | Catches whispered help; confirms the recording check in a real room |
 | 5 (rest) | IndicConformer for Hindi and Marathi offline (needs a Hugging Face token) | Offline recognition is only good in English today |
-| 9 (rest) | Run the kiosk; **NVDA test** and **live-microphone test** (`docs/handoff/live-tests.md`) | Need a person and a real laptop |
-| 10 | Browser tests, 100-student load test, docs (Docker is done) | Delivery |
+| 9 (rest) | **Live-microphone test** (`docs/handoff/live-tests.md`) | Needs a person and the demo laptop |
+| 10 (rest) | Run `docker compose up` on a machine with the compose plugin; deploy the live link | Delivery |
 
 ### Known gaps right now
 - Never tested with a **live microphone** or with **NVDA** (tested with typed input, real Sarvam calls, and recorded speech fed through the API and the browser VAD).

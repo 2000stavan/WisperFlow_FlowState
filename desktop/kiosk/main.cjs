@@ -11,13 +11,16 @@ const { app, BrowserWindow, dialog, session } = require('electron');
 const { originOf, allowNavigation, allowPermission, blockedKey, isInvigilatorExit } = require('./policy.cjs');
 
 const START = new URL('/join', process.env.LEKHAK_URL || 'http://localhost:8787').toString();
+/** LEKHAK_SMOKE=1: a hidden window loads Lekhak, tries to leave it, prints what happened and quits (for tests). */
+const SMOKE = process.env.LEKHAK_SMOKE === '1';
 const ORIGIN = originOf(START);
 let leaving = false;
 
 function createWindow() {
   const win = new BrowserWindow({
-    kiosk: true,
-    fullscreen: true,
+    kiosk: !SMOKE,
+    fullscreen: !SMOKE,
+    show: !SMOKE,
     autoHideMenuBar: true,
     backgroundColor: '#ffffff',
     title: 'Lekhak',
@@ -70,6 +73,28 @@ function createWindow() {
   });
 
   win.loadURL(START);
+  if (SMOKE) smokeTest(win);
+}
+
+function smokeTest(win) {
+  win.webContents.once('did-finish-load', async () => {
+    const page = win.webContents;
+    const report = { loaded: page.getURL(), title: page.getTitle() };
+    report.newWindow = await page.executeJavaScript("String(window.open('https://example.com'))");
+    await page.executeJavaScript("location.href = 'https://example.com/'; 1");
+    await new Promise((r) => setTimeout(r, 1500));
+    report.afterLeaving = page.getURL();
+    report.microphone = await page.executeJavaScript(
+      "navigator.mediaDevices.getUserMedia({audio: true}).then((s) => { s.getTracks().forEach((t) => t.stop()); return 'granted'; }, (e) => 'refused: ' + e.name)",
+    );
+    report.camera = await page.executeJavaScript(
+      "navigator.mediaDevices.getUserMedia({video: true}).then(() => 'granted', (e) => 'refused: ' + e.name)",
+    );
+    report.spellcheck = page.session.getSpellCheckerLanguages ? 'off (webPreferences.spellcheck=false)' : 'n/a';
+    console.log('LEKHAK_SMOKE ' + JSON.stringify(report));
+    leaving = true;
+    app.quit();
+  });
 }
 
 app.whenReady().then(() => {

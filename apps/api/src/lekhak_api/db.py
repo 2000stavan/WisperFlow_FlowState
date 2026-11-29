@@ -29,7 +29,8 @@ def create_engine(url: str) -> AsyncEngine:
             cursor = dbapi_connection.cursor()
             cursor.execute("PRAGMA journal_mode=WAL")
             cursor.execute("PRAGMA foreign_keys=ON")
-            cursor.execute("PRAGMA busy_timeout=5000")
+            # Writers wait up to 30 s for the lock (see Store.write_lock for why that isn't always enough).
+            cursor.execute("PRAGMA busy_timeout=30000")
             cursor.close()
 
     return engine
