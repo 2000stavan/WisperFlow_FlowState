@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Brand, useTitle } from '../components/ui';
 import { api, errorMessage } from '../lib/api';
 import { DisplayControls } from '../lib/prefs';
@@ -38,6 +38,9 @@ export function JoinPage() {
           <div className="stack-sm">
             <h1>Join your exam</h1>
             <p className="muted">Your teacher or invigilator gives you the exam code.</p>
+            <p className="small">
+              <Link to="/rights">Your rights in exams</Link>: extra time, a scribe or a computer, and how to ask.
+            </p>
             <p className="hint">
               When you speak your answers, each recording is kept, locked so only your teacher can play it, until your teacher deletes it.
             </p>
