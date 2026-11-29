@@ -73,3 +73,16 @@ test('spoken feedback: a rating first, then the complaint (S10)', async () => {
   assert.deepEqual(splitSpokenFeedback('तीन। आवाज़ धीमी थी'), { rating: 3, comment: 'आवाज़ धीमी थी' });
   assert.deepEqual(splitSpokenFeedback('The headphones hurt.'), { rating: null, comment: 'The headphones hurt.' });
 });
+
+test('the request letter fills in the student’s details and needs in all three languages (S5)', async () => {
+  const { requestLetter } = await import('../src/lib/rights-letter');
+  const fields = { name: 'Aarti Desai', roll: '12', exam: 'SSC Board 2027', to: 'The Principal', disability: 'blindness', needs: ['time', 'computer'] as ('time' | 'computer')[], date: '29/11/2026' };
+  for (const lang of ['en', 'hi', 'mr'] as const) {
+    const text = requestLetter(lang, fields).join('\n');
+    assert.match(text, /Aarti Desai/);
+    assert.match(text, /SSC Board 2027/);
+    assert.equal(text.split('\n').filter((l) => l.startsWith('• ')).length, 2, lang);
+  }
+  assert.match(requestLetter('en', fields).join('\n'), /compensatory \(extra\) time/);
+  assert.match(requestLetter('en', { ...fields, name: '', needs: [] }).join('\n'), /________/);
+});
