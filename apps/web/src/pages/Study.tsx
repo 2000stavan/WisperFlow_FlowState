@@ -1,9 +1,10 @@
 import { del, get, set } from 'idb-keyval';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { LANGUAGE_NAMES, Language, toBraille, toBrf, type SttResult } from '@lekhak/contracts';
-import { Brand, MicIcon } from '../components/ui';
+import { Brand, MicIcon, useTitle } from '../components/ui';
 import { api, errorMessage } from '../lib/api';
 import { SAMPLE_RATE, VoiceCapture } from '../lib/audio/capture';
+import { micProblem } from '../lib/audio/mic';
 import { encodeWav } from '../lib/audio/wav';
 import { DisplayControls } from '../lib/prefs';
 import { earcon, speak, stopSpeaking } from '../lib/speech';
@@ -21,6 +22,7 @@ function download(name: string, text: string, type = 'text/plain;charset=utf-8')
 
 /** Study mode: dictation for notes and homework. AI tidying is allowed here, never in exams. */
 export function StudyPage() {
+  useTitle('Study mode');
   const [notes, setNotes] = useState('');
   const [language, setLanguage] = useState<Language>('en-IN');
   const [listening, setListening] = useState(false);
@@ -64,7 +66,8 @@ export function StudyPage() {
       setMessage('Listening. Pause briefly between sentences.');
       earcon('start');
     } catch (err) {
-      setMessage(`Microphone not available: ${errorMessage(err)}`);
+      capture.current = null;
+      setMessage(micProblem(err, window.isSecureContext));
     }
   };
 

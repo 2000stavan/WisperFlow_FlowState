@@ -1,9 +1,16 @@
 import { DiagramView } from './DiagramView';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
-import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { QuestionAnswer, Sentence } from '@lekhak/contracts';
+
+/** A screen reader reads the page title on arrival, so each page names itself (WCAG 2.4.2). */
+export function useTitle(title: string): void {
+  useEffect(() => {
+    document.title = `${title} · Lekhak`;
+  }, [title]);
+}
 
 export function Brand({ to = '/' }: { to?: string }) {
   return (
@@ -53,6 +60,7 @@ export function SpeakerIcon() {
 /** A list of short terms, typed and added with Enter. */
 export function ChipsInput({ value, onChange, label, hint, max = 50 }: { value: string[]; onChange: (v: string[]) => void; label: string; hint?: string; max?: number }) {
   const [draft, setDraft] = useState('');
+  const id = useId();
   const add = () => {
     const items = draft
       .split(',')
@@ -71,7 +79,7 @@ export function ChipsInput({ value, onChange, label, hint, max = 50 }: { value: 
   };
   return (
     <div className="field">
-      <span>{label}</span>
+      <label htmlFor={id}>{label}</label>
       {value.length > 0 && (
         <div className="chips">
           {value.map((term) => (
@@ -84,8 +92,12 @@ export function ChipsInput({ value, onChange, label, hint, max = 50 }: { value: 
           ))}
         </div>
       )}
-      <input className="input" value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKey} onBlur={add} placeholder="Type and press Enter" />
-      {hint && <span className="hint">{hint}</span>}
+      <input id={id} aria-describedby={hint ? `${id}-hint` : undefined} className="input" value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKey} onBlur={add} placeholder="Type and press Enter" />
+      {hint && (
+        <span className="hint" id={`${id}-hint`}>
+          {hint}
+        </span>
+      )}
     </div>
   );
 }
@@ -142,7 +154,11 @@ export function AnswerView({ answer, lang, decorate }: { answer: QuestionAnswer;
                     role="button"
                     tabIndex={0}
                     onClick={d.onClick}
-                    onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && d.onClick?.()}
+                    onKeyDown={(e) => {
+                      if (e.key !== 'Enter' && e.key !== ' ') return;
+                      e.preventDefault(); // Space would also scroll the page
+                      d.onClick?.();
+                    }}
                   >
                     {content}
                   </span>

@@ -116,7 +116,7 @@ export function ExamLive() {
   }, [id]);
 
   const setStatus = async (status: Exam['status']) => {
-    if (status === 'closed' && !window.confirm('Close the exam? Students still writing can no longer save changes.')) return;
+    if (status === 'closed' && !window.confirm('Close the exam? Students still writing will not be able to save any more changes.')) return;
     try {
       const updated = await api.post<Exam>(`/api/teacher/exams/${id}/status`, { status });
       if (exam) setData({ ...exam, ...updated });
@@ -127,8 +127,12 @@ export function ExamLive() {
 
   const remove = async () => {
     if (!window.confirm('Delete this exam and all its answers? This cannot be undone.')) return;
-    await api.del(`/api/teacher/exams/${id}`);
-    navigate('/teacher/exams');
+    try {
+      await api.del(`/api/teacher/exams/${id}`);
+      navigate('/teacher/exams');
+    } catch (err) {
+      setActionError(`The exam was not deleted. ${errorMessage(err)}`);
+    }
   };
 
   if (error) return <main className="page"><p className="banner banner-bad">{error}</p></main>;
@@ -167,11 +171,15 @@ export function ExamLive() {
             Download results
           </a>
           <button className="btn btn-ghost" onClick={() => void remove()}>
-            Delete
+            Delete exam
           </button>
         </div>
       </header>
-      {actionError && <p className="error-text">{actionError}</p>}
+      {actionError && (
+        <p className="error-text" role="alert">
+          {actionError}
+        </p>
+      )}
 
       <section className="card spread">
         <div>
@@ -385,7 +393,7 @@ export function ExamLive() {
           <button className="btn" onClick={() => void saveRubric()}>
             Save marking scheme
           </button>
-          {rubricSaved && <span className="small muted">Saved.</span>}
+          <span className="small muted" role="status">{rubricSaved ? 'Saved.' : ''}</span>
         </div>
       </section>
       <RetentionSetting exam={exam} onChange={(updated) => setData({ ...exam, ...updated })} />

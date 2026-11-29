@@ -28,13 +28,31 @@ export function useLoad<T>(path: string | null): { data: T | undefined; error: s
   return { data, error, reload, setData };
 }
 
+const PAGE_TITLES: Array<[RegExp, string]> = [
+  [/^\/teacher\/?$/, 'Overview'],
+  [/^\/teacher\/students/, 'Students'],
+  [/^\/teacher\/papers\/new/, 'New question paper'],
+  [/^\/teacher\/papers\/./, 'Edit paper'],
+  [/^\/teacher\/papers/, 'Question papers'],
+  [/^\/teacher\/exams\/new/, 'New exam'],
+  [/^\/teacher\/exams\/./, 'Live view'],
+  [/^\/teacher\/exams/, 'Exams'],
+  [/^\/teacher\/sessions/, 'Answer review'],
+];
+
 export function TeacherLayout() {
   const navigate = useNavigate();
   const [teacher, setTeacher] = useState<Teacher | null>(null);
   const [signedOut, setSignedOut] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const location = useLocation();
   const content = useRef<HTMLDivElement>(null);
   const firstPage = useRef(true);
+
+  useEffect(() => {
+    const title = PAGE_TITLES.find(([path]) => path.test(location.pathname))?.[1] ?? 'Teacher';
+    document.title = `${title} · Lekhak`;
+  }, [location.pathname]);
 
   useEffect(() => {
     // A screen reader hears nothing when a link changes the page in place (audit C8): move focus to the new
@@ -48,7 +66,6 @@ export function TeacherLayout() {
       if (!heading) return;
       heading.tabIndex = -1;
       heading.focus();
-      if (heading.textContent) document.title = `${heading.textContent} · Lekhak`;
     }, 50);
     return () => window.clearTimeout(id);
   }, [location.pathname]);
@@ -59,11 +76,26 @@ export function TeacherLayout() {
       .then(setTeacher)
       .catch((err) => {
         if (err instanceof ApiError && err.status === 401) setSignedOut(true);
+        else setLoadError(errorMessage(err));
       });
   }, []);
 
   if (signedOut) return <Navigate to="/teacher/sign-in" replace />;
-  if (!teacher) return <p className="banner" style={{ margin: 24 }}>Loading…</p>;
+  if (!teacher && loadError) {
+    return (
+      <main className="page stack">
+        <p className="banner banner-bad" role="alert">
+          {loadError}
+        </p>
+        <div>
+          <button className="btn btn-primary" onClick={() => window.location.reload()}>
+            Try again
+          </button>
+        </div>
+      </main>
+    );
+  }
+  if (!teacher) return <p className="banner" role="status" style={{ margin: 24 }}>Loading…</p>;
 
   const signOut = async () => {
     await api.post('/api/auth/logout').catch(() => undefined);

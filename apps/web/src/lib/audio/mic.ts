@@ -1,6 +1,6 @@
 /** Microphone check helpers (audit C4). */
 
-/** What went wrong with the microphone, in words a student (or the invigilator next to them) can act on. */
+/** What went wrong with the microphone, in words a student (or the person next to them) can act on. */
 export function micProblem(err: unknown, secure: boolean): string {
   if (!secure) {
     return 'The microphone only works when Lekhak is opened over a secure https address, or on the exam server itself. Please tell your invigilator.';

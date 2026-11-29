@@ -45,9 +45,16 @@ async function request<T>(method: string, path: string, json?: unknown, raw?: Ra
   const isJson = (response.headers.get('content-type') ?? '').includes('application/json');
   if (!response.ok) {
     const body = isJson ? ((await response.json().catch(() => ({}))) as Record<string, unknown>) : {};
-    throw new ApiError(String(body.error ?? `Request failed (${response.status})`), response.status, body);
+    throw new ApiError(String(body.error ?? fallbackMessage(response.status)), response.status, body);
   }
   return (isJson ? await response.json() : response) as T;
+}
+
+/** For a failed response with no message of its own (a proxy's page, or a server that is down). */
+function fallbackMessage(status: number): string {
+  return status >= 500
+    ? `The exam server isn't responding (error ${status}). Wait a moment and try again.`
+    : `That didn't work (error ${status}). Reload the page and try again.`;
 }
 
 export const api = {

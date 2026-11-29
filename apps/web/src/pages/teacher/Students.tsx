@@ -13,6 +13,7 @@ export function Students() {
   const [editing, setEditing] = useState<{ id: string | null; input: StudentInput; hasPin?: boolean; guardian?: GuardianConsent | null } | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
@@ -33,8 +34,13 @@ export function Students() {
 
   const remove = async (s: Student) => {
     if (!window.confirm(`Delete ${s.name} (${s.rollNumber}) and everything about them: exam answers, recordings, transcripts and voiceprint? This cannot be undone. (Use Export first if they asked for a copy.)`)) return;
-    await api.del(`/api/teacher/students/${s.id}`);
-    await reload();
+    setRemoveError(null);
+    try {
+      await api.del(`/api/teacher/students/${s.id}`);
+      await reload();
+    } catch (err) {
+      setRemoveError(`${s.name} was not deleted. ${errorMessage(err)}`);
+    }
   };
 
   const input = editing?.input;
@@ -129,7 +135,16 @@ export function Students() {
       )}
 
       <section className="card">
-        {error && <p className="error-text">{error}</p>}
+        {(error || removeError) && (
+          <p className="error-text" role="alert">
+            {error ?? removeError}
+          </p>
+        )}
+        {!students && !error && (
+          <p className="empty" role="status">
+            Loading…
+          </p>
+        )}
         {students?.length ? (
           <div className="table-wrap">
             <table className="table">

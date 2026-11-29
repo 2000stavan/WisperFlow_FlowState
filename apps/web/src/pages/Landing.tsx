@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom';
-import { Brand } from '../components/ui';
+import { Brand, useTitle } from '../components/ui';
 import { DisplayControls } from '../lib/prefs';
 
 export function Landing() {
+  useTitle('Voice scribe for exams');
   return (
     <div className="public">
       <header className="public-top">

@@ -140,9 +140,11 @@ export function Review() {
           <button className="btn" onClick={() => window.print()} disabled={!review.document}>
             Answer sheet (PDF)
           </button>
-          <a className="btn" href={`/api/teacher/sessions/${review.sessionId}/braille`} aria-disabled={!review.document}>
-            Braille (BRF)
-          </a>
+          {review.document && (
+            <a className="btn" href={`/api/teacher/sessions/${review.sessionId}/braille`} download>
+              Braille (BRF)
+            </a>
+          )}
         </div>
       </header>
 
@@ -151,7 +153,8 @@ export function Review() {
       ) : verify?.ok ? (
         <div className="banner banner-ok" role="status">
           <strong>Verified.</strong> All {verify.sentences.length} sentences match what the server witnessed, and every spoken word is in a transcript the
-          server made itself. Click any sentence to hear it.
+          server made itself.
+          {review.audio.some((a) => !a.deletedAt) && ' Click any spoken sentence to hear it.'}
         </div>
       ) : (
         <div className="banner banner-bad" role="alert">
@@ -218,7 +221,7 @@ export function Review() {
             <section className="card stack-sm" key={q.id}>
               <div className="spread">
                 <span className="pill pill-accent">
-                  Question {q.number} · {q.marks} marks · {LANGUAGE_NAMES[q.lang]}
+                  Question {q.number} · {q.marks} {q.marks === 1 ? 'mark' : 'marks'} · {LANGUAGE_NAMES[q.lang]}
                 </span>
               </div>
               <h2 lang={q.lang}>{q.text}</h2>

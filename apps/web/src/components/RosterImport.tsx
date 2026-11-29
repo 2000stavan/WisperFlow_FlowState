@@ -41,7 +41,7 @@ export function RosterImport({ onDone }: { onDone: () => void }) {
         Columns: <code>name</code>, <code>roll number</code>, and optionally <code>language</code> (e.g. Hindi or hi-IN), <code>needs</code>,{' '}
         <code>keyterms</code> (separated by <code>|</code>). Nothing is added until you confirm.
       </p>
-      <label className="btn" style={{ alignSelf: 'flex-start' }}>
+      <label className="btn file-btn" style={{ alignSelf: 'flex-start' }}>
         Choose CSV file
         <input
           type="file"
@@ -58,7 +58,11 @@ export function RosterImport({ onDone }: { onDone: () => void }) {
           }}
         />
       </label>
-      {error && <p className="error-text">{error}</p>}
+      {error && (
+        <p className="error-text" role="alert">
+          {error}
+        </p>
+      )}
       {added !== null && (
         <p className="banner banner-ok" role="status">
           Added {added} {added === 1 ? 'student' : 'students'}.

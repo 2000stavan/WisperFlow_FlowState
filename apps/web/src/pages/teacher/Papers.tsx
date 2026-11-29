@@ -17,7 +17,16 @@ export function Papers() {
         </Link>
       </header>
       <section className="card">
-        {error && <p className="error-text">{error}</p>}
+        {error && (
+          <p className="error-text" role="alert">
+            {error}
+          </p>
+        )}
+        {!papers && !error && (
+          <p className="empty" role="status">
+            Loading…
+          </p>
+        )}
         {papers?.length ? (
           <div className="table-wrap">
             <table className="table">
@@ -49,7 +58,7 @@ export function Papers() {
             </table>
           </div>
         ) : (
-          papers && <p className="empty">No papers yet.</p>
+          papers && <p className="empty">No papers yet. Use “New paper” to type one or scan it.</p>
         )}
       </section>
     </main>

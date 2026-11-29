@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { LANGUAGE_NAMES, allSentences, type Sentence, type UnsureWord } from '@lekhak/contracts';
 import { AnswerView, Brand, CommandIcon, Formula, MicIcon, SpeakerIcon, formatDuration } from '../components/ui';
 import { ExamController, type InputState } from '../exam/controller';
@@ -113,9 +113,19 @@ function ExamView({ controller }: { controller: ExamController }) {
           <Brand />
         </header>
         <main className="public-main">
-          <p className={state.phase === 'error' ? 'banner banner-bad' : 'banner'} role="status">
+          <p className={state.phase === 'error' ? 'banner banner-bad' : 'banner'} role={state.phase === 'error' ? 'alert' : 'status'}>
             {state.phase === 'error' ? state.error : state.message}
           </p>
+          {state.phase === 'error' && (
+            <div className="row" style={{ marginTop: 16 }}>
+              <button className="btn btn-primary btn-lg" autoFocus onClick={() => window.location.reload()}>
+                Try again
+              </button>
+              <Link className="btn btn-lg" to="/join">
+                Join again
+              </Link>
+            </div>
+          )}
         </main>
       </div>
     );
@@ -222,7 +232,7 @@ function ExamView({ controller }: { controller: ExamController }) {
             </span>
           )}
           {!submitted && (
-            <span className={`timer ${state.remainingMs < 5 * 60_000 ? 'timer-low' : ''}`} aria-label={`Time left ${formatDuration(state.remainingMs)}`}>
+            <span role="timer" className={`timer ${state.remainingMs < 5 * 60_000 ? 'timer-low' : ''}`} aria-label={`Time left ${formatDuration(state.remainingMs)}`}>
               {formatDuration(state.remainingMs)}
             </span>
           )}
@@ -244,7 +254,13 @@ function ExamView({ controller }: { controller: ExamController }) {
             const a = editor.doc.answers.find((x) => x.number === q.number);
             const count = a?.paragraphs.reduce((n, p) => n + p.sentences.length, 0) ?? 0;
             return (
-              <button key={q.id} aria-current={q.number === question.number} onClick={() => void controller.goTo(q.number)} disabled={submitted}>
+              <button
+                key={q.id}
+                aria-current={q.number === question.number}
+                aria-label={`Question ${q.number}, ${count ? `${count} ${count === 1 ? 'sentence' : 'sentences'}` : 'not answered'}`}
+                onClick={() => void controller.goTo(q.number)}
+                disabled={submitted}
+              >
                 <span>Q{q.number}</span>
                 <span className="done">{count ? `${count} ✓` : '—'}</span>
               </button>
@@ -255,7 +271,7 @@ function ExamView({ controller }: { controller: ExamController }) {
         <main className="question-card" aria-labelledby="question-title">
           <div className="spread">
             <span className="pill pill-accent">
-              Question {question.number} of {session.paper.questions.length} · {question.marks} marks · {LANGUAGE_NAMES[question.lang]}
+              Question {question.number} of {session.paper.questions.length} · {question.marks} {question.marks === 1 ? 'mark' : 'marks'} · {LANGUAGE_NAMES[question.lang]}
             </span>
             {state.integrityEvents > 0 && <span className="pill pill-warn">{state.integrityEvents} screen exits recorded</span>}
           </div>
