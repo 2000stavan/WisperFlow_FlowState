@@ -74,6 +74,30 @@ const RULES: Rule[] = [
     act({ action: 'diagram', op: 'arrow', from: m[1]!, to: m[2]!, via: null })],
   [hi('(?:चित्र|आरेख|डायग्राम)\\s+(?:पढ़ो|पढो)'), () => act({ action: 'diagram', op: 'read' })],
 
+  // Saying a sentence again (survey S3): before the delete rules, so "rewrite sentence 2" isn't misread
+  [/^(?:rewrite|redo|re-?dictate|re-?write|say\s+again)\s+(?:the\s+)?sentence\s+(?:number\s+)?(\S+)$/iu, (m) =>
+    /^(?:this|that)$/i.test(m[1]!)
+      ? act({ action: 'rewrite', target: { kind: 'sentence', ref: 'this' } })
+      : /^last$/i.test(m[1]!)
+        ? act({ action: 'rewrite', target: { kind: 'sentence', ref: 'last' } })
+        : numbered(m[1], (n) => ({ action: 'rewrite', target: { kind: 'sentence', ref: String(n) } }))],
+  [/^(?:rewrite|redo|re-?dictate)\s+(?:this|that|it)(?:\s+sentence)?$|^(?:rewrite|redo)\s+(?:the\s+)?(?:last|current)\s+sentence$/iu, (m) =>
+    act({ action: 'rewrite', target: { kind: 'sentence', ref: /\blast\b/i.test(m[0]) ? 'last' : 'this' } })],
+  [hi('वाक्य\\s+(?:नंबर\\s+|संख्या\\s+)?(\\S+)\\s+(?:फिर\\s+से|दोबारा)\\s+(?:लिखो|बोलूँगा|बोलूंगी|लिखना\\s+है)'), (m) =>
+    numbered(m[1], (n) => ({ action: 'rewrite', target: { kind: 'sentence', ref: String(n) } }))],
+  [hi('(?:यह|ये|इस)\\s+वाक्य\\s+(?:को\\s+)?(?:फिर\\s+से|दोबारा)\\s+लिखो'), () => act({ action: 'rewrite', target: { kind: 'sentence', ref: 'this' } })],
+  [mr('वाक्य\\s+(?:क्रमांक\\s+)?(\\S+)\\s+पुन्हा\\s+(?:लिहा|सांगतो|सांगते)'), (m) =>
+    numbered(m[1], (n) => ({ action: 'rewrite', target: { kind: 'sentence', ref: String(n) } }))],
+  [mr('(?:हे|हा)\\s+वाक्य\\s+पुन्हा\\s+लिहा'), () => act({ action: 'rewrite', target: { kind: 'sentence', ref: 'this' } })],
+  // Eyes-free review (survey S2)
+  [/^(?:read|list|tell\s+me)\s+(?:the\s+|my\s+)?(?:flagged|unsure|doubtful|marked)\s+words$|^which\s+words\s+(?:are|might\s+be)\s+(?:wrong|unsure|flagged)$/iu, () =>
+    act({ action: 'read_flagged' })],
+  [/^skim(?:\s+(?:my|the|this))?(?:\s+answer)?$|^(?:quick|short)\s+(?:overview|summary)$/iu, () => act({ action: 'skim' })],
+  [/^(?:संदिग्ध|शक\s+वाले|गलत)\s+शब्द\s+(?:पढ़ो|पढो|बताओ)$/u, () => act({ action: 'read_flagged' })],
+  [/^(?:उत्तर\s+)?(?:झलक|सरसरी\s+नज़र|सरसरी\s+नजर)(?:\s+(?:दो|दिखाओ|सुनाओ))?$/u, () => act({ action: 'skim' })],
+  [/^(?:शंका\s+असलेले|संशयित|चुकीचे)\s+शब्द\s+(?:वाचा|सांगा)$/u, () => act({ action: 'read_flagged' })],
+  [/^(?:उत्तराची\s+)?(?:झलक|थोडक्यात)(?:\s+(?:वाचा|सांगा))?$/u, () => act({ action: 'skim' })],
+
   // Editing
   [/^(?:replaced?|changed?)\s+(.+?)\s+(?:with|to|by)\s+(.+)$/iu, (m) => act({ action: 'replace', find: m[1]!, replaceWith: m[2]! })],
   [/^(?:delete|remove|erase)\s+paragraph\s+(?:number\s+)?(\S+)$/iu, (m) => numbered(m[1], (n) => ({ action: 'delete', target: { kind: 'paragraph', ref: String(n) } }))],
@@ -241,7 +265,8 @@ export function parseCommand(text: string): EditAction | null {
 
 export const HELP_TEXT =
   'Hold the command key and say: delete that, replace a word with another, spell it, new paragraph, undo, ' +
-  'read my answer, read the question, read all questions, how many words, repeat that, next question, question two, check words, formula followed by the maths, ' +
+  'read my answer, skim, read the question, read all questions, how many words, repeat that, next question, question two, check words, read flagged words, ' +
+  'rewrite sentence two, formula followed by the maths, ' +
   'how much time is left, where am I, or submit. To move around: go to sentence two, go to paragraph one, ' +
   'next sentence, previous sentence, go to the start or end, read from here, insert after this, ' +
   'move this sentence up or down, delete sentence three. Say speak faster, slower, change voice, or be brief.';

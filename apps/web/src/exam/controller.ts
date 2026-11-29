@@ -32,6 +32,8 @@ import { earcon, setVoice, speak, stopSpeaking } from '../lib/speech';
 import {
   appendFormula,
   appendText,
+  rewriteSentence,
+  sentenceFor,
   applyEdit,
   countersFor,
   createEditorState,
@@ -75,6 +77,8 @@ type Pending =
   | { kind: 'formula'; result: FormulaResult; audioHash: string | null; audioId: string | null; transcriptId: string | null }
   /** Deleting a whole paragraph waits for "yes" (A7); a single sentence is deleted at once. */
   | { kind: 'delete'; action: EditAction; audioHash: string | null; audioId: string | null; transcriptId: string | null }
+  /** Survey S3: the next dictation replaces this sentence. */
+  | { kind: 'rewrite'; sentenceId: string; number: number }
   | null;
 
 export interface ExamView {
@@ -695,7 +699,18 @@ export class ExamController {
   private async dictate(text: string, meta: SentenceMeta, audioHash: string | null, transcriptId: string | null): Promise<void> {
     const editor = this.state.editor;
     if (!editor || this.state.phase !== 'ready') return;
-    if (this.state.pending) this.set({ pending: null });
+    const pending = this.state.pending;
+    if (pending) this.set({ pending: null });
+    if (pending?.kind === 'rewrite') {
+      // Survey S3: a delete of the old sentence and an insert of the new words, both in the integrity log.
+      const next = rewriteSentence(editor, pending.sentenceId, text, meta);
+      if (next) {
+        await this.commit(next, { source: meta.source, audioHash, transcriptId });
+        earcon('saved');
+        await this.sayIn('rewritten', pending.number);
+        return;
+      }
+    }
     const middle = insertsInMiddle(editor);
     const next = appendText(editor, text, meta);
     await this.commit(next, { source: meta.source, audioHash, transcriptId });
@@ -866,6 +881,11 @@ export class ExamController {
         await this.sayIn('cancelled');
         return true;
       }
+      if (pending.kind === 'rewrite') {
+        this.set({ pending });
+        await this.sayIn('rewriteWaiting', pending.number);
+        return true;
+      }
       if (pending.kind === 'submit') {
         await this.doSubmit(false);
         return true;
@@ -919,6 +939,33 @@ export class ExamController {
             ? `I will write: ${said}. Say yes to add it, or no.`
             : `I will write a formula I can't read out exactly. Roughly: ${result.readBack}. Say yes to add it, or no and say it again more simply.`,
         );
+        return true;
+      }
+      case 'rewrite': {
+        const target = sentenceFor(editor, action.target.ref);
+        if (!target || target.kind !== 'text') {
+          earcon('error');
+          await this.sayIn('noSuchSentence');
+          return true;
+        }
+        const paragraph = currentAnswer(editor.doc).paragraphs.find((p) => p.sentences.some((x) => x.id === target.id))!;
+        const number = paragraph.sentences.findIndex((x) => x.id === target.id) + 1;
+        this.set({ pending: { kind: 'rewrite', sentenceId: target.id, number } });
+        earcon('command-on');
+        await this.sayIn('rewriteAsk', number);
+        return true;
+      }
+      case 'read_flagged': {
+        // Survey S2: each flagged word with the sentence it's in, so the student can fix it without the screen.
+        const answer = currentAnswer(editor.doc);
+        const where = new Map(answer.paragraphs.flatMap((p) => p.sentences.map((x, i) => [x.id, { n: i + 1, text: x.text }] as const)));
+        const flagged = this.state.unsure.filter((u) => where.has(u.sentenceId));
+        if (!flagged.length) {
+          await this.sayIn('noFlagged');
+          return true;
+        }
+        const parts = [this.tr('flaggedIntro', flagged.length), ...flagged.map((u) => this.tr('flaggedWord', u.word, where.get(u.sentenceId)!.n, where.get(u.sentenceId)!.text)), this.tr('flaggedHow')];
+        await this.say(parts.join(' '), currentQuestion(editor.doc, session.paper).lang);
         return true;
       }
       case 'check_unsure': {

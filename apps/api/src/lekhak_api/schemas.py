@@ -95,6 +95,13 @@ class DeleteAction(_Action):
     target: Annotated[SentenceRef | ParagraphRef, Field(discriminator="kind")]
 
 
+class RewriteAction(_Action):
+    """Survey S3: the next dictation replaces this sentence (a delete plus an insert from the new transcript)."""
+
+    action: Literal["rewrite"]
+    target: SentenceRef
+
+
 class ReplaceAction(_Action):
     action: Literal["replace"]
     find: Annotated[str, StringConstraints(min_length=1)]
@@ -125,7 +132,7 @@ class SimpleAction(_Action):
     action: Literal[
         "new_paragraph", "undo", "read_question", "next_question", "previous_question", "where_am_i",
         "time_left", "check_unsure", "help", "submit", "confirm", "cancel", "read_from_here", "insert_after_this",
-        "word_count", "read_all_questions",
+        "word_count", "read_all_questions", "read_flagged", "skim",
     ]  # fmt: skip
 
 
@@ -176,6 +183,7 @@ class DiagramAction(_Action):
 
 EditAction = Annotated[
     DeleteAction
+    | RewriteAction
     | ReplaceAction
     | SpellAction
     | FormulaAction

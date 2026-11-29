@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { QuestionPaper } from '@lekhak/contracts';
+import { appendText, createEditorState, diffSentences, rewriteSentence, sentenceFor, skimText } from '../src/exam/model';
+import { parseCommand } from '../src/exam/parser';
+import { MESSAGES } from '../src/exam/messages';
+
+const PAPER: QuestionPaper = {
+  id: 'p1',
+  title: 'T',
+  subject: 'History',
+  questions: [{ id: 'q1', number: 1, text: 'Why did the Mughal empire decline?', marks: 5, lang: 'en-IN', terms: [] }],
+};
+const voice = { source: 'voice' as const, audioId: 'a1' };
+
+test('"rewrite sentence 2" parses in English, Hindi and Marathi (S3)', () => {
+  const two = { type: 'action', action: 'rewrite', target: { kind: 'sentence', ref: '2' } };
+  for (const said of ['rewrite sentence 2', 'Rewrite sentence two.', 'redo sentence number 2', 'वाक्य 2 फिर से लिखो', 'वाक्य दो दोबारा लिखो', 'वाक्य 2 पुन्हा लिहा']) {
+    assert.deepEqual(parseCommand(said), two, said);
+  }
+  assert.deepEqual(parseCommand('rewrite this sentence'), { type: 'action', action: 'rewrite', target: { kind: 'sentence', ref: 'this' } });
+  assert.deepEqual(parseCommand('redo the last sentence'), { type: 'action', action: 'rewrite', target: { kind: 'sentence', ref: 'last' } });
+  // "delete sentence 2" is still a delete
+  assert.equal(parseCommand('delete sentence 2')?.action, 'delete');
+});
+
+test('a rewrite is a delete and an insert in the same place, never an edit in place (S3)', () => {
+  const state = appendText(createEditorState('s1', PAPER), 'The rulers were weak. Taxes were hi. Trade fell.', voice);
+  const target = sentenceFor(state, '2')!;
+  assert.equal(target.text, 'Taxes were hi.');
+  const next = rewriteSentence(state, target.id, 'Taxes were high.', { source: 'voice', audioId: 'a2' })!;
+  const sentences = next.doc.answers[0]!.paragraphs[0]!.sentences;
+  assert.deepEqual(sentences.map((s) => s.text), ['The rulers were weak.', 'Taxes were high.', 'Trade fell.']);
+  assert.notEqual(sentences[1]!.id, target.id);
+  const ops = diffSentences(state.doc, next.doc).map((c) => c.op).sort();
+  assert.deepEqual(ops, ['delete', 'insert']);
+  assert.equal(rewriteSentence(state, target.id, '   ', voice), null);
+  assert.equal(rewriteSentence(state, 'q1-s99', 'Hello.', voice), null);
+});
+
+test('"read flagged words" and "skim" parse, and skim gives numbered sentence starts (S2)', () => {
+  for (const said of ['read flagged words', 'read the unsure words', 'which words might be wrong', 'संदिग्ध शब्द पढ़ो', 'संशयित शब्द वाचा']) {
+    assert.equal(parseCommand(said)?.action, 'read_flagged', said);
+  }
+  for (const said of ['skim', 'skim my answer', 'quick overview', 'झलक दो', 'थोडक्यात सांगा']) assert.equal(parseCommand(said)?.action, 'skim', said);
+  const state = appendText(createEditorState('s1', PAPER), 'The later rulers were very weak indeed. Trade fell.', voice);
+  assert.equal(skimText(state.doc.answers[0]!), '1: The later rulers were… 2: Trade fell.');
+  assert.equal(skimText(createEditorState('s1', PAPER).doc.answers[0]!), 'Nothing written yet.');
+});
+
+test('the new spoken messages exist in English, Hindi and Marathi (S2, S3)', () => {
+  for (const key of ['rewriteAsk', 'rewritten', 'noSuchSentence', 'rewriteWaiting', 'noFlagged', 'flaggedIntro', 'flaggedWord', 'flaggedHow'] as const) {
+    const table = (MESSAGES[key] as (...a: unknown[]) => Record<string, string>)(2, 3, 'x');
+    for (const lang of ['en', 'hi', 'mr']) assert.ok(table[lang]?.trim(), `${key}.${lang}`);
+  }
+});
