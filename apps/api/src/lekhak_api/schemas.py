@@ -373,6 +373,28 @@ class ResetPasswordRequest(Model):
     password: Annotated[str, StringConstraints(min_length=8, max_length=200)]
 
 
+GuardianRelation = Literal["parent", "guardian", "school_authority"]
+ConsentMethod = Literal["signed_form", "in_person", "email", "phone"]
+ConsentCovers = Literal["answer_audio", "voiceprint"]
+
+
+class GuardianConsent(Model):
+    """A parent's or guardian's consent for a student under 18 (audit C7; DPDP Act 2023, section 9: verifiable
+    consent of the parent for a child's data). The teacher records how it was given; the server adds when."""
+
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+    relationship: GuardianRelation
+    method: ConsentMethod
+    #: The day consent was given, YYYY-MM-DD.
+    given_on: Annotated[str, StringConstraints(pattern=r"^\d{4}-\d{2}-\d{2}$")]
+    #: What it covers: keeping answer recordings for the teacher, and making a voiceprint.
+    covers: Annotated[list[ConsentCovers], Field(min_length=1, max_length=2)]
+    #: A form number or where the signed copy is kept.
+    reference: Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)] = ""
+    #: When the teacher recorded it (set by the server).
+    recorded_at: str | None = None
+
+
 class StudentBase(Model):
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
     roll_number: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
@@ -384,6 +406,11 @@ class StudentBase(Model):
 class StudentInput(StudentBase):
     #: Joining PIN (audit B1): 4 to 8 digits sets it, "" removes it, absent keeps it.
     pin: Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^(\d{4,8})?$")] | None = None
+    #: Under 18 (audit C7). Absent keeps the saved value, so a roster import can't clear it.
+    minor: bool | None = None
+    #: A new consent record; absent keeps the saved one; remove_guardian clears it.
+    guardian: GuardianConsent | None = None
+    remove_guardian: bool = False
 
 
 class Student(StudentBase):
@@ -391,6 +418,8 @@ class Student(StudentBase):
     created_at: str
     #: The student needs a PIN to join (the PIN itself is never sent back).
     has_pin: bool = False
+    minor: bool = False
+    guardian: GuardianConsent | None = None
 
 
 # ── Papers ────────────────────────────────────────────────
@@ -651,6 +680,8 @@ class VoiceSetup(Model):
     consent: VoiceConsent | None
     enrolled: bool
     consent_version: str
+    #: Under 18 without a guardian's consent to a voiceprint: voice set-up is skipped (audit C7).
+    guardian_needed: bool = False
 
 
 class VoiceConsentRequest(Model):

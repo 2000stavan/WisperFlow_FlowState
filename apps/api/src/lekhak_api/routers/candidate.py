@@ -143,6 +143,8 @@ async def voice_consent(
 ) -> VoiceSetup:
     """The student's answer on the consent screen. Declining deletes any voiceprint and turns voice checks off."""
     await _voice_setup_open(store, candidate.session.id)
+    if body.accepted and not voice.guardian_allows_voiceprint(candidate.student):
+        raise ApiError(403, "A parent or guardian needs to agree first. Ask your teacher.")
     voice.set_consent(candidate.student, body.accepted, body.version)
     await store.commit()
     return voice.setup_for(state.ml, candidate.student)
@@ -164,6 +166,8 @@ async def voice_enrol(request: Request, candidate: CandidateDep, store: StoreDep
     """About 30 seconds of the student talking → a voiceprint. The recording itself is not kept."""
     if candidate.student.voice_consent != "accepted":
         raise ApiError(403, "Voice checks need the student's consent first.")
+    if not voice.guardian_allows_voiceprint(candidate.student):
+        raise ApiError(403, "A parent or guardian needs to agree first. Ask your teacher.")
     await _voice_setup_open(store, candidate.session.id)
     data = await read_upload(request, MAX_ENROL_BYTES)
     if not data:

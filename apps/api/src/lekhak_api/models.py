@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from sqlalchemy import JSON, Float, ForeignKey, Integer, LargeBinary, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, Float, ForeignKey, Integer, LargeBinary, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -60,6 +60,9 @@ class StudentRow(Base):
     tts_speaker: Mapped[str | None] = mapped_column(String(32))
     #: brief / normal / detailed; None: normal.
     verbosity: Mapped[str | None] = mapped_column(String(16))
+    #: Under 18, and the parent's or guardian's consent record (audit C7): GuardianConsent as JSON.
+    minor: Mapped[bool | None] = mapped_column(Boolean)
+    guardian_consent: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     #: Joining PIN, hashed like a password (audit B1). None: the roll number and code are enough.
     pin_hash: Mapped[str | None] = mapped_column(String(300))
     #: This student's data key (encrypts the voiceprint), wrapped by the master key (TASKS 8.2).

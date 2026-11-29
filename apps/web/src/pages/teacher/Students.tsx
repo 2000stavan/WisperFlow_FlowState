@@ -1,15 +1,16 @@
 import { useState, type FormEvent } from 'react';
-import { LANGUAGE_NAMES, Language, type Student, type StudentInput } from '@lekhak/contracts';
+import { LANGUAGE_NAMES, Language, type GuardianConsent, type Student, type StudentInput } from '@lekhak/contracts';
+import { GuardianFields, guardianSummary } from '../../components/GuardianFields';
 import { RosterImport } from '../../components/RosterImport';
 import { ChipsInput } from '../../components/ui';
 import { api, errorMessage } from '../../lib/api';
 import { useLoad } from './Layout';
 
-const EMPTY: StudentInput = { name: '', rollNumber: '', language: 'en-IN', needs: '', keyterms: [] };
+const EMPTY: StudentInput = { name: '', rollNumber: '', language: 'en-IN', needs: '', keyterms: [], removeGuardian: false };
 
 export function Students() {
   const { data: students, error, reload } = useLoad<Student[]>('/api/teacher/students');
-  const [editing, setEditing] = useState<{ id: string | null; input: StudentInput; hasPin?: boolean } | null>(null);
+  const [editing, setEditing] = useState<{ id: string | null; input: StudentInput; hasPin?: boolean; guardian?: GuardianConsent | null } | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -100,6 +101,7 @@ export function Students() {
               )}
             </span>
           </label>
+          <GuardianFields input={input} saved={editing.guardian ?? null} set={set} />
           <label className="field">
             <span>Access needs</span>
             <input className="input" value={input.needs} onChange={(e) => set({ needs: e.target.value })} placeholder="e.g. blind, uses NVDA; 20 minutes extra time" />
@@ -149,17 +151,38 @@ export function Students() {
                       <strong>{s.name}</strong>
                     </td>
                     <td>{LANGUAGE_NAMES[s.language]}</td>
-                    <td className="small">{s.needs || <span className="muted">—</span>}</td>
+                    <td className="small">
+                      {s.needs || <span className="muted">—</span>}
+                      {s.minor && (
+                        <div>
+                          {s.guardian ? (
+                            <span className="pill" title={guardianSummary(s.guardian)}>
+                              Under 18 · guardian consent recorded
+                            </span>
+                          ) : (
+                            <span className="pill pill-warn">Under 18 · no guardian consent</span>
+                          )}
+                        </div>
+                      )}
+                    </td>
                     <td className="small">{s.keyterms.length ? `${s.keyterms.length} words` : <span className="muted">—</span>}</td>
                     <td>
                       <div className="row" style={{ justifyContent: 'flex-end' }}>
-                        <button className="btn btn-sm" onClick={() => setEditing({ id: s.id, hasPin: s.hasPin, input: { name: s.name, rollNumber: s.rollNumber, language: s.language, needs: s.needs, keyterms: s.keyterms } })}>
+                        <button className="btn btn-sm" onClick={() =>
+                            setEditing({
+                              id: s.id,
+                              hasPin: s.hasPin,
+                              guardian: s.guardian,
+                              input: { name: s.name, rollNumber: s.rollNumber, language: s.language, needs: s.needs, keyterms: s.keyterms, minor: s.minor, removeGuardian: false },
+                            })
+                          }
+                          aria-label={`Edit ${s.name}`}>
                           Edit
                         </button>
-                        <a className="btn btn-sm" href={`/api/teacher/students/${s.id}/export`} download title="Everything Lekhak holds about this student, as a ZIP">
+                        <a className="btn btn-sm" href={`/api/teacher/students/${s.id}/export`} download title="Everything Lekhak holds about this student, as a ZIP" aria-label={`Export data for ${s.name}`}>
                           Export data
                         </a>
-                        <button className="btn btn-sm btn-danger" onClick={() => void remove(s)}>
+                        <button className="btn btn-sm btn-danger" onClick={() => void remove(s)} aria-label={`Delete ${s.name}`}>
                           Delete
                         </button>
                       </div>

@@ -24,6 +24,7 @@ from ..models import (
 from ..schemas import (
     Exam,
     ExamRules,
+    GuardianConsent,
     Paper,
     PaperImport,
     Question,
@@ -57,6 +58,8 @@ def student_model(row: StudentRow) -> Student:
         keyterms=list(row.keyterms or []),
         created_at=row.created_at,
         has_pin=bool(row.pin_hash),
+        minor=bool(row.minor),
+        guardian=GuardianConsent.model_validate(row.guardian_consent) if row.guardian_consent else None,
     )
 
 
@@ -195,6 +198,12 @@ class Store:
         row.keyterms = list(data.keyterms)
         if getattr(data, "pin", None) is not None:  # absent: keep; "": remove; digits: set (audit B1)
             row.pin_hash = hash_password(data.pin) if data.pin else None
+        if getattr(data, "minor", None) is not None:  # audit C7: absent keeps
+            row.minor = data.minor
+        if getattr(data, "remove_guardian", False):
+            row.guardian_consent = None
+        elif getattr(data, "guardian", None) is not None:
+            row.guardian_consent = data.guardian.model_copy(update={"recorded_at": now_iso()}).model_dump(mode="json")
         await self.db.commit()
         return row
 
