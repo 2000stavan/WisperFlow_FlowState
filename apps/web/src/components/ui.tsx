@@ -1,3 +1,4 @@
+import { DiagramView } from './DiagramView';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
@@ -130,7 +131,8 @@ export function AnswerView({ answer, lang, decorate }: { answer: QuestionAnswer;
         <p key={p.id} lang={lang}>
           {p.sentences.map((s) => {
             const d = decorate?.(s) ?? {};
-            const content = s.kind === 'formula' ? <Formula latex={s.text} /> : <Marked text={s.text} marks={d.marks} />;
+            const content =
+              s.kind === 'formula' ? <Formula latex={s.text} /> : s.kind === 'diagram' ? <DiagramView source={s.text} /> : <Marked text={s.text} marks={d.marks} />;
             return (
               <span key={s.id}>
                 {d.onClick ? (

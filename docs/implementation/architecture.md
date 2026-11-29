@@ -1,4 +1,4 @@
-# Architecture (as of Phase 8, 29 Nov 2026)
+# Architecture (as of Phase 9, 29 Nov 2026)
 
 ## What the product is
 
@@ -10,6 +10,7 @@ Lekhak ("Every word, yours") is a voice scribe for exams. Students who can't use
 | --- | --- | --- |
 | API | `apps/api` | FastAPI on Python 3.12 (uv), SQLAlchemy 2 async, Alembic, pydantic v2, httpx, cryptography, sse-starlette; ML: PyTorch, SpeechBrain, Silero VAD, AASIST, DeepFilterNet, faster-whisper, transformers (multilingual-e5-small) |
 | Web app | `apps/web` | React 18, TypeScript, Vite 5, react-router-dom, KaTeX, idb-keyval, onnxruntime-web (Silero VAD) |
+| Kiosk | `desktop/kiosk` | Electron shell (outside the workspaces), `policy.cjs` rules tested with node |
 | Contracts | `packages/contracts` | TypeScript zod contracts, browser-side hashing, Braille, cross-language test vectors |
 
 Monorepo with npm workspaces. `npm run dev` runs the API on `:8787` and Vite on `:5173` (Vite proxies `/api`). In production the API also serves the built web app with an SPA fallback (GET and HEAD). `docker compose up --build` builds one image (web build stage + API with CPU-only PyTorch) and keeps everything the server writes in the `lekhak-data` volume at `/data`.
@@ -24,6 +25,7 @@ Monorepo with npm workspaces. `npm run dev` runs the API on `:8787` and Vite on 
 | `schemas.py` | Pydantic versions of every contract, camelCase aliases |
 | `security.py` | AES-256-GCM (with a session's or student's data key, or legacy raw key), scrypt passwords, tokens stored as SHA-256, join codes |
 | `middleware.py` | Security headers (CSP, nosniff, frame denial, referrer, COOP, Permissions-Policy, HSTS over HTTPS) and the double-submit CSRF check |
+| `livetest.py` | `python -m lekhak_api.livetest export.zip reference.txt`: live-mic word error rate and voice flags (Phase 9.5) |
 | `keys.py`, `admin.py` | Command line: `python -m lekhak_api.keys status / rotate / rewrap`, `python -m lekhak_api.admin reset-link` |
 | `deps.py` | App state, auth dependencies, `ApiError`, rate limits, cookie names |
 | `main.py` | `create_app(settings, sarvam=None)`, lifespan, error handlers, routers, SPA fallback |
@@ -43,6 +45,8 @@ Monorepo with npm workspaces. `npm run dev` runs the API on `:8787` and Vite on 
 | `exam/controller.ts` | Exam session controller (speech → commands → model → log) |
 | `exam/model.ts` | Answer document editor model, with a cursor per question and spoken landmarks |
 | `exam/parser.ts` | Rule-based command parser (English and Hindi) |
+| `exam/practice.ts` | Guided practice exercises (Phase 9) |
+| `exam/diagram.ts`, `components/DiagramView.tsx` | Voice-built diagrams: Mermaid flowchart text, commands, SVG preview (Phase 9) |
 | `lib/audio/` | Mic capture, Silero VAD segmenter (`silero.ts`, falls back to the volume segmenter), enrolment recording, WAV encoding |
 | `lib/integrity.ts` | Hash-chained log, sync to the witness |
 | `lib/speech.ts` | STT/TTS calls; applies the student's pace and voice |
@@ -100,7 +104,9 @@ SQLite by default; Postgres via `DATABASE_URL` (migration verified on Postgres 1
 
 - **Invigilator actions (Phase 7).** Pause, resume, extra time and announcements reach the candidate's page through `/pulse` and are logged by it as `event` entries (`paused`, `resumed`, `extra_time:N`, `announcement:ID`), so the chain shows when the student was told. While paused, the witness accepts only `event` entries. The server submits sessions past deadline + 2 min grace from the last autosave, through the same `finalise` as a normal submit. Details: [08-phase-7-invigilator-tools.md](08-phase-7-invigilator-tools.md).
 
-- **Privacy (Phase 8).** Envelope encryption: each session's answer, transcripts and audio are encrypted with its own data key (`LKD2` format); data keys are wrapped by the master key (`LKW1`, with the row id as associated data); data from before Phase 8 still reads. Rotation re-wraps data keys only. Audio can expire per exam after closing; deletions are logged; the browser's IndexedDB copy is AES-GCM under a per-session key derived from the data key. Details: [09-phase-8-privacy.md](09-phase-8-privacy.md).
+- **Diagrams (Phase 9).** A sentence of kind `diagram` holds a one-line Mermaid flowchart built by voice; its log entries carry detail `diagram`. Verification accepts only the editor's exact shape and checks every box and arrow label against that sentence's own command transcripts (`services/diagram.py`).
+
+- **Privacy (Phase 8). Envelope encryption: each session's answer, transcripts and audio are encrypted with its own data key (`LKD2` format); data keys are wrapped by the master key (`LKW1`, with the row id as associated data); data from before Phase 8 still reads. Rotation re-wraps data keys only. Audio can expire per exam after closing; deletions are logged; the browser's IndexedDB copy is AES-GCM under a per-session key derived from the data key. Details: [09-phase-8-privacy.md](09-phase-8-privacy.md).
 
 ## AI (all Sarvam, one key)
 
@@ -136,7 +142,7 @@ Accounts; roster with roll number, language, access needs and voice profile; pap
 
 | Command | What |
 | --- | --- |
-| `npm test` | 181 tests: API pytest 141, contracts 13, web 27 |
+| `npm test` | 198 tests: API pytest 147, contracts 13, web 35, kiosk 3 |
 | `npm run typecheck` | TypeScript including `api-compat.ts` |
 | `npm run lint:api` | ruff |
 | `npm run gen:api` | Regenerate web types from OpenAPI |

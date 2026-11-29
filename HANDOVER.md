@@ -28,7 +28,7 @@ Open http://localhost:5173. The API docs are at http://localhost:8787/api/docs.
 Each person needs a **Sarvam API key**, either set as `SARVAM_API_KEY` in their shell or put in `apps/api/.env` (copy `apps/api/.env.example`). Never commit `.env`. Without a key, typing still works, but speech and AI features don't.
 
 ```bash
-npm test           # 181 tests: API (pytest) 141, contracts 13, web 27
+npm test           # 198 tests: API (pytest) 147, contracts 13, web 35, kiosk 3
 npm run typecheck  # includes the API/frontend compatibility check
 npm run lint:api   # ruff
 npm run gen:api    # regenerate web types after changing API schemas
@@ -66,6 +66,7 @@ npm run gen:api    # regenerate web types after changing API schemas
 - **Signed answer sheets (Phase 6).** The printed sheet has a QR code signed by the server. Anyone can scan it: `/verify` says whether it is genuine and matches the server's record, showing exam, roll number, time and word counts, never the answers.
 - **Invigilator tools (Phase 7).** Pause or give extra time to one candidate, and type announcements that are spoken to every candidate; all of it lands in each chain. If a laptop dies, the server submits the last saved answer when time runs out.
 - **Privacy (Phase 8).** Per exam, recordings can be set to delete a number of days after the exam closes; a "Deleted data" log on the dashboard lists every deletion. Students page: export everything about a student as a ZIP, or delete it all (audio files included). Forgotten password: an administrator runs `python -m lekhak_api.admin reset-link email` and sends the one-time link.
+- **Practice and diagrams (Phase 9).** A practice paper talks the student through each command once ("Well done. Exercise 3 of 10…"). "Add box Sun, arrow to Leaf labelled light" draws a labelled diagram, checked like any voice edit and read aloud. `desktop/kiosk` is an Electron shell that locks a laptop to Lekhak (not yet run).
 - **Docker (Phase 10.3, done early).** `docker compose up --build` runs the API and the built web app in one container, data in a volume.
 - **Teacher tools (Phase 7).** Import a class from CSV (with a preview), download every answer sheet, Braille file and a summary CSV as one ZIP, and get AI-suggested marks from your marking scheme (you decide; students never see them).
 - Commands in **Marathi and other Indian languages** are understood by meaning (no per-language rules); numbers and negatives are read back with emphasis ("can NOT", "15, one five").
@@ -91,7 +92,7 @@ npm run gen:api    # regenerate web types after changing API schemas
 | Backend | **FastAPI** (Python 3.12, uv), SQLAlchemy and Alembic (SQLite by default, works with Postgres) |
 | Frontend | React and TypeScript (Vite) |
 | AI | **Sarvam**: speech-to-text (saaras:v4), voices (bulbul), language model (sarvam-105b), Vision. **Local**: faster-whisper small (second opinion, offline), multilingual-e5-small (commands by meaning) |
-| Tests | 181: API 141, contracts 13, web 27 |
+| Tests | 198: API 147, contracts 13, web 35, kiosk 3 |
 | Safety nets | Browser and server fingerprints are checked against shared test cases (`packages/contracts/test-vectors.json`); a type check fails if the API and frontend drift apart |
 
 ### Repo layout
@@ -109,7 +110,7 @@ npm run gen:api    # regenerate web types after changing API schemas
 | --- | --- | --- |
 | 3 (rest) | Second-voice detection (needs a Hugging Face token); test anti-spoofing with TTS played into a mic; noise removal failed its A/B and is off | Catches whispered help; confirms the recording check in a real room |
 | 5 (rest) | IndicConformer for Hindi and Marathi offline (needs a Hugging Face token) | Offline recognition is only good in English today |
-| 9 | Guided practice exercises, voice-built diagrams, desktop kiosk app, NVDA test, **live-microphone test** | Remaining plan items |
+| 9 (rest) | Run the kiosk; **NVDA test** and **live-microphone test** (`docs/handoff/live-tests.md`) | Need a person and a real laptop |
 | 10 | Browser tests, 100-student load test, docs (Docker is done) | Delivery |
 
 ### Known gaps right now

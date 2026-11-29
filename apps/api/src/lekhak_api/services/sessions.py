@@ -30,7 +30,7 @@ def document_of(key: "bytes | DataKey", row: ExamSessionRow) -> AnswerDocument |
 
 def document_stats(doc: AnswerDocument) -> tuple[int, int]:
     answered = sum(1 for a in doc.answers if any(p.sentences for p in a.paragraphs))
-    words = sum(len(s.text.split()) for s in doc.sentences() if s.kind != "formula")
+    words = sum(len(s.text.split()) for s in doc.sentences() if s.kind == "text")
     return answered, words
 
 

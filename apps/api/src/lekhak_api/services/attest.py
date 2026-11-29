@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 
 from ..models import TranscriptRow
 from ..security import decrypt
+from .diagram import parse as parse_diagram
 from .hashing import hash_text
 from .keys import DataKey
 
@@ -190,6 +191,13 @@ def sentence_origin(
         }
         ok = hash_text(text) in produced
         return Origin(origin, ok, [] if ok else ["the formula is not what the server produced from the spoken command"])
+    if last.get("detail") == "diagram":
+        # Voice-built diagram (TASKS 9.2): the structure is the editor's, the labels must be the student's words.
+        diagram = parse_diagram(text)
+        if diagram is None:
+            return Origin(origin, False, ["is not a diagram the exam page makes"])
+        ok = from_speech(" ".join(diagram.labels()), (t.text for t in used))
+        return Origin(origin, ok, [] if ok else ["has diagram labels that are not in any transcript of this sentence"])
     if len(history) == 1 and used and used[0].kind == "dictation":
         ok = from_dictation(text, used[0].text)
     else:

@@ -259,11 +259,20 @@ Notes from Phase 8:
 
 ## Phase 9 — Remaining items from the product plan
 
-- [ ] **9.1** Practice mode with guided exercises (try each command once, with spoken feedback).
-- [ ] **9.2** Voice-built diagrams preview: "add box Sun, arrow to Leaf" → a simple labelled diagram (Mermaid).
-- [ ] **9.3** Desktop kiosk app (Electron) that only opens Lekhak and the server.
-- [ ] **9.4** Screen-reader pass with NVDA: labels, live regions, no double speech.
-- [ ] **9.5** Live-microphone test on a real laptop (English, Hindi, mixed; quiet and noisy room).
+- [x] **9.1** Practice mode with guided exercises (try each command once, with spoken feedback).
+- [x] **9.2** Voice-built diagrams preview: "add box Sun, arrow to Leaf" → a simple labelled diagram (Mermaid). Changed: stored as Mermaid text, drawn by Lekhak's own SVG view (no Mermaid library).
+- [ ] **9.3** Desktop kiosk app (Electron) that only opens Lekhak and the server. Built (`desktop/kiosk`), rules tested; not run (Electron not downloaded yet).
+- [ ] **9.4** Screen-reader pass with NVDA: labels, live regions, no double speech. Needs a person: checklist in `docs/handoff/live-tests.md`.
+- [ ] **9.5** Live-microphone test on a real laptop (English, Hindi, mixed; quiet and noisy room). Needs a person: protocol in `docs/handoff/live-tests.md`, scoring with `python -m lekhak_api.livetest`.
+
+**Phase check:** ⚠️ Partly passed 29 Nov 2026: 198 tests (API 147, contracts 13, web 35, kiosk 3), ruff and type check clean; built app in the browser: a practice paper walked through its exercises with spoken feedback, skip worked, and a typed `add box Sun` / `arrow to Leaf labelled light` drew the diagram on the exam and review pages and verified. 9.3, 9.4 and 9.5 wait for Electron's download and for a person.
+
+Notes from Phase 9:
+- 9.1: `exam/practice.ts`: 10 exercises (11 when formulas are allowed); the controller reports dictation and every handled command (and whether it changed the answer); a match is praised and the next exercise spoken; "skip" / "what should I do" (and Hindi) on practice papers only; progress survives a reload (sessionStorage); a panel lists the exercises. Tests prove each instructed phrase is a real command that completes its exercise.
+- 9.2: one sentence of kind `diagram` holds a one-line Mermaid flowchart; commands in English and Hindi; the server only accepts the editor's exact shape and checks every label word against that sentence's own command transcripts (typed diagrams are "typed"); read aloud, on answer sheets and in Braille as a description. **Change:** drawn by a small built-in SVG view instead of the Mermaid library (a large bundle for a few boxes); the stored text is still Mermaid. No hashing change.
+- 9.3: `desktop/kiosk` (outside the npm workspaces so the normal install doesn't fetch Electron): kiosk window, same-origin navigation only, microphone only, no new windows or downloads, blocked close/reload/print/devtools keys, invigilator exit Ctrl+Alt+Shift+Q, retry page when the server is down. Policy tested with node; the app itself not yet run.
+- 9.4 / 9.5: not done here (need NVDA and a real microphone). `docs/handoff/live-tests.md` has the scripts and record tables; `python -m lekhak_api.livetest export.zip reference.txt` scores word errors and voice flags from a student's export. Expect double speech with NVDA (the status regions repeat what Lekhak says).
+- Found while testing: the Phase 8 CSP blocked the page's Google Fonts; fixed (fonts allowed in `style-src`/`font-src`).
 
 ---
 

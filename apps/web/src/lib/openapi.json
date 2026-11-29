@@ -3112,6 +3112,9 @@
          },
          {
           "$ref": "#/components/schemas/SetVoiceAction"
+         },
+         {
+          "$ref": "#/components/schemas/DiagramAction"
          }
         ],
         "discriminator": {
@@ -3121,6 +3124,7 @@
           "check_unsure": "#/components/schemas/SimpleAction",
           "confirm": "#/components/schemas/SimpleAction",
           "delete": "#/components/schemas/DeleteAction",
+          "diagram": "#/components/schemas/DiagramAction",
           "go_to": "#/components/schemas/GoToAction",
           "go_to_paragraph": "#/components/schemas/GoToParagraphAction",
           "go_to_question": "#/components/schemas/GoToQuestionAction",
@@ -3330,6 +3334,88 @@
     ],
     "title": "DeletionRecord",
     "description": "One deletion of student data, as the teacher sees it (TASKS 8.1, 8.6). Never answer content."
+   },
+   "DiagramAction": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "action",
+      "title": "Type",
+      "default": "action"
+     },
+     "action": {
+      "type": "string",
+      "const": "diagram",
+      "title": "Action"
+     },
+     "op": {
+      "type": "string",
+      "enum": [
+       "new",
+       "add_box",
+       "remove_box",
+       "arrow",
+       "read"
+      ],
+      "title": "Op"
+     },
+     "label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Label"
+     },
+     "from": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "From"
+     },
+     "to": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "To"
+     },
+     "via": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Via"
+     }
+    },
+    "type": "object",
+    "required": [
+     "type",
+     "action",
+     "op",
+     "label",
+     "from",
+     "to",
+     "via"
+    ],
+    "title": "DiagramAction",
+    "description": "Voice-built diagrams (TASKS 9.2): labels are the student's own words."
    },
    "Exam": {
     "properties": {
@@ -5362,7 +5448,8 @@
       "type": "string",
       "enum": [
        "text",
-       "formula"
+       "formula",
+       "diagram"
       ],
       "title": "Kind",
       "default": "text"
@@ -5410,7 +5497,8 @@
       "type": "string",
       "enum": [
        "text",
-       "formula"
+       "formula",
+       "diagram"
       ],
       "title": "Kind",
       "default": "text"

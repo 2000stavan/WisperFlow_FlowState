@@ -54,7 +54,22 @@ const DELETE_HI = '(?:हटाओ|हटा\\s+दो|मिटाओ|डिल
 const PARA_HI = '(?:पैराग्राफ|पैरा|अनुच्छेद)';
 const hi = (pattern: string) => new RegExp(`^${pattern}$`, 'u');
 
+const BOX_HI = '(?:बॉक्स|डिब्बा)';
+
 const RULES: Rule[] = [
+  // Diagrams (Phase 9): before the delete rules, so "remove box Sun" is a diagram command
+  [/^(?:add|draw|make|put)\s+(?:a\s+)?box\s+(?:called\s+|named\s+|for\s+|saying\s+)?(.+)$/iu, (m) => act({ action: 'diagram', op: 'add_box', label: m[1]! })],
+  [/^(?:add\s+|draw\s+)?(?:an\s+)?arrow\s+(?:from\s+(.+?)\s+)?to\s+(.+?)(?:\s+(?:labelled|labeled|saying|marked|called)\s+(.+))?$/iu, (m) =>
+    act({ action: 'diagram', op: 'arrow', from: m[1] ?? null, to: m[2]!, via: m[3] ?? null })],
+  [/^(?:remove|delete|erase)\s+(?:the\s+)?box\s+(?:called\s+|named\s+)?(.+)$/iu, (m) => act({ action: 'diagram', op: 'remove_box', label: m[1]! })],
+  [/^(?:new|start\s+a|start\s+(?:a\s+)?new|draw\s+a)\s+diagram$/iu, () => act({ action: 'diagram', op: 'new' })],
+  [/^(?:read|describe)\s+(?:me\s+)?(?:the\s+|my\s+|this\s+)?diagram$/iu, () => act({ action: 'diagram', op: 'read' })],
+  [hi(`${BOX_HI}\\s+(?:जोड़ो|जोडो|बनाओ)\\s+(.+)`), (m) => act({ action: 'diagram', op: 'add_box', label: m[1]! })],
+  [hi(`(.+?)\\s+(?:का|के)\\s+${BOX_HI}\\s+(?:जोड़ो|जोडो|बनाओ)`), (m) => act({ action: 'diagram', op: 'add_box', label: m[1]! })],
+  [hi('(.+?)\\s+से\\s+(.+?)\\s+(?:तक\\s+)?(?:तीर|ऐरो)(?:\\s+(?:बनाओ|जोड़ो|जोडो))?'), (m) =>
+    act({ action: 'diagram', op: 'arrow', from: m[1]!, to: m[2]!, via: null })],
+  [hi('(?:चित्र|आरेख|डायग्राम)\\s+(?:पढ़ो|पढो)'), () => act({ action: 'diagram', op: 'read' })],
+
   // Editing
   [/^(?:replaced?|changed?)\s+(.+?)\s+(?:with|to|by)\s+(.+)$/iu, (m) => act({ action: 'replace', find: m[1]!, replaceWith: m[2]! })],
   [/^(?:delete|remove|erase)\s+paragraph\s+(?:number\s+)?(\S+)$/iu, (m) => numbered(m[1], (n) => ({ action: 'delete', target: { kind: 'paragraph', ref: String(n) } }))],

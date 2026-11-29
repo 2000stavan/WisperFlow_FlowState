@@ -23,15 +23,17 @@ UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
 CSRF_EXEMPT = {"/api/auth/login", "/api/auth/signup", "/api/auth/reset", "/api/candidate/join"}
 
 # What the web app needs: its own scripts plus WebAssembly (onnxruntime-web runs the browser VAD), workers
-# from blob: URLs, inline style attributes (React), KaTeX fonts, audio from /api (and blob: playback).
+# from blob: URLs, inline style attributes (React), KaTeX fonts, audio from /api (and blob: playback), and the
+# Atkinson Hyperlegible / Noto Sans Devanagari fonts from Google Fonts (index.html; without them the page falls
+# back to system fonts, so an offline exam hall still works).
 APP_CSP = "; ".join(
     [
         "default-src 'self'",
         "script-src 'self' 'wasm-unsafe-eval'",
         "worker-src 'self' blob:",
-        "style-src 'self' 'unsafe-inline'",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
         "img-src 'self' data: blob:",
-        "font-src 'self' data:",
+        "font-src 'self' data: https://fonts.gstatic.com",
         "media-src 'self' blob: data:",
         "connect-src 'self' blob: data:",
         "object-src 'none'",
