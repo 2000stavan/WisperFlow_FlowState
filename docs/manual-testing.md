@@ -188,3 +188,23 @@ Notes:
 | 10.11 | New exam → preset "Competitive or entrance exam (DEPwD guidelines, 1 Aug 2025)" on a 2-hour exam | 40 minutes extra; the note says it's for job and professional-course exams and was on hold | ☐ |
 
 Notes:
+
+## 11. Multiple choice, phones, scribe-assist, Braille maths, live words, exam box
+
+| # | Check | Expected | Pass |
+| --- | --- | --- | --- |
+| 11.1 | Paper with a multiple-choice question; in the exam say "answer B", then "change to C" | Options read with the question; "Answer B: …", then "Changed from B to C: …"; the review shows **Verified** | ☐ |
+| 11.2 | Say "उत्तर बी" (Hindi) and "पर्याय सी" (Marathi) | Same | ☐ |
+| 11.3 | "Which questions are unanswered?" | Lists the empty questions | ☐ |
+| 11.4 | On a phone (Chrome, Android): join, Start, press and hold "Hold for a command", say "read my answer", let go | Command runs; no Space needed | ☐ |
+| 11.5 | On the phone: browser menu → Add to home screen; open it | Opens full-screen at the join page | ☐ |
+| 11.6 | Exam with **Scribe-assist mode**: the scribe types a sentence; the student holds the key and says "yes" | Read back; added; review shows "Written by the scribe, confirmed by the student", **Verified** | ☐ |
+| 11.7 | Same, but the scribe types "/yes" | Refused: "Only the student can confirm…" | ☐ |
+| 11.8 | Dictate a long sentence slowly | Grey words appear in the dock while speaking; the final sentence replaces them | ☐ |
+| 11.9 | Dictate a formula; download the BRF; a braille transcriber reads it | Formula in Nemeth Code, correct | ☐ |
+| 11.10 | Say "Akbar" so it's misheard, then "replace Agba with Akbar"; check Students → Voice profile | "Akbar" added | ☐ |
+| 11.11 | Laptop A (exam box, no internet): run an exam, submit, "Download for the school server", note its key ID. Laptop B: Exam box imports → file + key ID | Imported, "Signatures checked", answers shown | ☐ |
+| 11.12 | Edit one answer in the downloaded file, import again | Refused: "not the one the exam box signed" | ☐ |
+| 11.13 | Look over every page in light, dark, high contrast and large text, and at phone width | Readable, nothing cut off, no sideways scrolling | ☐ |
+
+Notes:

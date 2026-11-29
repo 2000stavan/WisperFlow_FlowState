@@ -22,6 +22,7 @@ A running log of what has been built in Lekhak, written so that anyone (includin
 | [13-group-a3-a8-a9-b.md](13-group-a3-a8-a9-b.md) | The rest of group A and group B: Hindi/Marathi feedback, hall HTTPS, clips resent after a drop, joining PINs, clock from Start, offline warnings, word reuse caught, presets, key rotation, CI, batched live view, speech load test |
 | [14-group-c.md](14-group-c.md) | Group C: how many words, read all questions, time per question, microphone check, formula read-back from the LaTeX, subject words, guardian consent, accessible teacher console |
 | [15-demo-polish.md](15-demo-polish.md) | Demo polish: page states and labels, three bugs, limitations, the manual test checklist |
+| [17-remaining-features-and-redesign.md](17-remaining-features-and-redesign.md) | Multiple choice, phones, learning from corrections, scribe-assist, Braille maths, words while speaking, offline exam box, and the redesign |
 | [16-survey-features.md](16-survey-features.md) | Survey features: rewrite a sentence, read flagged words and skim, 2025 competitive-exam preset, feedback after submitting, Your rights page, mock exam and invigilator guide |
 | [11-phase-10-quality.md](11-phase-10-quality.md) | Phase 10: Playwright browser tests, the 100-candidate load test and its two fixes, the kiosk and NVDA runs, the demo script |
 | [12-review-fixes-and-gated-models.md](12-review-fixes-and-gated-models.md) | After Phase 10: fixes from the teammate review, second-voice detection (3.6) and IndicConformer (5.2), with measurements |
@@ -48,7 +49,8 @@ A running log of what has been built in Lekhak, written so that anyone (includin
 | Review fixes; 3.6 and 5.2 | ✅ Done 29 Nov (see file 12) |
 | Audit groups A and B | ✅ Done 29 Nov except B4, B8 (see files 12, 13) |
 | Audit group C | ✅ Done 29 Nov except C9 (see file 14) |
-| Survey S2, S3, S5, S6, S10, S13 | ✅ Done 29 Nov; S1, S7, S11, S12 not started (see file 16) |
+| Survey S2, S3, S5, S6, S10, S13 | ✅ Done 29 Nov (see file 16) |
+| Survey S1, S7, S11, S12; audit B4, B8, C9; redesign | ✅ Done 29 Nov (C9: learning from corrections; models for impaired speech stay research) (see file 17) |
 
 ## Adding an entry
 
