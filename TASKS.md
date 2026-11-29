@@ -261,8 +261,8 @@ Notes from Phase 8:
 
 - [x] **9.1** Practice mode with guided exercises (try each command once, with spoken feedback).
 - [x] **9.2** Voice-built diagrams preview: "add box Sun, arrow to Leaf" → a simple labelled diagram (Mermaid). Changed: stored as Mermaid text, drawn by Lekhak's own SVG view (no Mermaid library).
-- [ ] **9.3** Desktop kiosk app (Electron) that only opens Lekhak and the server. Built (`desktop/kiosk`), rules tested; not run (Electron not downloaded yet).
-- [ ] **9.4** Screen-reader pass with NVDA: labels, live regions, no double speech. Needs a person: checklist in `docs/handoff/live-tests.md`.
+- [x] **9.3** Desktop kiosk app (Electron) that only opens Lekhak and the server. Run in Phase 10 (Electron 45.5): loads Lekhak, blocks other sites and new windows, microphone only.
+- [x] **9.4** Screen-reader pass with NVDA: labels, live regions, no double speech. Done in Phase 10 with NVDA's speech log (silent voice); double speech and chatter found and fixed. A person should still listen once.
 - [ ] **9.5** Live-microphone test on a real laptop (English, Hindi, mixed; quiet and noisy room). Needs a person: protocol in `docs/handoff/live-tests.md`, scoring with `python -m lekhak_api.livetest`.
 
 **Phase check:** ⚠️ Partly passed 29 Nov 2026: 198 tests (API 147, contracts 13, web 35, kiosk 3), ruff and type check clean; built app in the browser: a practice paper walked through its exercises with spoken feedback, skip worked, and a typed `add box Sun` / `arrow to Leaf labelled light` drew the diagram on the exam and review pages and verified. 9.3, 9.4 and 9.5 wait for Electron's download and for a person.
@@ -278,11 +278,20 @@ Notes from Phase 9:
 
 ## Phase 10 — Quality and delivery
 
-- [ ] **10.1** Playwright end-to-end test of the full exam flow (teacher + student, typed input).
-- [ ] **10.2** Load test: 100 simultaneous candidates writing and syncing (k6 or Locust).
+- [x] **10.1** Playwright end-to-end test of the full exam flow (teacher + student, typed input).
+- [x] **10.2** Load test: 100 simultaneous candidates writing and syncing (k6 or Locust). Changed: our own asyncio tool, `python -m lekhak_api.loadtest`.
 - [ ] **10.3** Docker Compose: API + built web app, one command.
   Built early (29 Nov, before Phase 8, as the live link needs it): `Dockerfile` + `docker-compose.yml`. Verified with `docker build` and `docker run` (WSL Docker Engine): health ok, CSP and CSRF cookie on pages, keys mode 600, a typed exam submitted, and after `docker restart` the review still verified from the volume. Not yet run as `docker compose up` (no compose plugin on this machine), nor with the voice models downloaded inside the container (about 1 GB).
-- [ ] **10.4** README and team guide updated; demo script re-checked against the new features.
+- [x] **10.4** README and team guide updated; demo script re-checked against the new features.
+
+**Phase check:** ⚠️ Mostly passed 29 Nov 2026: 200 tests (API 147, contracts 13, web 35, kiosk 3, browser 2); 100 candidates submitted and verified with no errors after two fixes; kiosk and NVDA runs done; `docker compose up` not yet run.
+
+Notes from Phase 10:
+- 10.1: `npm run build -w @lekhak/web && npm run e2e`: a fresh API (temp data, no models, no Sarvam key) and the installed Chrome. The full exam through the UI (sign up, roster, paper, exam, join, type, `/replace`, submit, review **Verified.**, encrypted browser copy, CSP header) and a CSRF refusal. Speech is stubbed so headless Chrome doesn't wait on it.
+- 10.2: `python -m lekhak_api.loadtest URL --candidates 100 --sentences 20 [--pause 5]`. First run: 70 of 100 joins refused (the join limit was per address, and a hall shares one) and SQLite "database is locked" 500s (WAL lock upgrade). Fixed: join limit per seat (10/min) with 600/min per address; `Store.write_lock()` on the busy write paths. After: 100 × 20 burst, 2,800 requests, no errors, 100/100 verified (log median 3.1 s, p95 10.9 s); at dictation pace (a sentence every ~5 s) log median 220 ms, p95 2.0 s, 100/100 verified. Speech recognition under load not measured.
+- 10.3: unchanged since Phase 8 (built and run with `docker build`/`docker run`); `docker compose up` itself still to run.
+- 10.4: `docs/demo-script.md` (the demo, step by step, with fallbacks); README, HANDOVER and the setup guide updated.
+- 9.3 / 9.4 finished here: the kiosk ran (`LEKHAK_SMOKE=1`: loaded, `window.open` refused, navigation away blocked, mic granted, camera refused); NVDA 2025.3.2 portable with a silent voice and its speech log showed double speech (Lekhak's voice plus the status line) and "Saving…/Saved" chatter after every sentence. Fixed with **Speech: Lekhak voice / my screen reader** (live regions follow the choice) and a quiet save pill; re-run showed one announcement per message in screen-reader mode and none in Lekhak-voice mode.
 
 ---
 

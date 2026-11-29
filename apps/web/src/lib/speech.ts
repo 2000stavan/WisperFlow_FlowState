@@ -1,5 +1,6 @@
 import type { Language, SpeechSettings } from '@lekhak/contracts';
 import { api } from './api';
+import { usesScreenReader } from './prefs';
 
 /**
  * Spoken output: Sarvam's Indian-language voices through the server, falling back to
@@ -27,6 +28,8 @@ export function stopSpeaking(): void {
 export async function speak(text: string, language: Language = 'en-IN'): Promise<void> {
   const clean = text.trim();
   if (!clean) return;
+  // The student's screen reader reads the status line instead; speaking too would say everything twice (TASKS 9.4).
+  if (usesScreenReader()) return;
   stopSpeaking();
   try {
     const response = await api.post<Response>('/api/speech', {

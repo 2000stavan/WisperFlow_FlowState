@@ -59,7 +59,8 @@ On the first start the API, by itself:
 ```bash
 npm run typecheck   # 0 errors
 npm run lint:api    # clean
-npm test            # 160 tests pass
+npm test            # 198 tests pass
+npm run build -w @lekhak/web && npm run e2e   # 2 browser tests (uses your installed Chrome)
 ```
 
 Then open http://localhost:5173/teacher, sign up a teacher (any email ending in `.test` is fine for local use), add a student, a paper and an exam, open it, and join from another browser window at /join with the code and roll number.

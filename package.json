@@ -13,11 +13,13 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm test --workspaces --if-present && npm run test:kiosk && npm run test:api",
     "test:kiosk": "node --test desktop/kiosk/test/policy.test.cjs",
+    "e2e": "playwright test",
     "test:api": "uv --directory apps/api run pytest -q",
     "lint:api": "uv --directory apps/api run ruff check . && uv --directory apps/api run ruff format --check .",
     "gen:api": "uv --directory apps/api run python -c \"import json; from lekhak_api.config import Settings; from lekhak_api.main import create_app; print(json.dumps(create_app(Settings(_env_file=None)).openapi(), indent=1))\" > apps/web/src/lib/openapi.json && npx -w @lekhak/web openapi-typescript src/lib/openapi.json -o src/lib/api-types.ts"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@types/node": "^22.9.0",
     "concurrently": "^9.1.0",
     "tsx": "^4.19.2",

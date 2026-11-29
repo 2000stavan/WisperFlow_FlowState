@@ -64,6 +64,7 @@ async def append(store: Store, session_id: str, entry: LogEntry, *, deadline: st
         return AppendResult(ok=False, status=400, error=problem)
 
     async with _locks[session_id]:
+        await store.write_lock()
         existing = await store.record_at(session_id, entry.seq)
         if existing and existing.entry_hash == entry.entry_hash:  # a retry after a lost response
             receipt = WitnessReceipt(

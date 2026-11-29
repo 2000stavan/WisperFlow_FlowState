@@ -5,7 +5,7 @@ import { AnswerView, Brand, CommandIcon, Formula, MicIcon, SpeakerIcon, formatDu
 import { ExamController, type InputState } from '../exam/controller';
 import { currentQuestion } from '../exam/model';
 import { exercisesFor } from '../exam/practice';
-import { DisplayControls } from '../lib/prefs';
+import { DisplayControls, useScreenReader } from '../lib/prefs';
 import { VoiceSetupScreen } from './VoiceSetup';
 
 const COMMAND_KEYS = new Set(['Space', 'F13']);
@@ -36,6 +36,12 @@ export function ExamPage() {
 
 function ExamView({ controller }: { controller: ExamController }) {
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
+  const reader = useScreenReader();
+  const examTitle = state.session?.exam.title;
+  useEffect(() => {
+    // A screen reader announces the page title on arrival; "Lekhak" alone said nothing about the exam.
+    if (examTitle) document.title = `${examTitle} · Exam · Lekhak`;
+  }, [examTitle]);
   const navigate = useNavigate();
   const [typed, setTyped] = useState('');
   const [showTyping, setShowTyping] = useState(false);
@@ -98,6 +104,9 @@ function ExamView({ controller }: { controller: ExamController }) {
   }
 
   const rules = session.exam.rules;
+  // Lekhak's own voice says every message; with "my screen reader" chosen, the status line is announced instead,
+  // never both (found with NVDA, TASKS 9.4).
+  const live = reader ? 'polite' : 'off';
   const question = currentQuestion(editor.doc, session.paper);
   const answer = editor.doc.answers.find((a) => a.number === question.number)!;
   const submitted = state.phase === 'submitted';
@@ -137,7 +146,8 @@ function ExamView({ controller }: { controller: ExamController }) {
           </div>
         </div>
         <div className="row">
-          <span className={`pill ${state.saveState === 'offline' ? 'pill-bad' : pending ? 'pill-warn' : 'pill-ok'}`} role="status">
+          {/* Only trouble is announced: "Saving…" / "Saved" after every sentence was constant chatter in NVDA. */}
+          <span className={`pill ${state.saveState === 'offline' ? 'pill-bad' : pending ? 'pill-warn' : 'pill-ok'}`} role={state.saveState === 'offline' ? 'status' : undefined}>
             <span className="dot" />
             {state.saveState === 'offline' ? 'Offline: saved on this device' : pending ? `Saving ${pending}…` : 'Saved to server'}
           </span>
@@ -194,7 +204,7 @@ function ExamView({ controller }: { controller: ExamController }) {
           <h1 className="question-text" id="question-title" lang={question.lang}>
             {question.text}
           </h1>
-          <section className="answer" aria-label="Your answer" aria-live="polite">
+          <section className="answer" aria-label="Your answer" aria-live={live}>
             <AnswerView answer={answer} lang={question.lang} decorate={decorate} />
           </section>
           {state.unsure.length > 0 && (
@@ -217,7 +227,7 @@ function ExamView({ controller }: { controller: ExamController }) {
           </div>
           <div style={{ minWidth: 0 }}>
             <div className="dock-status">{submitted ? 'Submitted' : STATUS[status]}</div>
-            <p className="dock-message" role="status" aria-live="polite">
+            <p className="dock-message" role={reader ? 'status' : undefined} aria-live={live}>
               {state.message}
             </p>
             {state.heard && <p className="dock-heard">{state.heard}</p>}

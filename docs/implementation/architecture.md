@@ -1,4 +1,4 @@
-# Architecture (as of Phase 9, 29 Nov 2026)
+# Architecture (as of Phase 10, 29 Nov 2026)
 
 ## What the product is
 
@@ -25,6 +25,7 @@ Monorepo with npm workspaces. `npm run dev` runs the API on `:8787` and Vite on 
 | `schemas.py` | Pydantic versions of every contract, camelCase aliases |
 | `security.py` | AES-256-GCM (with a session's or student's data key, or legacy raw key), scrypt passwords, tokens stored as SHA-256, join codes |
 | `middleware.py` | Security headers (CSP, nosniff, frame denial, referrer, COOP, Permissions-Policy, HSTS over HTTPS) and the double-submit CSRF check |
+| `loadtest.py` | `python -m lekhak_api.loadtest`: the 100-candidate load test (Phase 10) |
 | `livetest.py` | `python -m lekhak_api.livetest export.zip reference.txt`: live-mic word error rate and voice flags (Phase 9.5) |
 | `keys.py`, `admin.py` | Command line: `python -m lekhak_api.keys status / rotate / rewrap`, `python -m lekhak_api.admin reset-link` |
 | `deps.py` | App state, auth dependencies, `ApiError`, rate limits, cookie names |
@@ -79,7 +80,7 @@ Errors are always `{ "error": "..." }`. Validation errors are 400 with `field: m
 
 `teachers`, `auth_tokens`, `students` (unique roll number per teacher via `roll_number_key`), `papers`, `paper_imports`, `rule_profiles`, `exams` (holds `paper_snapshot`, a copy of the paper at creation, and `rubric`), `exam_sessions` (with `sealed`: the signed submission; `paused_at`, `timer_log`, `submitted_by`, `marks`), `announcements`, `log_entries` (primary key `session_id + seq`), `audio_clips` (with `deleted_at` after retention), `deletion_log` (what was deleted, when, why: no content), `transcripts` (what the server heard: kind, audio fingerprint, encrypted text, source transcript for formulas, clip seconds, voice similarity, spoof score, the engine that heard it, and the local engine's encrypted second opinion). Students also hold voice consent (answer, time, wording version), an encrypted voiceprint, and speech settings (`tts_pace`, `tts_speaker`, `verbosity`). Sessions and students each hold a wrapped `data_key`; exams hold `audio_retention_days` and `closed_at`.
 
-SQLite by default; Postgres via `DATABASE_URL` (migration verified on Postgres 18.3).
+SQLite by default; Postgres via `DATABASE_URL` (migration verified on Postgres 18.3). On SQLite the busy write paths (witness, autosave, join, transcripts, submit) call `Store.write_lock()`, so concurrent writers wait for the lock instead of failing (found by the load test).
 
 ## Integrity design
 
@@ -143,6 +144,8 @@ Accounts; roster with roll number, language, access needs and voice profile; pap
 | Command | What |
 | --- | --- |
 | `npm test` | 198 tests: API pytest 147, contracts 13, web 35, kiosk 3 |
+| `npm run e2e` | Playwright, 2 browser tests of the full exam in the installed Chrome (build the web app first) |
+| `python -m lekhak_api.loadtest URL` | N candidates join, write, sync and submit at once; latency per request type |
 | `npm run typecheck` | TypeScript including `api-compat.ts` |
 | `npm run lint:api` | ruff |
 | `npm run gen:api` | Regenerate web types from OpenAPI |
