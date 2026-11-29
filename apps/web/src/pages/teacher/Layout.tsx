@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { NavLink, Navigate, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import type { Teacher } from '@lekhak/contracts';
+import { BoxIcon, ExamIcon, GuideIcon, HomeIcon, PaperIcon, UsersIcon } from '../../components/icons';
 import { Brand } from '../../components/ui';
 import { ApiError, api, errorMessage } from '../../lib/api';
 import { DisplayControls } from '../../lib/prefs';
@@ -107,31 +108,56 @@ export function TeacherLayout() {
       <a className="skip-link" href="#content">
         Skip to main content
       </a>
-      <aside className="sidebar">
-        <Brand to="/teacher" />
+      <aside className="sidebar no-print">
+        <div className="sidebar-head">
+          <Brand to="/teacher" />
+          <button className="btn btn-sm btn-ghost mobile-only" onClick={() => void signOut()}>
+            Sign out
+          </button>
+        </div>
         <nav className="nav" aria-label="Teacher">
+          <span className="nav-label" aria-hidden="true">
+            Teach
+          </span>
           <NavLink to="/teacher" end>
-            Overview
+            <HomeIcon /> Overview
           </NavLink>
-          <NavLink to="/teacher/exams">Exams</NavLink>
-          <NavLink to="/teacher/papers">Question papers</NavLink>
-          <NavLink to="/teacher/students">Students</NavLink>
-          <NavLink to="/teacher/box-imports">Exam box imports</NavLink>
-          <NavLink to="/teacher/guide">Invigilator guide</NavLink>
+          <NavLink to="/teacher/exams">
+            <ExamIcon /> Exams
+          </NavLink>
+          <NavLink to="/teacher/papers">
+            <PaperIcon /> Question papers
+          </NavLink>
+          <NavLink to="/teacher/students">
+            <UsersIcon /> Students
+          </NavLink>
+          <span className="nav-label" aria-hidden="true">
+            Exam day
+          </span>
+          <NavLink to="/teacher/guide">
+            <GuideIcon /> Invigilator guide
+          </NavLink>
+          <NavLink to="/teacher/box-imports">
+            <BoxIcon /> Exam box imports
+          </NavLink>
         </nav>
         <div className="sidebar-foot stack-sm">
-          <span>
-            <strong>{teacher.name}</strong>
-            {teacher.school && <br />}
-            {teacher.school}
-          </span>
+          <div className="row" style={{ flexWrap: 'nowrap' }}>
+            <span className="avatar" aria-hidden="true">
+              {teacher.name.trim().charAt(0).toUpperCase()}
+            </span>
+            <span style={{ minWidth: 0 }}>
+              <strong style={{ color: 'var(--ink)', display: 'block' }}>{teacher.name}</strong>
+              {teacher.school}
+            </span>
+          </div>
           <button className="btn btn-sm" onClick={() => void signOut()}>
             Sign out
           </button>
         </div>
       </aside>
       <div id="content" ref={content} tabIndex={-1}>
-        <div className="spread no-print" style={{ padding: '16px 40px 0', justifyContent: 'flex-end' }}>
+        <div className="topbar no-print">
           <DisplayControls />
         </div>
         <Outlet context={teacher} />

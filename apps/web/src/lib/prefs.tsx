@@ -61,7 +61,7 @@ export function DisplayControls() {
 
   const nextTheme: Record<Theme, Theme> = { system: 'light', light: 'dark', dark: 'system' };
   return (
-    <div className="row" role="group" aria-label="Display settings">
+    <div className="row display-controls" role="group" aria-label="Display settings">
       <button className="btn btn-sm" aria-pressed={prefs.large} onClick={() => setPrefs({ ...prefs, large: !prefs.large })}>
         A<span aria-hidden="true">+</span>
         <span className="sr-only">Larger text</span>

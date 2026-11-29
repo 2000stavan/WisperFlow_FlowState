@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import type { DeletionRecord, Exam, Paper, Student } from '@lekhak/contracts';
+import { ClockIcon, ExamIcon, PaperIcon, UsersIcon } from '../../components/icons';
 import { DeletionLog } from '../../components/Privacy';
 import { useLoad, useTeacher } from './Layout';
 import { ExamStatusPill } from './Exams';
@@ -30,23 +31,19 @@ export function Dashboard() {
         </Link>
       </header>
 
-      <section className="stats">
-        <div className="card stat">
-          <b>{open.length}</b>
-          <span>Exams open now</span>
-        </div>
-        <div className="card stat">
-          <b>{exams.data?.reduce((n, e) => n + e.candidates, 0) ?? '—'}</b>
-          <span>Candidates so far</span>
-        </div>
-        <div className="card stat">
-          <b>{papers.data?.length ?? '—'}</b>
-          <span>Question papers</span>
-        </div>
-        <div className="card stat">
-          <b>{students.data?.length ?? '—'}</b>
-          <span>Students</span>
-        </div>
+      <section className="stats" aria-label="At a glance">
+        {[
+          { label: 'Exams open now', value: exams.data ? open.length : null, icon: <ClockIcon /> },
+          { label: 'Candidates so far', value: exams.data?.reduce((n, e) => n + e.candidates, 0) ?? null, icon: <ExamIcon /> },
+          { label: 'Question papers', value: papers.data?.length ?? null, icon: <PaperIcon /> },
+          { label: 'Students', value: students.data?.length ?? null, icon: <UsersIcon /> },
+        ].map((s) => (
+          <div className="card stat" key={s.label}>
+            {s.icon}
+            {s.value === null ? <span className="skeleton" style={{ width: 56, height: 40 }} aria-hidden="true" /> : <b>{s.value}</b>}
+            <span>{s.label}</span>
+          </div>
+        ))}
       </section>
 
       {[exams, papers, students].some((l) => l.error) && (
