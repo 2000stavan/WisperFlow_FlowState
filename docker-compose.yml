@@ -9,7 +9,7 @@ services:
     build:
       context: .
       args:
-        LEKHAK_ML: "1"   # "0" for a small image without the voice models
+        LEKHAK_ML: "${LEKHAK_ML:-1}"   # LEKHAK_ML=0 for a small image without the voice models
     image: lekhak:latest
     ports:
       - "8787:8787"

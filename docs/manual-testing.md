@@ -1,0 +1,171 @@
+# Manual test checklist
+
+Things only a person with a real microphone (and NVDA) can check. Automated tests cover typed input and fake speech recognition; **nothing below has been run with a real microphone** unless a row says so.
+
+Mark each box, write what happened under **Notes**, and open one issue per failure: steps, what you expected, what happened, browser.
+
+## 0. Set-up (about 20 minutes, once)
+
+1. Put the Sarvam key in `apps/api/.env` (copy `apps/api/.env.example`). Never commit it.
+2. Install everything, including the voice-model libraries (several GB on disk):
+
+   ```bash
+   npm run setup
+   ```
+
+3. Build and start **the built app** (use this for all tests, because the dev server can reload the page by itself):
+
+   ```bash
+   npm run build -w @lekhak/web
+   ```
+
+   ```bash
+   uv --directory apps/api run uvicorn lekhak_api.main:app --host 127.0.0.1 --port 8787
+   ```
+
+4. On first start the server downloads model weights into `apps/api/data/models`: voice checks about 90 MB, Whisper `small` about 490 MB, command matcher about 470 MB. Wait until `http://localhost:8787/api/health` shows them as ready. (Set `ML_MODELS=` in `.env` to skip them; then skip test 5.)
+5. Use Chrome or Edge, a headset or the laptop microphone, and speakers.
+6. As teacher at `http://localhost:8787/teacher`, create:
+   - an English paper with 2 or more questions and some **Subject vocabulary** (typed, or filled by AI on save);
+   - a paper with one **Hindi** and one **Marathi** question;
+   - an open exam for each, with **Practice run off**;
+   - a **new student (new roll number) for each run**. The microphone check and subject words show only once per exam on a device.
+
+## 1. Microphone check (C4)
+
+Shown to a student with no voiceprint, when speech recognition is on. Answer **No thanks** to the voice check to reach it.
+
+| # | Do | Expect | Pass |
+| --- | --- | --- | --- |
+| 1.1 | Press Enter, say your name and roll number until the beep | Level meter moves; "I can hear you clearly"; Enter goes on | ☐ |
+| 1.2 | New student: mute the microphone, run the check | "I couldn't hear you…"; **Try again** and **Continue anyway** work by keyboard | ☐ |
+| 1.3 | Block the microphone (icon next to the address), run the check | Says the browser blocked it and how to allow it | ☐ |
+| 1.4 | Unplug or disable every microphone | Says no microphone was found | ☐ |
+| 1.5 | Do 1.1 with the screen off | Every step is spoken; Enter and Tab are enough | ☐ |
+
+Notes:
+
+## 2. Subject words (C6)
+
+Follows a successful microphone check (or voiceprint). Needs subject vocabulary on the paper.
+
+| # | Do | Expect | Pass |
+| --- | --- | --- | --- |
+| 2.1 | Press Enter; say each word after the beep | Up to 10 words, each said once, next one starts by itself | ☐ |
+| 2.2 | Say one word clearly wrong on purpose | "heard as …, added to your voice profile"; the teacher's Students page shows the word | ☐ |
+| 2.3 | Press Skip part way | Goes straight to the exam | ☐ |
+| 2.4 | Finish, then check the answer | None of the practice words is in the answer; no recording of them on the review page | ☐ |
+
+Notes:
+
+## 3. Network drops while speaking (A9)
+
+Use the built app (set-up step 3). **Do not reload the exam page** during this test: waiting recordings are held in the open page only.
+
+| # | Do | Expect | Pass |
+| --- | --- | --- | --- |
+| 3.1 | Press Start, say one sentence, then stop the server (Ctrl+C) | | ☐ |
+| 3.2 | Say two more sentences | Spoken "No connection…"; pill "2 recordings waiting for the network"; "Offline: saved on this device" | ☐ |
+| 3.3 | While offline, hold Space and say "delete that" | Nothing is deleted | ☐ |
+| 3.4 | Start the server again, wait up to 30 s | Both sentences appear in order; "The connection is back"; the late command is announced, not run | ☐ |
+| 3.5 | Watch the teacher's live view during 3.1 to 3.4 | "offline" appears, then clears; "not synced" appears only while something is really waiting | ☐ |
+| 3.6 | Submit and open the review | Verified; each sentence plays | ☐ |
+| 3.7 | On a second laptop (test 7), turn Wi-Fi off instead of stopping the server | Same as 3.2 to 3.4 | ☐ |
+
+Notes:
+
+## 4. Hindi and Marathi spoken feedback (A3)
+
+Use the Hindi/Marathi paper. A listener who speaks the language should judge each message. Feedback from editing ("Replaced…", positions) is still English by design.
+
+| # | Do (hold Space for commands) | Expect | Pass |
+| --- | --- | --- | --- |
+| 4.1 | Press Start on the Hindi question | Paper overview and "exam started" in Hindi, natural voice | ☐ |
+| 4.2 | Dictate 2 sentences; say "कितने शब्द हुए" | Correct text; word count spoken | ☐ |
+| 4.3 | "सारे प्रश्न पढ़ो", then "फिर से बोलो" | Whole paper read; last message repeated | ☐ |
+| 4.4 | "सबमिट करो", then "नहीं" | Asks in Hindi; cancels | ☐ |
+| 4.5 | Teacher pauses, resumes, adds 5 minutes | Each announced in Hindi | ☐ |
+| 4.6 | Marathi question: "किती शब्द झाले", "सगळे प्रश्न वाचा", "पुन्हा सांगा" | Same as above, in Marathi | ☐ |
+| 4.7 | "शेवटचे वाक्य पुसा", "पुढचा प्रश्न", "सबमिट करा", "होय" | Each runs first time | ☐ |
+
+Notes (write down any wording a native speaker would change):
+
+## 5. Unsure-word tone (A1, needs the voice models)
+
+English question. `/api/health` must show `whisper` ready.
+
+| # | Do | Expect | Pass |
+| --- | --- | --- | --- |
+| 5.1 | Dictate sentences with unusual names ("Siraj ud-Daulah met Clive at Plassey") | A few seconds later: a soft falling tone, "N words to check: …", words underlined | ☐ |
+| 5.2 | Dictate a plain, easy sentence | No tone | ☐ |
+| 5.3 | Hold Space, "check words"; then "replace X with Y" | Words listed; replacement removes the underline | ☐ |
+| 5.4 | Say "be brief", repeat 5.1 | Tone still plays, no long sentence | ☐ |
+| 5.5 | Judge: can you tell this tone from the "saved" and "error" tones? | Yes | ☐ |
+
+Notes:
+
+## 6. Live microphone and speaker into microphone (D1)
+
+Follow [handoff/live-tests.md](handoff/live-tests.md): 10 clips in a quiet room, again in a noisy room, then text-to-speech played through a speaker. Teacher: Students → **Export data**, then score:
+
+```bash
+cd apps/api
+uv run python -m lekhak_api.livetest path/to/export.zip path/to/reference.txt
+```
+
+| # | Check | Pass |
+| --- | --- | --- |
+| 6.1 | Quiet run scored and recorded in the table in `live-tests.md` | ☐ |
+| 6.2 | Noisy run scored and recorded | ☐ |
+| 6.3 | Speaker playback: note whether the review marks it "possible recording" or "check voice" | ☐ |
+| 6.4 | No words cut off; fan or typing never starts a clip | ☐ |
+| 6.5 | A second person talks during one sentence: is it flagged? ("second voice" needs `HF_TOKEN`) | ☐ |
+
+Notes:
+
+## 7. HTTPS on a second laptop
+
+Follow [hall-https.md](hall-https.md). Installing the hall certificate changes which certificates that laptop trusts: remove it afterwards.
+
+| # | Do | Expect | Pass |
+| --- | --- | --- | --- |
+| 7.1 | Open `https://<server-address>` on the second laptop | No certificate warning | ☐ |
+| 7.2 | Join and press Start | Microphone prompt; dictation works | ☐ |
+| 7.3 | Open `http://<server-address>` | Redirects to https | ☐ |
+| 7.4 | Run a whole exam from that laptop while watching the live view | Live updates, announcement spoken, submit verified | ☐ |
+
+Notes:
+
+## 8. NVDA run of the student exam
+
+Start NVDA, set **Speech: my screen reader** (top of the page), screen off, keyboard and voice only.
+
+| # | Do | Expect | Pass |
+| --- | --- | --- | --- |
+| 8.1 | Join page | Page title, each field and hint read; a wrong roll number is announced | ☐ |
+| 8.2 | Voice check, microphone check, subject words | Every step reachable; nothing said twice | ☐ |
+| 8.3 | Exam page | Title, question, time and "Question 1, 2 sentences" buttons read | ☐ |
+| 8.4 | Hold Space to give a command with NVDA running | Command is heard. If NVDA takes the key, switch to focus mode (NVDA+Space) or use an F13 button, and note it | ☐ |
+| 8.5 | Activate buttons | **Enter** works. Space is the command key on this page, so it does not press buttons | ☐ |
+| 8.6 | Dictate, replace, undo, submit, yes | Each result announced once | ☐ |
+| 8.7 | Teacher console: change pages, live view alerts | New heading read on each page; alerts spoken | ☐ |
+
+An automated walk-through for lining up NVDA's speech log:
+
+```powershell
+$env:NVDA_WALKTHROUGH='1'; $env:PW_HEADED='1'; npx playwright test e2e/nvda.spec.ts
+```
+
+Notes:
+
+## 9. Quick pass over the rest
+
+| # | Check | Pass |
+| --- | --- | --- |
+| 9.1 | Scan a printed question paper (PDF or photo) and save it | ☐ |
+| 9.2 | Dictate a formula, hear the read-back, say yes | ☐ |
+| 9.3 | Build a diagram by voice ("add box Sun", "arrow to Leaf") | ☐ |
+| 9.4 | Print an answer sheet; scan its QR code with a phone (the phone must be able to reach the server address) | ☐ |
+| 9.5 | "Suggest marks with AI", change a mark, save | ☐ |
+| 9.6 | Reload the exam page mid-exam: "Welcome back" says where you are and the time left | ☐ |
+| 9.7 | Study mode: dictate, tidy with AI, read aloud, download | ☐ |
