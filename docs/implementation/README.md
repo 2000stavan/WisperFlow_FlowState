@@ -36,9 +36,9 @@ A running log of what has been built in Lekhak, written so that anyone (includin
 | 0. Python project setup | ✅ Done |
 | 1. FastAPI parity | ✅ Done |
 | 2. Server-attested transcription | ✅ Done |
-| 3. ML models (VAD, noise, voiceprint, diarization, anti-spoofing) | ⚠️ Mostly done: 3.3 failed its A/B, 3.6 needs a token, 3.7 needs a mic test |
+| 3. ML models (VAD, noise, voiceprint, diarization, anti-spoofing) | ⚠️ Mostly done: 3.3 failed its A/B (off), 3.6 built 29 Nov (file 12), 3.7 needs a mic test |
 | 4. Cursor-based voice editing | ✅ Done (no live-mic test of spoken commands yet) |
-| 5. Local Whisper, offline mode, multilingual commands | ✅ Done except 5.2 (IndicConformer needs an HF token) |
+| 5. Local Whisper, offline mode, multilingual commands | ✅ Done; 5.2 (IndicConformer) built 29 Nov (file 12) |
 | 6. Signed receipts and QR verification | ✅ Done (QR decoded from the page, not yet scanned with a phone camera) |
 | 7. Invigilator and teacher tools | ✅ Done (sheets exported as HTML, not PDF; AI marks under-mark) |
 | 8. Privacy and security hardening | ✅ Done (signing key not rotated; no local copy on plain http) |

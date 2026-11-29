@@ -278,6 +278,8 @@ export const CandidateSession = z.object({
   /** AES-256 key (base64url) for the copy the browser keeps in IndexedDB (TASKS 8.3). Derived from the
    *  session's data key on the server; the browser holds it only in memory and sessionStorage. */
   localKey: z.string(),
+  /** When the exam time started (Start pressed, or the first change); null before. The questions show only after it. */
+  clockStartedAt: z.string().nullable().default(null),
 });
 export type CandidateSession = z.infer<typeof CandidateSession>;
 

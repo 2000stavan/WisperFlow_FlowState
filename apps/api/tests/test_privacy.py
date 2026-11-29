@@ -304,6 +304,21 @@ async def test_changes_need_the_csrf_token_when_signed_in(new_client):
         assert again.status_code == 200
 
 
+async def test_an_odd_cookie_does_not_switch_off_the_csrf_check(app, new_client):
+    """Review fix: a cookie header with one malformed cookie made the check see "no sign-in" and skip itself,
+    while the routes still found the teacher's sign-in (the two used different cookie parsers)."""
+    import httpx
+
+    async with new_client() as teacher:
+        await signup(teacher)
+        sign_in = teacher.cookies.get("lekhak_teacher")
+    body = {"name": "Ravi", "rollNumber": "13", "language": "en-IN"}
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as raw:
+        for header in (f'bad"name=1; lekhak_teacher={sign_in}', f"x y=1; lekhak_teacher={sign_in}"):
+            forged = await raw.post("/api/teacher/students", json=body, headers={"cookie": header})
+            assert forged.status_code == 403, header
+
+
 async def test_requests_without_a_sign_in_need_no_token(client):
     r = await client.post("/api/verify-seal", json={})
     assert r.status_code != 403  # public check: no cookies, no authority to forge

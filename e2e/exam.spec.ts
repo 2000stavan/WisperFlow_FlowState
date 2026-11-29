@@ -64,7 +64,13 @@ test('teacher sets up an exam, a student writes and submits, the review verifies
   await fields.nth(1).fill('12');
   await student.getByRole('button', { name: 'Join exam' }).click();
   await expect(student).toHaveURL(/\/exam$/);
+  // The paper stays hidden until the exam time starts (review fix): no reading before the clock runs.
+  const title = student.locator('#question-title');
+  await expect(title).toContainText('The questions appear when you press Start');
+  await expect(student.getByRole('button', { name: /^Question 1,/ })).toBeDisabled();
   await student.getByRole('button', { name: 'Keyboard' }).click();
+  await expect(title).not.toContainText('The questions appear');
+  await expect(student.getByRole('button', { name: /^Question 1,/ })).toBeEnabled();
   const box = student.getByPlaceholder('Type a sentence, or /replace Akbar with Aurangzeb');
 
   await box.fill('The later Mughal rulers were weak.');

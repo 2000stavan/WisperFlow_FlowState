@@ -17,7 +17,7 @@
 - Pasting a whole verify link into `/verify` failed; both the link and the code work.
 
 ## Left as limitations
-B4 (streaming recognition) and B8 (formula and table boxes in step with the answer sheet) were not started: large changes to the attested path a day before the deadline. C9 is future research.
+B4 (streaming recognition) and B8 (an offline exam-box server for halls with no internet that syncs results to the school's server later) were not started: large changes to the attested path a day before the deadline. C9 is future research.
 
 ## Checked
 API 175, contracts 14, web 49, kiosk 3, Playwright 3 (NVDA spec skipped). All screens reachable without a microphone were walked in Chrome. `npm run dev` served the app from a fresh clone with the voice models off. `LEKHAK_ML=0 docker compose up --build` from that clone gave a healthy 534 MB container that served the app and created a teacher account; The default image with the voice-model libraries (3.02 GB) was then built, and with the local weights mounted and downloads off, VAD, voiceprint, anti-spoofing, Whisper and command matching all reported ready, both in the container and outside it. No speech was run through them.
