@@ -57,6 +57,9 @@
 | 29 Nov 2026 | No local copy on plain-http pages rather than an unencrypted one | Browsers have no Web Crypto there; the server holds every witnessed entry anyway |
 | 29 Nov 2026 | Docker before the rest of Phases 8–10 | The live link and Docker template are hackathon deliverables (team decision) |
 | 29 Nov 2026 | CPU-only PyTorch on Linux via a uv index; DeepFilterNet in its own group | The default Linux wheel pulls several GB of CUDA; DeepFilterNet has no Windows wheel and is off by default |
+| 29 Nov 2026 | Diagrams stored as Mermaid text but drawn by a small SVG view | The Mermaid library is a large bundle for a few boxes and arrows; the text stays portable |
+| 29 Nov 2026 | Diagram labels attested like voice edits; only the editor's exact Mermaid shape accepted | A diagram must not become a way to put unspoken words in an answer |
+| 29 Nov 2026 | Kiosk outside the npm workspaces | The normal install shouldn't download Electron (about 100 MB) for everyone |
 
 ## Still to decide
 
@@ -102,6 +105,8 @@
 - **Copy SQLite with its backup API.** In WAL mode a plain file copy can miss the newest rows (the copy looked empty).
 - **Docker layers keep caches.** The uv download cache doubled the image (4.6 GB → 2.6 GB with `UV_NO_CACHE=1`).
 - **Keep the old key before writing the new one.** Rotation saves the retired key first, so a crash at any step leaves everything readable.
+- **Read the whole console after adding a CSP.** A filtered check passed while the page's own Google Fonts were blocked; it showed up in the next phase.
+- **Test the instructions against the parser.** Every spoken practice instruction has an example the tests feed to the real command parser.
 
 ## Rules we follow
 

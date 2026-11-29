@@ -20,7 +20,7 @@ def seal_submission(
     """Signs who submitted what, when: hashes and counts only, so the seal can be printed and shown to anyone."""
     assert session.submitted_at is not None
     words = [
-        sum(len(s.text.split()) for p in a.paragraphs for s in p.sentences if s.kind != "formula")
+        sum(len(s.text.split()) for p in a.paragraphs for s in p.sentences if s.kind == "text")
         for a in document.answers
     ]
     seal, signature, payload = signer.seal(

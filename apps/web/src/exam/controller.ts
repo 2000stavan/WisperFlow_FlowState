@@ -47,6 +47,7 @@ import {
 } from './model';
 import { emphasise } from './emphasis';
 import { HELP_TEXT, parseCommand } from './parser';
+import { advance, exercisesFor, instruction, practiceCommand, skip, startPractice, type Exercise, type PracticeEvent, type PracticeState } from './practice';
 
 export type InputState = 'off' | 'listening' | 'command' | 'processing';
 
@@ -79,6 +80,8 @@ export interface ExamView {
   paused: boolean;
   /** The latest announcement from the invigilator, shown until the next one (TASKS 7.2). */
   announcement: string | null;
+  /** Guided exercises on a practice paper (TASKS 9.1); null in a real exam. */
+  practice: PracticeState | null;
 }
 
 interface LocalCopy {
@@ -122,7 +125,9 @@ export class ExamController {
     offlineRecognition: false,
     paused: false,
     announcement: null,
+    practice: null,
   };
+  private exercises: Exercise[] = [];
   private readonly listeners = new Set<() => void>();
   private history: EditorState[] = [];
   private log?: IntegrityLog;
@@ -202,6 +207,10 @@ export class ExamController {
     }
 
     this.log = new IntegrityLog(session.sessionId, send, this.syncLog, items);
+    if (session.exam.rules.practice) {
+      this.exercises = exercisesFor(session.exam.rules);
+      this.set({ practice: this.loadPractice(session.sessionId) });
+    }
     setVoice(session.speech ?? DEFAULT_SPEECH);
     const submitted = Boolean(session.submittedAt);
     this.set({
@@ -378,11 +387,13 @@ export class ExamController {
     this.set({ input: 'listening' });
     earcon('start');
     const q = currentQuestion(editor.doc, session.paper);
-    const intro = session.exam.rules.practice
-      ? `This is a practice paper. Speak your answer, and hold the space bar to give a command. ${HELP_TEXT} `
+    const practice = this.state.practice;
+    const intro = practice
+      ? 'This is a practice paper. Lekhak will talk you through each command once. To move on, hold the space bar and say skip; to hear the exercise again, say what should I do. '
       : 'Exam started. Hold the space bar to give a command, or say help while holding it. ';
     await this.say(intro);
     await this.say(questionIntro(q), q.lang);
+    if (practice) await this.say(instruction(practice, this.exercises));
   }
 
   pause(): void {
@@ -457,7 +468,7 @@ export class ExamController {
     }
     const editor = this.state.editor;
     if (!opinion.ready || !opinion.words.length || !editor) return;
-    const sentences = editor.doc.answers.flatMap((a) => a.paragraphs.flatMap((p) => p.sentences)).filter((s) => sentenceIds.includes(s.id) && s.kind !== 'formula');
+    const sentences = editor.doc.answers.flatMap((a) => a.paragraphs.flatMap((p) => p.sentences)).filter((s) => sentenceIds.includes(s.id) && s.kind === 'text');
     const found: UnsureWord[] = [];
     for (const word of opinion.words) {
       const at = new RegExp(`(^|[^\p{L}\p{M}\p{N}])${escapeRegExp(word)}($|[^\p{L}\p{M}\p{N}])`, 'iu');
@@ -501,6 +512,62 @@ export class ExamController {
     const verbosity = this.speech.verbosity;
     if (verbosity === 'detailed') await this.say(`Written: ${emphasise(text)}. ${landmark(next)}`, currentQuestion(next.doc, this.state.session!.paper).lang);
     else if (middle && verbosity === 'normal') await this.say(landmark(next));
+    await this.practiceStep({ kind: 'dictated' });
+  }
+
+  // ── Practice exercises (TASKS 9.1) ─────────────────────
+
+  private loadPractice(sessionId: string): PracticeState {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(`lekhak:practice:${sessionId}`) ?? 'null') as PracticeState | null;
+      if (saved && Number.isInteger(saved.index)) return saved;
+    } catch {
+      // storage blocked or corrupt: start again
+    }
+    return startPractice();
+  }
+
+  private savePractice(state: PracticeState): void {
+    this.set({ practice: state });
+    try {
+      sessionStorage.setItem(`lekhak:practice:${this.state.session!.sessionId}`, JSON.stringify(state));
+    } catch {
+      // not kept across a reload; the exercises still work
+    }
+  }
+
+  /** Something happened: if it was the exercise in hand, say well done and what to try next. */
+  private async practiceStep(event: PracticeEvent): Promise<void> {
+    const practice = this.state.practice;
+    if (!practice) return;
+    const step = advance(practice, this.exercises, event);
+    if (!step.say) return;
+    this.savePractice(step.state);
+    earcon('saved');
+    await this.say(step.say);
+  }
+
+  /** "Skip" and "what should I do" on a practice paper; true when handled. */
+  private async practiceWords(text: string): Promise<boolean> {
+    const practice = this.state.practice;
+    const word = practice ? practiceCommand(text) : null;
+    if (!practice || !word) return false;
+    if (word === 'repeat') {
+      await this.say(instruction(practice, this.exercises));
+      return true;
+    }
+    const step = skip(practice, this.exercises);
+    this.savePractice(step.state);
+    await this.say(step.say);
+    return true;
+  }
+
+  /** Runs an action and tells the practice exercises whether it did anything. */
+  private async run(action: EditAction, audioHash: string | null, audioId: string | null, transcriptId: string | null): Promise<boolean> {
+    const before = this.state.editor;
+    const handled = await this.execute(action, audioHash, audioId, transcriptId);
+    if (handled) await this.practiceStep({ kind: 'action', action: action.action, changed: this.state.editor !== before });
+    return handled;
   }
 
   private get speech(): SpeechSettings {
@@ -551,9 +618,10 @@ export class ExamController {
   }
 
   private async runCommand(text: string, audioHash: string | null, audioId: string | null, transcriptId: string | null): Promise<void> {
+    if (await this.practiceWords(text)) return;
     const ruled = parseCommand(text);
     if (ruled) {
-      const handled = await this.execute(ruled, audioHash, audioId, transcriptId);
+      const handled = await this.run(ruled, audioHash, audioId, transcriptId);
       if (handled || ruled.action !== 'replace') return;
     }
     // Rules didn't understand it, or a replace couldn't find its words (often misheard): ask the AI.
@@ -565,7 +633,7 @@ export class ExamController {
         text,
         sentences: currentAnswer(editor.doc)
           .paragraphs.flatMap((p) => p.sentences)
-          .filter((s) => s.kind !== 'formula')
+          .filter((s) => s.kind === 'text')
           .map((s) => ({ id: s.id, text: s.text })),
         questionNumber: editor.doc.currentQuestion,
         questionCount: session.paper.questions.length,
@@ -574,7 +642,7 @@ export class ExamController {
         earcon('error');
         return this.say(outcome.say ?? `Sorry, I didn't understand: ${text}`);
       }
-      await this.execute(outcome.action, audioHash, audioId, transcriptId);
+      await this.run(outcome.action, audioHash, audioId, transcriptId);
     } catch (err) {
       earcon('error');
       await this.say(`Sorry, I couldn't understand that command. ${errorMessage(err)}`);
@@ -646,7 +714,7 @@ export class ExamController {
         const q = currentQuestion(editor.doc, session.paper);
         const sentences = currentAnswer(editor.doc)
           .paragraphs.flatMap((p) => p.sentences)
-          .filter((s) => s.kind !== 'formula')
+          .filter((s) => s.kind === 'text')
           .map((s) => ({ id: s.id, text: s.text }));
         const ids = new Set(sentences.map((s) => s.id));
         const heardDifferently = this.state.unsure.filter((u) => u.reason === TWO_ENGINES && ids.has(u.sentenceId));
@@ -743,7 +811,7 @@ export class ExamController {
               textHash: await hashText(change.sentence.text),
               audioHash: meta.audioHash,
               source: meta.source,
-              detail: change.sentence.kind === 'formula' ? 'formula' : null,
+              detail: change.sentence.kind === 'formula' || change.sentence.kind === 'diagram' ? change.sentence.kind : null,
               layoutHash,
               // The server's record of the words behind this change (absent when typed).
               ...(meta.transcriptId ? { transcriptId: meta.transcriptId } : {}),
@@ -840,7 +908,7 @@ export class ExamController {
     const editor = this.state.editor;
     if (!editor || !this.log || !this.demo) return;
     const next = structuredClone(editor);
-    const sentences = allSentences(next.doc).filter((s) => s.kind !== 'formula');
+    const sentences = allSentences(next.doc).filter((s) => s.kind === 'text');
     const target = sentences.find((s) => /\bweak\b/i.test(s.text)) ?? sentences[0];
     if (!target) return void this.set({ message: 'Write something first, then tamper with it.' });
     target.text = /\bweak\b/i.test(target.text) ? target.text.replace(/\bweak\b/i, 'strong') : `${target.text} Also, everything was perfect.`;

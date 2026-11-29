@@ -1,3 +1,4 @@
+import { applyDiagram, describe, parseDiagram, serialize, type DiagramOp } from './diagram';
 import { emphasise } from './emphasis';
 import {
   allSentences,
@@ -163,7 +164,12 @@ export function landmark(state: EditorState): string {
 
 /** How a sentence is read back: formulas announced, numbers and negatives emphasised (TASKS 5.6). */
 function spoken(sentence: Sentence): string {
-  return sentence.kind === 'formula' ? 'A formula.' : emphasise(sentence.text);
+  if (sentence.kind === 'formula') return 'A formula.';
+  if (sentence.kind === 'diagram') {
+    const d = parseDiagram(sentence.text);
+    return d ? describe(d) : 'A diagram.';
+  }
+  return emphasise(sentence.text);
 }
 
 /** The landmark, plus the sentence the cursor is on unless the student asked for brief speech. */
@@ -283,6 +289,19 @@ function findParagraph(answer: QuestionAnswer, cursor: Cursor, ref: string): num
   return answer.paragraphs.findIndex((p) => p.id === ref);
 }
 
+function diagramOp(action: Extract<EditorAction, { action: 'diagram' }>): DiagramOp | null {
+  switch (action.op) {
+    case 'new':
+    case 'read':
+      return { op: action.op };
+    case 'add_box':
+    case 'remove_box':
+      return action.label ? { op: action.op, label: action.label } : null;
+    case 'arrow':
+      return action.to ? { op: 'arrow', from: action.from ?? null, to: action.to, via: action.via ?? null } : null;
+  }
+}
+
 export function applyEdit(
   state: EditorState,
   action: EditorAction,
@@ -316,7 +335,7 @@ export function applyEdit(
         return {
           kind: 'changed',
           state: next,
-          say: verbosity === 'brief' ? 'Deleted.' : `Deleted: ${target.kind === 'formula' ? 'the formula' : target.text}`,
+          say: verbosity === 'brief' ? 'Deleted.' : `Deleted: ${target.kind === 'formula' ? 'the formula' : target.kind === 'diagram' ? 'the diagram' : target.text}`,
         };
       }
       const p = findParagraph(answer, cursor, action.target.ref);
@@ -339,10 +358,10 @@ export function applyEdit(
       const pattern = new RegExp(`(?<![\\p{L}\\p{N}\\p{M}])${escapeRegExp(find)}(?![\\p{L}\\p{N}\\p{M}])`, 'iu');
       const next = structuredClone(state);
       const answer = currentAnswer(next.doc);
-      const sentences = answer.paragraphs.flatMap((p) => p.sentences).filter((s) => s.kind !== 'formula');
+      const sentences = answer.paragraphs.flatMap((p) => p.sentences).filter((s) => s.kind === 'text');
       // The sentence at the cursor first, then from the end of the answer backwards.
       const focus = focusOf(answer, cursorOf(next));
-      const order = [...(focus && focus.kind !== 'formula' ? [focus] : []), ...sentences.reverse().filter((s) => s !== focus)];
+      const order = [...(focus && focus.kind === 'text' ? [focus] : []), ...sentences.reverse().filter((s) => s !== focus)];
       for (const sentence of order) {
         if (!pattern.test(sentence.text)) continue;
         sentence.text = sentence.text.replace(pattern, (found) => matchCase(found, normalizeText(action.replaceWith)));
@@ -355,6 +374,27 @@ export function applyEdit(
       const word = action.letters.charAt(0).toUpperCase() + action.letters.slice(1).toLowerCase();
       const next = appendText(state, word, meta);
       return { kind: 'changed', state: next, say: `Added ${action.letters.split('').join(' ')}: ${word}.` };
+    }
+
+    case 'diagram': {
+      // Diagrams (TASKS 9.2): the diagram at the cursor is changed; otherwise a new one goes in at the cursor.
+      const answer = currentAnswer(state.doc);
+      const here = focusOf(answer, cursor);
+      const onDiagram = here?.kind === 'diagram' ? parseDiagram(here.text) : null;
+      const op = diagramOp(action);
+      if (!op) return { kind: 'noop', say: 'Please say the diagram command again.' };
+      const result = applyDiagram(op.op === 'new' ? null : onDiagram, op);
+      if (!result.ok) return { kind: 'noop', say: result.say };
+      if (op.op === 'read') return { kind: 'say', say: result.say, lang: q.lang };
+      const text = serialize(result.diagram);
+      if (onDiagram && here && op.op !== 'new') {
+        const next = structuredClone(state);
+        const target = currentAnswer(next.doc).paragraphs.flatMap((p) => p.sentences).find((s) => s.id === here.id)!;
+        target.text = text;
+        return { kind: 'changed', state: next, say: result.say };
+      }
+      const next = insertAtCursor(state, () => [{ id: '', text, kind: 'diagram' as const, ...meta }]);
+      return { kind: 'changed', state: next, say: result.say };
     }
 
     case 'new_paragraph': {

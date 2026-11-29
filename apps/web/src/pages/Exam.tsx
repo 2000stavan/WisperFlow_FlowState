@@ -4,6 +4,7 @@ import { LANGUAGE_NAMES, type Sentence, type UnsureWord } from '@lekhak/contract
 import { AnswerView, Brand, CommandIcon, Formula, MicIcon, SpeakerIcon, formatDuration } from '../components/ui';
 import { ExamController, type InputState } from '../exam/controller';
 import { currentQuestion } from '../exam/model';
+import { exercisesFor } from '../exam/practice';
 import { DisplayControls } from '../lib/prefs';
 import { VoiceSetupScreen } from './VoiceSetup';
 
@@ -167,6 +168,7 @@ function ExamView({ controller }: { controller: ExamController }) {
       </header>
 
       {conflict && <p className="banner banner-bad" role="alert" style={{ margin: 16 }}>The server refused a change: {conflict.error}</p>}
+      {state.practice && !submitted && <PracticePanel rules={rules} practice={state.practice} keyboard={rules.allowKeyboard} />}
 
       <div className="exam-body no-print">
         <nav className="qnav" aria-label="Questions">
@@ -286,5 +288,37 @@ function ExamView({ controller }: { controller: ExamController }) {
         )}
       </section>
     </div>
+  );
+}
+
+
+/** The guided exercises on a practice paper (TASKS 9.1). Spoken by the controller; shown here for sighted helpers. */
+function PracticePanel({ rules, practice, keyboard }: { rules: { allowFormulas: boolean }; practice: { index: number; completed: string[]; skipped: string[] }; keyboard: boolean }) {
+  const exercises = exercisesFor(rules);
+  const current = exercises[practice.index];
+  return (
+    <section className="card practice no-print" aria-label="Practice exercises" style={{ margin: 16 }}>
+      <div className="spread">
+        <strong>{current ? `Practice: exercise ${practice.index + 1} of ${exercises.length}` : 'Practice complete'}</strong>
+        <span className="small muted">Say “skip” to move on, “what should I do” to hear it again.</span>
+      </div>
+      {current && (
+        <p style={{ margin: '8px 0' }}>
+          <strong>{current.title}.</strong> {current.say}
+          {keyboard && <span className="hint"> {current.typed}</span>}
+        </p>
+      )}
+      <ol className="row small" style={{ flexWrap: 'wrap', gap: 6, listStyle: 'none', padding: 0, margin: 0 }}>
+        {exercises.map((e, i) => {
+          const state = practice.completed.includes(e.id) ? 'done' : practice.skipped.includes(e.id) ? 'skipped' : i === practice.index ? 'now' : 'todo';
+          return (
+            <li key={e.id} className={`pill ${state === 'done' ? 'pill-ok' : state === 'now' ? 'pill-accent' : ''}`} aria-current={state === 'now' ? 'step' : undefined}>
+              {state === 'done' ? '✓ ' : state === 'skipped' ? '↷ ' : ''}
+              {e.title}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
   );
 }

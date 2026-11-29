@@ -70,6 +70,18 @@ export const EditAction = z.discriminatedUnion('action', [
   z.object({ ...action, action: z.literal('insert_after_this') }),
   z.object({ ...action, action: z.literal('move_sentence'), direction: z.enum(['up', 'down']) }),
   z.object({ ...action, action: z.literal('set_voice'), change: VoiceChange }),
+  // ── Phase 9: voice-built diagrams ──
+  /** "add box Sun", "arrow from Sun to Leaf labelled light", "remove box Sun", "new diagram", "read the diagram".
+   *  Box and arrow labels are the student's own words (the server checks them like replacements). */
+  z.object({
+    ...action,
+    action: z.literal('diagram'),
+    op: z.enum(['new', 'add_box', 'remove_box', 'arrow', 'read']),
+    label: z.string().nullish(),
+    from: z.string().nullish(),
+    to: z.string().nullish(),
+    via: z.string().nullish(),
+  }),
 ]);
 export type EditAction = z.infer<typeof EditAction>;
 export type ActionName = EditAction['action'];

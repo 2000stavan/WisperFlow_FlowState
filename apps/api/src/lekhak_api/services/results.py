@@ -8,6 +8,12 @@ import zipfile
 from ..models import ExamRow, ExamSessionRow, StudentRow
 from ..schemas import AnswerDocument, QuestionPaper
 from .braille import to_braille, to_brf
+from .diagram import describe as describe_diagram
+
+
+def readable(sentence) -> str:
+    """A sentence as plain text: diagrams (TASKS 9.2) as their spoken description, not Mermaid source."""
+    return describe_diagram(sentence.text) if sentence.kind == "diagram" else sentence.text
 
 
 def answer_lines(title: str, student: StudentRow, paper: QuestionPaper, document: AnswerDocument | None) -> list[str]:
@@ -17,7 +23,7 @@ def answer_lines(title: str, student: StudentRow, paper: QuestionPaper, document
         lines.append(f"Q{q.number}. {q.text}")
         for p in answer.paragraphs if answer else []:
             if p.sentences:
-                lines.append(" ".join(s.text for s in p.sentences))
+                lines.append(" ".join(readable(s) for s in p.sentences))
         lines.append("")
     return lines
 
@@ -42,7 +48,7 @@ def sheet_html(
         answer = next((a for a in document.answers if a.number == q.number), None) if document else None
         for p in answer.paragraphs if answer else []:
             if p.sentences:
-                parts.append(f"<p lang='{e(q.lang)}'>{e(' '.join(s.text for s in p.sentences))}</p>")
+                parts.append(f"<p lang='{e(q.lang)}'>{e(' '.join(readable(s) for s in p.sentences))}</p>")
     verified = (session.verify or {}).get("ok")
     parts.append(
         f"<footer>Session {e(session.id)} · verification: {'all sentences match' if verified else 'see the review page'}"

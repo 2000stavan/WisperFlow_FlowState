@@ -162,6 +162,17 @@ class SetVoiceAction(_Action):
     change: VoiceChange
 
 
+class DiagramAction(_Action):
+    """Voice-built diagrams (TASKS 9.2): labels are the student's own words."""
+
+    action: Literal["diagram"]
+    op: Literal["new", "add_box", "remove_box", "arrow", "read"]
+    label: str | None = None
+    from_: str | None = Field(default=None, alias="from")
+    to: str | None = None
+    via: str | None = None
+
+
 EditAction = Annotated[
     DeleteAction
     | ReplaceAction
@@ -174,7 +185,8 @@ EditAction = Annotated[
     | GoToParagraphAction
     | GoToAction
     | MoveSentenceAction
-    | SetVoiceAction,
+    | SetVoiceAction
+    | DiagramAction,
     Field(discriminator="action"),
 ]
 
@@ -184,7 +196,8 @@ EditAction = Annotated[
 class Sentence(Model):
     id: str
     text: str
-    kind: Literal["text", "formula"] = "text"
+    #: "diagram": Mermaid flowchart source built by voice (TASKS 9.2).
+    kind: Literal["text", "formula", "diagram"] = "text"
     source: Literal["voice", "keyboard"]
     audio_id: str | None
 

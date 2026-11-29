@@ -34,8 +34,9 @@ export const Sentence = z.object({
   /** Stable for the sentence's whole life, e.g. "q1-s3". Never reused after a delete. */
   id: z.string(),
   text: z.string(),
-  /** 'formula' sentences hold LaTeX produced from the student's spoken maths. */
-  kind: z.enum(['text', 'formula']).default('text'),
+  /** 'formula' sentences hold LaTeX produced from the student's spoken maths; 'diagram' sentences hold
+   *  Mermaid flowchart source built by voice (TASKS 9.2). */
+  kind: z.enum(['text', 'formula', 'diagram']).default('text'),
   source: z.enum(['voice', 'keyboard']),
   audioId: z.string().nullable(),
 });

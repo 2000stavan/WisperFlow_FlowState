@@ -1207,7 +1207,7 @@ export interface components {
         /** CommandOutcome */
         CommandOutcome: {
             /** Action */
-            action: (components["schemas"]["DeleteAction"] | components["schemas"]["ReplaceAction"] | components["schemas"]["SpellAction"] | components["schemas"]["FormulaAction"] | components["schemas"]["ReadAction"] | components["schemas"]["GoToQuestionAction"] | components["schemas"]["SimpleAction"] | components["schemas"]["GoToSentenceAction"] | components["schemas"]["GoToParagraphAction"] | components["schemas"]["GoToAction"] | components["schemas"]["MoveSentenceAction"] | components["schemas"]["SetVoiceAction"]) | null;
+            action: (components["schemas"]["DeleteAction"] | components["schemas"]["ReplaceAction"] | components["schemas"]["SpellAction"] | components["schemas"]["FormulaAction"] | components["schemas"]["ReadAction"] | components["schemas"]["GoToQuestionAction"] | components["schemas"]["SimpleAction"] | components["schemas"]["GoToSentenceAction"] | components["schemas"]["GoToParagraphAction"] | components["schemas"]["GoToAction"] | components["schemas"]["MoveSentenceAction"] | components["schemas"]["SetVoiceAction"] | components["schemas"]["DiagramAction"]) | null;
             /** Say */
             say: string | null;
         };
@@ -1267,6 +1267,36 @@ export interface components {
             bytes: number;
             /** At */
             at: string;
+        };
+        /**
+         * DiagramAction
+         * @description Voice-built diagrams (TASKS 9.2): labels are the student's own words.
+         */
+        DiagramAction: {
+            /**
+             * Type
+             * @default action
+             * @constant
+             */
+            type: "action";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "diagram";
+            /**
+             * Op
+             * @enum {string}
+             */
+            op: "new" | "add_box" | "remove_box" | "arrow" | "read";
+            /** Label */
+            label: string | null;
+            /** From */
+            from: string | null;
+            /** To */
+            to: string | null;
+            /** Via */
+            via: string | null;
         };
         /** Exam */
         Exam: {
@@ -2019,7 +2049,7 @@ export interface components {
              * @default text
              * @enum {string}
              */
-            kind: "text" | "formula";
+            kind: "text" | "formula" | "diagram";
             /**
              * Source
              * @enum {string}
@@ -2039,7 +2069,7 @@ export interface components {
              * @default text
              * @enum {string}
              */
-            kind: "text" | "formula";
+            kind: "text" | "formula" | "diagram";
             /**
              * Source
              * @enum {string}

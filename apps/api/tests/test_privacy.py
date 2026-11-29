@@ -260,6 +260,9 @@ async def test_security_headers_on_every_response(client, settings: Settings):
     csp = r.headers["content-security-policy"]
     assert "default-src 'self'" in csp and "'wasm-unsafe-eval'" in csp and "frame-ancestors 'none'" in csp
     assert "'unsafe-eval'" not in csp.replace("'wasm-unsafe-eval'", "")
+    # The page's fonts (index.html) come from Google Fonts; found blocked in a browser run.
+    assert "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com" in csp
+    assert "https://fonts.gstatic.com" in csp
     assert r.headers["x-content-type-options"] == "nosniff"
     assert r.headers["x-frame-options"] == "DENY"
     assert r.headers["referrer-policy"] == "no-referrer"
