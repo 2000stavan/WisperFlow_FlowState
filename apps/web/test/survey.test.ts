@@ -54,3 +54,14 @@ test('the new spoken messages exist in English, Hindi and Marathi (S2, S3)', () 
     for (const lang of ['en', 'hi', 'mr']) assert.ok(table[lang]?.trim(), `${key}.${lang}`);
   }
 });
+
+test('the 2025 competitive-exam preset gives 20 minutes per hour, pro rata, with a status warning (S13)', async () => {
+  const { BUILT_IN_PRESETS, proRataMinutes } = await import('../src/exam/presets');
+  assert.equal(proRataMinutes(180), 60);
+  assert.equal(proRataMinutes(40), 14); // 13.3, pro rata: no rounding to 5 as in 2018
+  const preset = BUILT_IN_PRESETS.find((p) => p.id === 'builtin:depwd-2025-competitive')!;
+  const rules = { durationMinutes: 120, extraTimeMinutes: 0, strictMode: false, allowKeyboard: true, allowFormulas: true, lockScreen: true, practice: false };
+  assert.equal(preset.apply(rules).extraTimeMinutes, 40);
+  assert.match(preset.note, /not school or university/);
+  assert.match(preset.note, /on hold/);
+});
