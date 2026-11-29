@@ -305,6 +305,11 @@ export function answerText(answer: QuestionAnswer): string {
   return answer.paragraphs.flatMap((p) => p.sentences.map((s) => s.text)).join(' ');
 }
 
+/** Whether `word` appears in `text` as a whole word, in any script ("art" is not in "start"). */
+export function containsWord(text: string, word: string): boolean {
+  return new RegExp(`(?<![\\p{L}\\p{N}\\p{M}])${escapeRegExp(word)}(?![\\p{L}\\p{N}\\p{M}])`, 'iu').test(text);
+}
+
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }

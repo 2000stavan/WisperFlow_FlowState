@@ -45,6 +45,7 @@ import {
   type EditorAction,
   type EditorState,
   type SentenceMeta,
+  containsWord,
 } from './model';
 import { emphasise } from './emphasis';
 import { HELP_TEXT, parseCommand, repeatRequest } from './parser';
@@ -639,8 +640,7 @@ export class ExamController {
     const sentences = editor.doc.answers.flatMap((a) => a.paragraphs.flatMap((p) => p.sentences)).filter((s) => sentenceIds.includes(s.id) && s.kind === 'text');
     const found: UnsureWord[] = [];
     for (const word of opinion.words) {
-      const at = new RegExp(`(^|[^\p{L}\p{M}\p{N}])${escapeRegExp(word)}($|[^\p{L}\p{M}\p{N}])`, 'iu');
-      const sentence = sentences.find((s) => at.test(s.text));
+      const sentence = sentences.find((s) => containsWord(s.text, word));
       if (sentence) found.push({ sentenceId: sentence.id, word, reason: TWO_ENGINES });
     }
     if (!found.length) return;
@@ -1195,8 +1195,4 @@ export class ExamController {
   private report(err: unknown): void {
     this.set({ message: errorMessage(err) });
   }
-}
-
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }

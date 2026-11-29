@@ -3,7 +3,19 @@
 Students who can't use a pen write their own exam answers by voice, without a human scribe, and every word is provably theirs.
 Teachers run the whole exam: class roster, question papers (typed or scanned), exams with join codes, a live invigilator view, and a verification page with the student's own voice behind every sentence.
 
-Build progress lives in [`TASKS.md`](TASKS.md).
+![A student's exam page: the question, the answer with each sentence saved to the server, and the voice controls](docs/images/student-exam.png)
+
+## Features
+
+- **Write by voice** in Indian languages: dictate, correct, move and read back sentences, formulas and simple diagrams without seeing the screen.
+- **Proof of authorship:** the server records what it heard, checks every sentence against it, and signs the answer sheet with a QR code anyone can verify.
+- **Exam-day safety:** encrypted copy on the laptop, recordings resent after a network drop, "welcome back" after a reload, extra-time presets.
+- **Teacher console:** class roster, typed or scanned papers, live invigilator view, review with the student's audio, AI-suggested marks.
+- **Accessibility:** spoken feedback (English, Hindi, Marathi), earcons, high contrast, larger text, screen-reader mode.
+
+![The teacher's review page: a verified answer](docs/images/teacher-review.png)
+
+Build progress lives in [`TASKS.md`](TASKS.md). What still needs a person with a microphone is in the [manual test checklist](docs/manual-testing.md).
 
 ## Run it
 
@@ -15,6 +27,8 @@ npm run dev          # FastAPI on :8787 + web app on :5173
 ```
 
 Open http://localhost:5173. API docs: http://localhost:8787/api/docs.
+
+From a fresh clone: `npm run setup` installs several GB of voice-model libraries, and the first start downloads about 1 GB of model weights. For a quick start without them, run `npm ci` and `uv --directory apps/api sync --no-group ml`, and put `ML_MODELS=` in `apps/api/.env`. (`npm run dev` uses `uv run`, which installs the libraries anyway; the empty `ML_MODELS` stops the weight download.)
 
 **Sarvam key.** All AI runs on Sarvam with one key: speech-to-text, Indian-language voices, the language model and document reading. The API reads `SARVAM_API_KEY` from your environment or from `apps/api/.env` (copy `apps/api/.env.example`). Without a key, typing still works and AI features say clearly that the key is missing.
 
@@ -41,7 +55,7 @@ python -m lekhak_api.keys rotate     # new master key; data keys are re-wrapped 
 **Local test account** (exists only in your local `apps/api/data/lekhak.db`): `demo.teacher@lekhak.test` / `lekhak-demo-2026`. Delete `apps/api/data/` to start fresh.
 
 ```bash
-npm test             # contracts, web and kiosk (node:test) and API (pytest): 212 tests
+npm test             # contracts, web and kiosk (node:test) and API (pytest): 241 tests
 npm run e2e          # Playwright: the full exam in your installed Chrome (run `npm run build -w @lekhak/web` first)
 uv --directory apps/api run python -m lekhak_api.loadtest http://127.0.0.1:8799   # 100 candidates at once, on a fresh server
 npm run typecheck    # TypeScript, including the server-type compatibility check
@@ -101,6 +115,19 @@ If a command isn't recognised, the server first matches it by meaning (multiling
 | `apps/web` | React web app: student exam, teacher console, verification page, study mode |
 | `apps/web/src/lib/api-types.ts` | Types generated from the API's OpenAPI schema; `api-compat.ts` fails the type check if they drift |
 | `packages/contracts` | Shared TypeScript contracts, browser-side hashing, Braille, and the cross-language test vectors |
+
+## Known limitations
+
+- **Words appear after you pause, not while you speak.** Streaming recognition is not built.
+- **Formula and table boxes are not synced with the answer sheet.**
+- **Impaired speech:** there are no personalised recognition models. This is future research.
+- Not yet tested by a person with a real microphone: the microphone check, subject words, resending after a network drop, Hindi and Marathi spoken feedback, the unsure-word tone, a second laptop over HTTPS ([checklist](docs/manual-testing.md)). No tests with blind students yet.
+- Spoken editing feedback ("Replaced…", positions) and the AI's feedback are English only; other messages are English, Hindi and Marathi.
+- Recordings waiting for the network are held in the open page: reloading or closing it before they are sent loses them (written sentences are kept).
+- Space is the command key on the exam page, so buttons there are pressed with Enter.
+- Speech, voices and AI need Sarvam and the internet. Without them, typing works, and the local Whisper model can recognise speech.
+- AI-suggested marks tend to be low, and are only suggestions. Bulk results export HTML sheets, not PDF.
+- One server process; no automated accessibility audit (axe) has been run.
 
 ## Status
 
