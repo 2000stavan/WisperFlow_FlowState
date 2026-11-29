@@ -1,5 +1,6 @@
 import { applyDiagram, describe, parseDiagram, serialize, type DiagramOp } from './diagram';
 import { emphasise } from './emphasis';
+import { speakLatex } from './latex-speech';
 import {
   allSentences,
   normalizeText,
@@ -164,7 +165,11 @@ export function landmark(state: EditorState): string {
 
 /** How a sentence is read back: formulas announced, numbers and negatives emphasised (TASKS 5.6). */
 function spoken(sentence: Sentence): string {
-  if (sentence.kind === 'formula') return 'A formula.';
+  if (sentence.kind === 'formula') {
+    // Read from the LaTeX itself (audit C5), so the student hears what is written, not a summary.
+    const said = speakLatex(sentence.text);
+    return said ? `Formula: ${said}.` : 'A formula.';
+  }
   if (sentence.kind === 'diagram') {
     const d = parseDiagram(sentence.text);
     return d ? describe(d) : 'A diagram.';
