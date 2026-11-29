@@ -2031,6 +2031,51 @@
     }
    }
   },
+  "/api/candidate/voice/phrase": {
+   "post": {
+    "tags": [
+     "candidate"
+    ],
+    "summary": "Voice Phrase",
+    "description": "Before answering (audit C6): the student says one subject word from this paper, and recognition hears it\nwith no hints. If it gets the word wrong, the word joins the student's voice profile, so recognition favours\nit in this exam and the next. The clip isn't kept and makes no transcript: it can't be used as an answer.",
+    "operationId": "voice_phrase_api_candidate_voice_phrase_post",
+    "parameters": [
+     {
+      "name": "term",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 64,
+       "title": "Term"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PhraseCheck"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/candidate/voice/settings": {
    "post": {
     "tags": [
@@ -4856,6 +4901,35 @@
      "ref"
     ],
     "title": "ParagraphRef"
+   },
+   "PhraseCheck": {
+    "properties": {
+     "term": {
+      "type": "string",
+      "title": "Term"
+     },
+     "heard": {
+      "type": "string",
+      "title": "Heard"
+     },
+     "matched": {
+      "type": "boolean",
+      "title": "Matched"
+     },
+     "added": {
+      "type": "boolean",
+      "title": "Added"
+     }
+    },
+    "type": "object",
+    "required": [
+     "term",
+     "heard",
+     "matched",
+     "added"
+    ],
+    "title": "PhraseCheck",
+    "description": "One subject word said by the student before the exam (audit C6)."
    },
    "PublicKey": {
     "properties": {

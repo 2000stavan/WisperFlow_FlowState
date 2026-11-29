@@ -35,3 +35,18 @@ test('the microphone check says what is wrong in words the student can act on (C
   assert.equal(peakDb(new Float32Array(100)), -Infinity);
   assert.ok(Math.abs(peakDb(Float32Array.from([0.1, -0.5, 0.2])) - 20 * Math.log10(0.5)) < 1e-9);
 });
+
+test('subject words: up to 10, each once, names and longer terms first (C6)', async () => {
+  const { practiceWords, MAX_WORDS } = await import('../src/lib/practice-words');
+  const paper = {
+    id: 'p', title: 't', subject: 's',
+    questions: [
+      { id: 'q1', number: 1, text: 'a', marks: 1, lang: 'en-IN' as const, terms: ['tax', 'Aurangzeb', 'jizya'] },
+      { id: 'q2', number: 2, text: 'b', marks: 1, lang: 'hi-IN' as const, terms: ['aurangzeb', ...Array.from({ length: 12 }, (_, i) => `term${i}`)] },
+    ],
+  };
+  const words = practiceWords(paper);
+  assert.equal(words.length, MAX_WORDS);
+  assert.equal(words[0]!.term, 'Aurangzeb');
+  assert.equal(words.filter((w) => w.term.toLowerCase() === 'aurangzeb').length, 1);
+});

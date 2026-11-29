@@ -34,6 +34,7 @@ from ..schemas import (
     JoinRequest,
     LogEntry,
     Ok,
+    PhraseCheck,
     Pulse,
     SealedSubmission,
     SecondOpinion,
@@ -148,6 +149,51 @@ async def voice_consent(
     voice.set_consent(candidate.student, body.accepted, body.version)
     await store.commit()
     return voice.setup_for(state.ml, candidate.student)
+
+
+def heard_as_said(term: str, heard: str) -> bool:
+    """The words of `term` appear, in order and together, in what was heard (case and punctuation ignored)."""
+    want = [asr.word_key(w) for w in asr.words_of(term)]
+    got = [asr.word_key(w) for w in asr.words_of(heard)]
+    if not want:
+        return False
+    if "".join(want) in {
+        "".join(got[i : i + n]) for n in (len(want) - 1, len(want), len(want) + 1) for i in range(len(got))
+    }:
+        return True  # "Aurang zeb" for "Aurangzeb", or the other way round
+    return any(got[i : i + len(want)] == want for i in range(len(got)))
+
+
+@router.post("/voice/phrase")
+async def voice_phrase(
+    request: Request,
+    candidate: CandidateDep,
+    store: StoreDep,
+    state: State,
+    term: Annotated[str, Query(min_length=1, max_length=64)],
+) -> PhraseCheck:
+    """Before answering (audit C6): the student says one subject word from this paper, and recognition hears it
+    with no hints. If it gets the word wrong, the word joins the student's voice profile, so recognition favours
+    it in this exam and the next. The clip isn't kept and makes no transcript: it can't be used as an answer."""
+    await _voice_setup_open(store, candidate.session.id)
+    paper = exam_paper(candidate.exam)
+    question = next((q for q in paper.questions if term in q.terms), None)
+    if question is None:
+        raise ApiError(400, "Only subject words from this paper can be practised.")
+    rate_limit(state.stt_limiter, f"stt:{candidate.session.id}")
+    data = await read_upload(request, MAX_CLIP_BYTES, "clip")
+    if not data:
+        raise ApiError(400, "Send the audio as an audio/wav body.")
+    result = await state.sarvam.stt(data, mode="dictation", language_code=question.lang, keyterms=[], strict=True)
+    matched = heard_as_said(term, result.text)
+    added = False
+    student = candidate.student
+    known = {k.casefold() for k in student.keyterms or []}
+    if not matched and result.text.strip() and term.casefold() not in known and len(student.keyterms or []) < 50:
+        student.keyterms = [*(student.keyterms or []), term]
+        added = True
+        await store.commit()
+    return PhraseCheck(term=term, heard=result.text, matched=matched, added=added)
 
 
 @router.post("/voice/settings")

@@ -190,6 +190,17 @@ export const VoiceConsent = z.enum(['accepted', 'declined']);
 export type VoiceConsent = z.infer<typeof VoiceConsent>;
 
 /** What the exam page needs for the consent screen and the voiceprint recording. */
+/** One subject word said by the student before the exam (audit C6). */
+export const PhraseCheck = z.object({
+  term: z.string(),
+  /** What speech recognition heard, without any hints. */
+  heard: z.string(),
+  matched: z.boolean(),
+  /** Misheard, so the word joined the student's voice profile. */
+  added: z.boolean(),
+});
+export type PhraseCheck = z.infer<typeof PhraseCheck>;
+
 export const VoiceSetup = z.object({
   /** False while the voiceprint model is off or still loading: the exam then skips voice set-up. */
   available: z.boolean(),
