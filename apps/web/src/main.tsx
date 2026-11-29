@@ -1,4 +1,5 @@
 import { RightsPage } from './pages/Rights';
+import { Guide } from './pages/teacher/Guide';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
@@ -41,6 +42,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="exams/new" element={<ExamNew />} />
           <Route path="exams/:id" element={<ExamLive />} />
           <Route path="sessions/:id" element={<Review />} />
+          <Route path="guide" element={<Guide />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
