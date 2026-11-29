@@ -341,7 +341,7 @@ function TimePanel({ review }: { review: SessionReview }) {
     <section className="card stack-sm no-print" aria-labelledby="time-heading">
       <h2 id="time-heading">Time per question</h2>
       <p className="small">
-        Worked for about {used} of {allowed} minutes
+        Worked for {used >= 1 ? `about ${used}` : 'under 1'} of {allowed} minutes
         {extraTimeMinutes + extended > 0 && ` (${durationMinutes} + ${extraTimeMinutes + extended} extra)`}
         {used >= allowed - 2 ? ': used nearly all the time, so more extra time may be needed.' : '.'}
       </p>

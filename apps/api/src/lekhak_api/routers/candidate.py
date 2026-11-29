@@ -342,6 +342,9 @@ async def pulse(
         paused=bool(session.paused_at),
         submitted_at=session.submitted_at,
         exam_status=candidate.exam.status,
+        extended_minutes=sum(
+            int(e.get("minutes") or 0) for e in session.timer_log or [] if e.get("action") == "extend"
+        ),
         announcements=[
             Announcement(id=a.id, text=a.text, created_at=a.created_at)
             for a in await store.announcements(candidate.exam.id, after=after)

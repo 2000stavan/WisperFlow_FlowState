@@ -20,6 +20,7 @@ A running log of what has been built in Lekhak, written so that anyone (includin
 | [08-phase-7-invigilator-tools.md](08-phase-7-invigilator-tools.md) | Phase 7: pause and extra time, announcements, server auto-submit, roster CSV, results ZIP, AI marking assistant |
 | [12-group-a-fixes.md](12-group-a-fixes.md) | Group A of the audit: unsure-word tone, consent covers answer audio, study mode closed in exams, recovery says where you were, repeat that, confirm before deleting a paragraph, spoken errors |
 | [13-group-a3-a8-a9-b.md](13-group-a3-a8-a9-b.md) | The rest of group A and group B: Hindi/Marathi feedback, hall HTTPS, clips resent after a drop, joining PINs, clock from Start, offline warnings, word reuse caught, presets, key rotation, CI, batched live view, speech load test |
+| [14-group-c.md](14-group-c.md) | Group C: how many words, read all questions, time per question, microphone check, formula read-back from the LaTeX, subject words, guardian consent, accessible teacher console |
 | [11-phase-10-quality.md](11-phase-10-quality.md) | Phase 10: Playwright browser tests, the 100-candidate load test and its two fixes, the kiosk and NVDA runs, the demo script |
 | [12-review-fixes-and-gated-models.md](12-review-fixes-and-gated-models.md) | After Phase 10: fixes from the teammate review, second-voice detection (3.6) and IndicConformer (5.2), with measurements |
 | [10-phase-9-product-plan.md](10-phase-9-product-plan.md) | Phase 9: guided practice exercises, voice-built diagrams, the Electron kiosk, and the live-test kit for NVDA and the microphone |
@@ -44,6 +45,7 @@ A running log of what has been built in Lekhak, written so that anyone (includin
 | 10. Quality and delivery | ✅ Done (10.3 `docker compose up` verified with the voice models on 29 Nov) |
 | Review fixes; 3.6 and 5.2 | ✅ Done 29 Nov (see file 12) |
 | Audit groups A and B | ✅ Done 29 Nov except B4, B8 (see files 12, 13) |
+| Audit group C | ✅ Done 29 Nov except C9 (see file 14) |
 
 ## Adding an entry
 
