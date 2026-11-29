@@ -1298,3 +1298,11 @@ code,
     display: none;
   }
 }
+
+/* Audit B4: the words while the student is still speaking. */
+.dock-interim {
+  margin: 4px 0 0;
+  font-size: 1.05rem;
+  font-style: italic;
+  color: var(--muted);
+}

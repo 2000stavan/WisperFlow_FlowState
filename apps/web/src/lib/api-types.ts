@@ -1011,6 +1011,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/candidate/stt/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Speech Preview
+         * @description Audit B4: the sentence so far, while the student is still speaking, so the words appear as they talk.
+         *     Only shown: nothing is stored, no transcript is made, and it can't become part of the answer. The finished
+         *     clip goes through /stt as before, and only that is written and witnessed.
+         */
+        post: operations["speech_preview_api_candidate_stt_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/candidate/stt/{transcript_id}/second-opinion": {
         parameters: {
             query?: never;
@@ -2611,6 +2633,14 @@ export interface components {
              * @enum {string}
              */
             status: "draft" | "open" | "closed";
+        };
+        /**
+         * SttPreview
+         * @description Audit B4: what recognition hears so far in the sentence being spoken. Shown, never stored or written.
+         */
+        SttPreview: {
+            /** Text */
+            text: string;
         };
         /** SttResult */
         SttResult: {
@@ -4763,6 +4793,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AttestedSttResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    speech_preview_api_candidate_stt_preview_post: {
+        parameters: {
+            query?: {
+                question?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SttPreview"];
                 };
             };
             /** @description Validation Error */

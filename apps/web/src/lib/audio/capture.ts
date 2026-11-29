@@ -22,6 +22,10 @@ interface Segmenter {
  * Microphone → 16 kHz → either the silence filter (dictation) or, while the
  * command key is held, one push-to-talk command clip.
  */
+/** Audit B4: a preview every 2 seconds of speech, at most 6 per sentence (a 12-second sentence). */
+const PREVIEW_EVERY = SAMPLE_RATE * 2;
+const MAX_PREVIEWS = 6;
+
 export class VoiceCapture {
   private context?: AudioContext;
   private stream?: MediaStream;
@@ -34,10 +38,17 @@ export class VoiceCapture {
   private commandChunks: Float32Array[] = [];
   private releaseTimer?: ReturnType<typeof setTimeout>;
   private muted = false;
+  /** Audit B4: the sentence being spoken, for live previews. */
+  private live: Float32Array[] = [];
+  private liveSamples = 0;
+  private nextPreviewAt = PREVIEW_EVERY;
+  private previews = 0;
 
   constructor(
     private readonly onSegment: (segment: CapturedSegment) => void,
     private readonly onLevel: (db: number, speaking: boolean) => void = () => {},
+    /** Audit B4: called with the sentence so far, every 2 seconds while the student is speaking. */
+    private readonly onPreview: (pcm: Float32Array) => void = () => {},
   ) {
     this.segmenter = new SpeechSegmenter(this.emitDictation);
   }
@@ -123,6 +134,29 @@ export class VoiceCapture {
     if (this.muted) return;
     this.segmenter.push(samples);
     this.onLevel(this.segmenter.level, this.segmenter.isSpeaking);
+    this.trackLive(samples);
+  }
+
+  /** Audit B4: collects the sentence while it is being spoken, and hands over what there is so far. */
+  private trackLive(samples: Float32Array): void {
+    if (!this.segmenter.isSpeaking) {
+      if (this.liveSamples) this.resetLive();
+      return;
+    }
+    this.live.push(samples);
+    this.liveSamples += samples.length;
+    if (this.liveSamples >= this.nextPreviewAt && this.previews < MAX_PREVIEWS) {
+      this.previews += 1;
+      this.nextPreviewAt += PREVIEW_EVERY;
+      this.onPreview(concatFloat32(this.live));
+    }
+  }
+
+  private resetLive(): void {
+    this.live = [];
+    this.liveSamples = 0;
+    this.nextPreviewAt = PREVIEW_EVERY;
+    this.previews = 0;
   }
 }
 

@@ -202,6 +202,10 @@ export type FeedbackRequest = z.infer<typeof FeedbackRequest>;
 export const Feedback = z.object({ rating: z.number().int().nullable(), comment: z.string(), at: z.string() });
 export type Feedback = z.infer<typeof Feedback>;
 
+/** Audit B4: the sentence so far, while the student speaks. Shown only; never stored or written. */
+export const SttPreview = z.object({ text: z.string() });
+export type SttPreview = z.infer<typeof SttPreview>;
+
 /** Audit C9: a word the student corrected; the right word joins their voice profile if it was a mishearing. */
 export const CorrectionRequest = z.object({ heard: z.string().max(64).default(''), meant: z.string().min(1).max(64) });
 export const CorrectionLearned = z.object({ added: z.boolean() });

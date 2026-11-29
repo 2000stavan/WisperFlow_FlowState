@@ -723,6 +723,12 @@ class VoiceSetup(Model):
     guardian_needed: bool = False
 
 
+class SttPreview(Model):
+    """Audit B4: what recognition hears so far in the sentence being spoken. Shown, never stored or written."""
+
+    text: str
+
+
 class CorrectionRequest(Model):
     """Audit C9: a word the student corrected. heard: what recognition wrote ("" when the word was spelled out);
     meant: the student's word."""
