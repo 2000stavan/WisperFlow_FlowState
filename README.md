@@ -40,7 +40,7 @@ From a fresh clone: `npm run setup` installs several GB of voice-model libraries
 docker compose up --build            # http://localhost:8787 (API + built web app, one container; reads SARVAM_API_KEY from apps/api/.env, not your shell)
 ```
 
-Everything the server keeps (database, `secret.key`, `signing.key`, audio, model weights) is in the `lekhak-data` volume, so it survives restarts and rebuilds; back it up. The image installs CPU-only PyTorch (about 2.6 GB); `docker compose build --build-arg LEKHAK_ML=0` makes a 550 MB image without the voice models. Behind HTTPS set `SECURE_COOKIES=true`, and set `FORWARDED_ALLOW_IPS` to your reverse proxy's address so rate limits see the real client address. The container runs one API worker (the auto-submit and retention jobs run inside it).
+Everything the server keeps (database, `secret.key`, `signing.key`, audio, model weights) is in the `lekhak-data` volume, so it survives restarts and rebuilds; back it up. The image installs CPU-only PyTorch (about 2.7–3 GB); `docker compose build --build-arg LEKHAK_ML=0` makes a 550 MB image without the voice models. Behind HTTPS set `SECURE_COOKIES=true`, and set `FORWARDED_ALLOW_IPS` to your reverse proxy's address so rate limits see the real client address. The container runs one API worker (the auto-submit and retention jobs run inside it).
 
 **Administration** (on the server, or `docker compose exec lekhak …`):
 
@@ -50,7 +50,7 @@ python -m lekhak_api.keys status     # which master key protects what
 python -m lekhak_api.keys rotate     # new master key; data keys are re-wrapped (stop the API first)
 ```
 
-**Voice models.** `npm run setup` installs PyTorch, SpeechBrain, Silero VAD, faster-whisper and transformers (noise removal, DeepFilterNet, is a separate `uv sync --group denoise`). `uv sync --no-group ml` skips them all (tests use fakes). Note `npm run gen:api` uses `uv run`, which installs the ML group first. On first start the API downloads about 90 MB of weights into `apps/api/data/models` in the background; `/api/health` shows each model's status. Set `ML_MODELS=` (empty) to run without them.
+**Voice models.** `npm run setup` installs PyTorch, SpeechBrain, Silero VAD, faster-whisper, transformers and pyannote.audio (noise removal, DeepFilterNet, is a separate `uv sync --group denoise`). `uv sync --no-group ml` skips them all (tests use fakes; `npm test`, `test:api` and `lint:api` don't reinstall them). Note `npm run dev` and `npm run gen:api` use `uv run`, which installs the ML group first. On first start the API downloads its model weights into `apps/api/data/models` in the background: about 1 GB (voiceprint 85 MB, anti-spoofing 1 MB, Whisper `small` 464 MB, command matcher 465 MB). With `HF_TOKEN` set (and the model terms accepted on Hugging Face) it also loads second-voice detection (pyannote, small) and IndicConformer for offline Indian languages (2.3 GB, about 2.7 GB of RAM). `/api/health` shows each model's status. Set `ML_MODELS=` (empty) to run without them.
 
 **Local test account** (exists only in your local `apps/api/data/lekhak.db`): `demo.teacher@lekhak.test` / `lekhak-demo-2026`. Delete `apps/api/data/` to start fresh.
 
@@ -74,7 +74,7 @@ npm run vectors -w @lekhak/contracts   # regenerate the cross-language hash test
 
 ## What a student does
 
-Join with code and roll number, press **Start** and speak. Hold **Space** (or a USB button or pedal sending F13) for commands, in English or Hindi:
+Join with code and roll number, press **Start** and speak. Hold **Space** (or a USB button or pedal sending F13) for commands, in English, Hindi or Marathi:
 - delete that, undo, new paragraph
 - replace X with Y, spell A K B A R
 - formula *x squared plus two x equals zero* (read back, then confirm)
@@ -119,10 +119,12 @@ If a command isn't recognised, the server first matches it by meaning (multiling
 ## Known limitations
 
 - **Words appear after you pause, not while you speak.** Streaming recognition is not built.
-- **Formula and table boxes are not synced with the answer sheet.**
+- **No offline "exam box".** The server can run on a laptop in the hall (Docker), but there is no server that later syncs a hall's results to the school's server (audit B8).
 - **Impaired speech:** there are no personalised recognition models. This is future research.
 - Not yet tested by a person with a real microphone: the microphone check, subject words, resending after a network drop, Hindi and Marathi spoken feedback, the unsure-word tone, a second laptop over HTTPS ([checklist](docs/manual-testing.md)). No tests with blind students yet.
 - Spoken editing feedback ("Replaced…", positions) and the AI's feedback are English only; other messages are English, Hindi and Marathi.
+- **Study mode is closed only for the browser signed in to the exam.** The same student in another browser or a private window can still open `/study` during the exam; only the locked kiosk (`desktop/kiosk`) blocks it.
+- **The questions are hidden on the exam page until Start**, so the paper isn't read before the clock runs. The paper is still sent to the browser when the student joins, so someone using the browser's developer tools could read it early.
 - Recordings waiting for the network are held in the open page: reloading or closing it before they are sent loses them (written sentences are kept).
 - Space is the command key on the exam page, so buttons there are pressed with Enter.
 - Speech, voices and AI need Sarvam and the internet. Without them, typing works, and the local Whisper model can recognise speech.
@@ -131,4 +133,4 @@ If a command isn't recognised, the server first matches it by meaning (multiling
 
 ## Status
 
-See [`TASKS.md`](TASKS.md). Phases 0–2 and 4–8 are done (except 5.2) and Phase 3 mostly: the FastAPI backend replaces the old Node server, the server attests every transcript, voice checks (voiceprint, anti-spoofing, browser VAD) are in, and students can edit anywhere in the answer by voice with spoken landmarks, with sentence order witnessed. A local speech engine double-checks dictation and keeps it working offline, and printed answer sheets carry a signed QR code anyone can check. Invigilators can pause, give extra time and make spoken announcements; the server submits for candidates whose laptop died; teachers import rosters from CSV, download all results as a ZIP and get AI-suggested marks. Recordings can expire per exam, each session has its own encryption key, the browser's copy is encrypted, passwords are reset by admin links, and a student's data can be exported or deleted on request. It runs in Docker with one command. Practice papers talk students through every command, students can build simple labelled diagrams by voice, and an Electron kiosk (`desktop/kiosk`) locks an exam laptop to Lekhak. It has a browser test of the whole exam, handled 100 students writing at once, and works with NVDA (choose "Speech: my screen reader"). The demo is in [`docs/demo-script.md`](docs/demo-script.md). The implementation record is in [`docs/implementation/`](docs/implementation/README.md).
+See [`TASKS.md`](TASKS.md). Phases 0–10 are done, including second-voice detection (3.6) and offline Indian-language recognition with IndicConformer (5.2), plus the audit fixes (groups A–C, except B4, B8 and C9). Phase 3's noise removal (3.3) failed its A/B test and is off; 3.7 and 9.5 still need a real-microphone test. In short: the FastAPI backend replaces the old Node server, the server attests every transcript, voice checks (voiceprint, anti-spoofing, browser VAD) are in, and students can edit anywhere in the answer by voice with spoken landmarks, with sentence order witnessed. A local speech engine double-checks dictation and keeps it working offline, and printed answer sheets carry a signed QR code anyone can check. Invigilators can pause, give extra time and make spoken announcements; the server submits for candidates whose laptop died; teachers import rosters from CSV, download all results as a ZIP and get AI-suggested marks. Recordings can expire per exam, each session has its own encryption key, the browser's copy is encrypted, passwords are reset by admin links, and a student's data can be exported or deleted on request. It runs in Docker with one command. Practice papers talk students through every command, students can build simple labelled diagrams by voice, and an Electron kiosk (`desktop/kiosk`) locks an exam laptop to Lekhak. It has a browser test of the whole exam, handled 100 students writing at once, and works with NVDA (choose "Speech: my screen reader"). The demo is in [`docs/demo-script.md`](docs/demo-script.md). The implementation record is in [`docs/implementation/`](docs/implementation/README.md).

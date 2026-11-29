@@ -108,6 +108,7 @@ async def candidate_session(
         voice=setup_for(ml, student),
         speech=speech_settings(student),
         local_key=browser_key(key, session.id),
+        clock_started_at=session.clock_started_at,
     )
 
 

@@ -20,18 +20,23 @@ def write_private(path: Path, data: str | bytes) -> None:
     POSIX: mode 600. Windows has no file modes (chmod only toggles read-only), so the
     inherited ACL is replaced by one that grants the current user alone full control.
     """
-    if isinstance(data, bytes):
-        path.write_bytes(data)
-    else:
-        path.write_text(data)
+    raw = data if isinstance(data, bytes) else data.encode("utf-8")
     if os.name == "nt":
+        path.write_bytes(raw)
         subprocess.run(
             ["icacls", str(path), "/inheritance:r", "/grant:r", f"{getpass.getuser()}:F"],
             check=False,
             capture_output=True,
         )
-    else:
-        path.chmod(0o600)
+        return
+    # Created with mode 600 from the start: writing first and chmod-ing after left the key readable by
+    # other users of the machine for a moment.
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        os.fchmod(fd, 0o600)  # a file that already existed keeps its old mode otherwise
+        os.write(fd, raw)
+    finally:
+        os.close(fd)
 
 
 class Settings(BaseSettings):

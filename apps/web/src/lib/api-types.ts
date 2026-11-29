@@ -1159,6 +1159,8 @@ export interface components {
             speech: components["schemas"]["SpeechSettings-Output"];
             /** Localkey */
             localKey: string;
+            /** Clockstartedat */
+            clockStartedAt: string | null;
         };
         /** CandidateStatus */
         CandidateStatus: {

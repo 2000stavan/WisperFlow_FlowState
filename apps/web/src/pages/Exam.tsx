@@ -172,6 +172,8 @@ function ExamView({ controller }: { controller: ExamController }) {
   const question = currentQuestion(editor.doc, session.paper);
   const answer = editor.doc.answers.find((a) => a.number === question.number)!;
   const submitted = state.phase === 'submitted';
+  // The questions show only once the exam time is running (audit B2), or after submitting.
+  const paperOpen = submitted || Boolean(session.clockStartedAt);
   const pending = state.log.filter((i) => !i.receipt).length;
   const conflict = state.log.find((i) => i.error && !i.receipt && /extend|submitted|time/.test(i.error));
   const status = state.speaking ? 'speaking' : state.input;
@@ -257,9 +259,9 @@ function ExamView({ controller }: { controller: ExamController }) {
               <button
                 key={q.id}
                 aria-current={q.number === question.number}
+                disabled={submitted || !paperOpen}
                 aria-label={`Question ${q.number}, ${count ? `${count} ${count === 1 ? 'sentence' : 'sentences'}` : 'not answered'}`}
                 onClick={() => void controller.goTo(q.number)}
-                disabled={submitted}
               >
                 <span>Q{q.number}</span>
                 <span className="done">{count ? `${count} ✓` : '—'}</span>
@@ -275,9 +277,15 @@ function ExamView({ controller }: { controller: ExamController }) {
             </span>
             {state.integrityEvents > 0 && <span className="pill pill-warn">{state.integrityEvents} screen exits recorded</span>}
           </div>
-          <h1 className="question-text" id="question-title" lang={question.lang}>
-            {question.text}
-          </h1>
+          {paperOpen ? (
+            <h1 className="question-text" id="question-title" lang={question.lang}>
+              {question.text}
+            </h1>
+          ) : (
+            <h1 className="question-text muted" id="question-title">
+              The questions appear when you press Start{rules.allowKeyboard ? ' (or Keyboard, to type)' : ''}. Your exam time starts then.
+            </h1>
+          )}
           <section className="answer" aria-label="Your answer" aria-live={live}>
             <AnswerView answer={answer} lang={question.lang} decorate={decorate} />
           </section>
@@ -343,7 +351,14 @@ function ExamView({ controller }: { controller: ExamController }) {
                   </button>
                 )}
                 {rules.allowKeyboard && (
-                  <button className="btn" aria-pressed={showTyping} onClick={() => setShowTyping(!showTyping)}>
+                  <button
+                    className="btn"
+                    aria-pressed={showTyping}
+                    onClick={() => {
+                      if (!showTyping) void controller.openPaper();
+                      setShowTyping(!showTyping);
+                    }}
+                  >
                     Keyboard
                   </button>
                 )}

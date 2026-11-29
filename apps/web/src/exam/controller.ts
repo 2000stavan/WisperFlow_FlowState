@@ -178,6 +178,8 @@ export class ExamController {
   private segments = 0;
   private lastEventAt = 0;
   private disposed = false;
+  /** openPaper() has been asked for once (it is idempotent). */
+  private paperRequested = false;
   readonly demo = new URLSearchParams(window.location.search).has('demo');
 
   subscribe = (listener: () => void): (() => void) => {
@@ -464,18 +466,13 @@ export class ExamController {
       const why = window.isSecureContext
         ? `The microphone is not available (${errorMessage(err)}).`
         : 'The microphone only works when Lekhak is opened over a secure https address, or on the exam server itself. Please tell your invigilator.';
+      if (session.exam.rules.allowKeyboard) await this.openPaper(); // typing instead: they need the questions
       await this.say(`${why}${session.exam.rules.allowKeyboard ? ' You can type instead.' : ''}`);
       return;
     }
     this.set({ input: 'listening' });
     earcon('start');
-    // The exam time starts now, not when the student joined (audit B2); set-up didn't cost them minutes.
-    try {
-      const clock = await api.post<ClockStart>('/api/candidate/start');
-      if (this.state.session) this.set({ session: { ...this.state.session, deadline: clock.deadline } });
-    } catch {
-      // offline: the server starts the clock with the first change it receives
-    }
+    await this.openPaper();
     const q = currentQuestion(editor.doc, session.paper);
     const practice = this.state.practice;
     const intro = this.restored
@@ -658,10 +655,29 @@ export class ExamController {
 
   // ── Keyboard fallback ──────────────────────────────────
 
+  /**
+   * Shows the questions and starts the exam time (audit B2): the questions stay hidden until the student
+   * presses Start or chooses to type, so nobody can read the paper while the clock isn't running.
+   */
+  async openPaper(): Promise<void> {
+    if (this.paperRequested || this.state.session?.clockStartedAt) return;
+    this.paperRequested = true;
+    let started = new Date().toISOString();
+    try {
+      const clock = await api.post<ClockStart>('/api/candidate/start');
+      started = clock.clockStartedAt ?? started;
+      if (this.state.session) this.set({ session: { ...this.state.session, deadline: clock.deadline } });
+    } catch {
+      // offline: the server starts the clock with the first change it receives
+    }
+    if (this.state.session) this.set({ session: { ...this.state.session, clockStartedAt: started } });
+  }
+
   typeInput(raw: string): Promise<void> {
     const text = raw.trim();
     if (!text || !this.state.session?.exam.rules.allowKeyboard) return Promise.resolve();
     return this.enqueue(async () => {
+      await this.openPaper();
       this.set({ heard: `Typed: ${text}` });
       if (text.startsWith('/')) await this.runCommand(text.slice(1), null, null, null);
       else await this.dictate(text, { source: 'keyboard', audioId: null }, null, null);

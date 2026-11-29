@@ -37,7 +37,7 @@ Submitted 20 of 20, verified 20 of 20. This is a worst case: every student speak
 
 ## Not done (from group B)
 - **B4** streaming recognition (words appear while speaking): large; needs Sarvam's streaming API.
-- **B8** syncing the exam box (formula / table boxes) with the answer sheet: large.
+- **B8** an offline **exam-box** server for halls with no internet that syncs results to the school's server later: large. (An earlier version of this line called it "formula / table boxes"; that was a misreading of `improvements.md`.)
 
 ## Not checked in a browser
 - A9 resend (needs a microphone or fake audio with the network cut), A3 spoken Hindi/Marathi (the messages are unit-tested, not listened to), A1's tone with the second engine (needs the ML group).

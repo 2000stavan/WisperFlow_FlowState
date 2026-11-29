@@ -169,3 +169,4 @@ Notes:
 | 9.5 | "Suggest marks with AI", change a mark, save | ☐ |
 | 9.6 | Reload the exam page mid-exam: "Welcome back" says where you are and the time left | ☐ |
 | 9.7 | Study mode: dictate, tidy with AI, read aloud, download | ☐ |
+| 9.8 | Join a new student: before Start the question text is hidden ("The questions appear when you press Start…"); Start, or Keyboard, shows it and starts the time | ☐ |

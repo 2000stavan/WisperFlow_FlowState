@@ -2894,6 +2894,17 @@
      "localKey": {
       "type": "string",
       "title": "Localkey"
+     },
+     "clockStartedAt": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Clockstartedat"
      }
     },
     "type": "object",
@@ -2911,7 +2922,8 @@
      "chain",
      "voice",
      "speech",
-     "localKey"
+     "localKey",
+     "clockStartedAt"
     ],
     "title": "CandidateSession"
    },

@@ -732,6 +732,9 @@ class CandidateSession(Model):
     speech: SpeechSettings
     #: AES-256 key (base64url) for the browser's IndexedDB copy (TASKS 8.3), derived from the session's data key.
     local_key: str
+    #: When the exam time started (the student pressed Start or first wrote); None before. The page shows the
+    #: questions only after this, so nobody reads the paper before the clock runs.
+    clock_started_at: str | None = None
 
 
 class CandidateStatus(Model):

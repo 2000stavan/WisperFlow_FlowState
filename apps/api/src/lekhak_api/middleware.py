@@ -11,7 +11,8 @@ aren't checked, nor are the requests that create a sign-in (login, sign-up, join
 
 import hmac
 import secrets
-from http.cookies import SimpleCookie
+
+from starlette.requests import cookie_parser
 
 from .config import Settings
 
@@ -50,14 +51,17 @@ DOCS_CSP = (
 )
 
 
-def _cookies(scope) -> SimpleCookie:
-    jar: SimpleCookie = SimpleCookie()
+def _cookies(scope) -> dict[str, str]:
+    """The request's cookies, read exactly as the app reads them (Starlette's parser).
+
+    The CSRF check must see the same sign-in cookies the routes see. A stricter parser here (http.cookies)
+    gave up on a header with one odd cookie in it, saw "no sign-in", and skipped the check, while the routes,
+    with the lenient parser, still found the sign-in.
+    """
+    jar: dict[str, str] = {}
     for name, value in scope.get("headers", []):
         if name == b"cookie":
-            try:
-                jar.load(value.decode("latin-1"))
-            except Exception:  # a malformed cookie header: treat as no cookies
-                pass
+            jar.update(cookie_parser(value.decode("latin-1")))
     return jar
 
 
@@ -75,7 +79,7 @@ class SecurityMiddleware:
             return await self.app(scope, receive, send)
         path: str = scope.get("path", "")
         jar = _cookies(scope)
-        csrf = jar[CSRF_COOKIE].value if CSRF_COOKIE in jar else None
+        csrf = jar.get(CSRF_COOKIE) or None
 
         if (
             scope["method"] in UNSAFE
