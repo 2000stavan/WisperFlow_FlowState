@@ -49,6 +49,7 @@ import {
 import { emphasise } from './emphasis';
 import { HELP_TEXT, parseCommand, repeatRequest } from './parser';
 import { MESSAGES, SPEECH_LANG, feedbackLang, type FeedbackLang } from './messages';
+import { speakLatex } from './latex-speech';
 import { advance, exercisesFor, instruction, practiceCommand, skip, startPractice, type Exercise, type PracticeEvent, type PracticeState } from './practice';
 
 export type InputState = 'off' | 'listening' | 'command' | 'processing';
@@ -886,7 +887,13 @@ export class ExamController {
         }
         const result = await api.post<FormulaResult>('/api/candidate/ai/formula', { spoken: action.spoken, transcriptId });
         this.set({ pending: { kind: 'formula', result, audioHash, audioId, transcriptId } });
-        await this.say(`I will write: ${result.readBack}. Say yes to add it, or no.`);
+        // The read-back is made from the LaTeX that will be written (audit C5), not taken from the same AI reply.
+        const said = speakLatex(result.latex);
+        await this.say(
+          said
+            ? `I will write: ${said}. Say yes to add it, or no.`
+            : `I will write a formula I can't read out exactly. Roughly: ${result.readBack}. Say yes to add it, or no and say it again more simply.`,
+        );
         return true;
       }
       case 'check_unsure': {
