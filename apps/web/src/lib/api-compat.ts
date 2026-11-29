@@ -46,6 +46,7 @@ export const apiCompat: {
   questionMark: Fits<S['QuestionMark'], C.QuestionMark>;
   timerEvent: Fits<S['TimerEvent'], C.TimerEvent>;
   deletionRecord: Fits<S['DeletionRecord'], C.DeletionRecord>;
+  clockStart: Fits<S['ClockStart'], C.ClockStart>;
 } = {
   teacher: true,
   student: true,
@@ -80,4 +81,5 @@ export const apiCompat: {
   questionMark: true,
   timerEvent: true,
   deletionRecord: true,
+  clockStart: true,
 };

@@ -114,3 +114,38 @@ test('"repeat that" repeats what Lekhak said; "repeat the question" still reads 
   assert.deepEqual(parseCommand('repeat the question'), { type: 'action', action: 'read_question' });
   assert.deepEqual(parseCommand('read the question'), { type: 'action', action: 'read_question' });
 });
+
+test('Marathi commands parse without the AI fallback (A3)', () => {
+  const cases: [string, unknown][] = [
+    ['हे वाक्य काढा', { type: 'action', action: 'delete', target: { kind: 'sentence', ref: 'this' } }],
+    ['शेवटचे वाक्य पुसा', { type: 'action', action: 'delete', target: { kind: 'sentence', ref: 'last' } }],
+    ['वाक्य दोन काढा', { type: 'action', action: 'delete', target: { kind: 'sentence', ref: '2' } }],
+    ['अकबर ऐवजी औरंगजेब लिहा', { type: 'action', action: 'replace', find: 'अकबर', replaceWith: 'औरंगजेब' }],
+    ['नवीन परिच्छेद', { type: 'action', action: 'new_paragraph' }],
+    ['पूर्ववत करा', { type: 'action', action: 'undo' }],
+    ['पुढचा प्रश्न', { type: 'action', action: 'next_question' }],
+    ['प्रश्न तिसरा वर जा', { type: 'action', action: 'go_to_question', number: 3 }],
+    ['माझे उत्तर वाचा', { type: 'action', action: 'read', target: { kind: 'answer' } }],
+    ['प्रश्न पुन्हा वाचा', { type: 'action', action: 'read_question' }],
+    ['किती वेळ बाकी आहे', { type: 'action', action: 'time_left' }],
+    ['वाक्य पाच वर जा', { type: 'action', action: 'go_to_sentence', number: 5 }],
+    ['मी कुठे आहे', { type: 'action', action: 'where_am_i' }],
+    ['सबमिट करा', { type: 'action', action: 'submit' }],
+    ['होय', { type: 'action', action: 'confirm' }],
+    ['नाही', { type: 'action', action: 'cancel' }],
+  ];
+  for (const [said, expected] of cases) assert.deepEqual(parseCommand(said), expected, said);
+});
+
+test('every spoken message exists in English, Hindi and Marathi (A3)', async () => {
+  const { MESSAGES, feedbackLang } = await import('../src/exam/messages');
+  assert.equal(feedbackLang('mr-IN'), 'mr');
+  assert.equal(feedbackLang('hi-IN'), 'hi');
+  assert.equal(feedbackLang('ta-IN'), 'en');
+  for (const [key, make] of Object.entries(MESSAGES)) {
+    const table = (make as (...a: unknown[]) => Record<string, string>)(2, 'x');
+    for (const lang of ['en', 'hi', 'mr']) assert.ok(table[lang]?.trim(), `${key} in ${lang}`);
+    assert.notEqual(table.mr, table.en, `${key} is translated`);
+  }
+  assert.equal(MESSAGES.deleteParagraphAsk(2).mr, 'हा परिच्छेद आणि त्यातील 2 वाक्ये काढायची? बटण दाबून होय किंवा नाही म्हणा.');
+});

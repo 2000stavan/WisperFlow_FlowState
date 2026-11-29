@@ -177,6 +177,7 @@ async def verify(
     document: AnswerDocument = request.document
     sentences: list[SentenceVerdict] = []
     seen: set[str] = set()
+    dictated: list[tuple[str, str, str]] = []  # (sentence id, transcript id, text) of sentences spoken in one go
     for sentence in document.sentences():
         seen.add(sentence.id)
         w = witnessed.get(sentence.id)
@@ -186,6 +187,9 @@ async def verify(
         elif w[0] == hash_text(sentence.text):
             origin = origin_of(sentence.id, sentence.text)
             status = "ok" if origin.attested else "unattested"
+            history = histories.get(sentence.id, [])
+            if status == "ok" and origin.origin == "spoken" and len(history) == 1 and history[0].get("transcriptId"):
+                dictated.append((sentence.id, history[0]["transcriptId"], sentence.text))
         else:
             origin = origin_of(sentence.id, None)
             status = "modified"
@@ -211,6 +215,12 @@ async def verify(
                     audio_hash=row.entry.get("audioHash"),
                 )
             )
+
+    # Each transcript's words can be used once across the whole answer (B5): the same heard words can't be
+    # inserted again as another sentence, even though each copy on its own is a contiguous run of them.
+    reused = attest.overused(dictated, transcripts)
+    if reused:
+        sentences = [s.model_copy(update={"status": "unattested"}) if s.sentence_id in reused else s for s in sentences]
 
     # Order (Phase 4): the submitted structure must be the last one the witness was told about.
     # A chain with changes but no layoutHash at all predates order witnessing: reported, not failed.

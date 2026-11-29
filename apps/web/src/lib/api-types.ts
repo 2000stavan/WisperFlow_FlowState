@@ -830,6 +830,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/candidate/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start
+         * @description The student pressed Start: the exam time begins now, not when they joined (audit B2).
+         */
+        post: operations["start_api_candidate_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/candidate/log": {
         parameters: {
             query?: never;
@@ -891,6 +911,9 @@ export interface paths {
         /**
          * Pulse
          * @description Polled by the exam page: the clock (paused or extended by the invigilator) and new announcements.
+         *
+         *     It also says how much the page hasn't got to the server yet, so the invigilator can see who is offline or
+         *     not syncing (audit B3). The live view is told when that changes or when a page comes back after a gap.
          */
         get: operations["pulse_api_candidate_pulse_get"];
         put?: never;
@@ -1158,6 +1181,13 @@ export interface components {
              * @default 1
              */
             joins: number;
+            /** Lastseenat */
+            lastSeenAt: string | null;
+            /**
+             * Unsynced
+             * @default 0
+             */
+            unsynced: number;
         };
         /** CandidateStudent */
         CandidateStudent: {
@@ -1187,6 +1217,16 @@ export interface components {
         CleanupResult: {
             /** Text */
             text: string;
+        };
+        /**
+         * ClockStart
+         * @description The exam time began (audit B2): the new deadline, and when the clock started.
+         */
+        ClockStart: {
+            /** Deadline */
+            deadline: string;
+            /** Clockstartedat */
+            clockStartedAt: string | null;
         };
         /** CommandOutcome */
         CommandOutcome: {
@@ -1497,6 +1537,8 @@ export interface components {
             joinCode: string;
             /** Rollnumber */
             rollNumber: string;
+            /** Pin */
+            pin?: string | null;
         };
         /** LogEntry */
         "LogEntry-Input": {
@@ -1745,6 +1787,11 @@ export interface components {
             keyId: string;
             /** Publickey */
             publicKey: string;
+            /**
+             * Previous
+             * @default []
+             */
+            previous: components["schemas"]["RetiredKey"][];
         };
         /**
          * Pulse
@@ -1909,6 +1956,13 @@ export interface components {
         RetentionRequest: {
             /** Audioretentiondays */
             audioRetentionDays: number | null;
+        };
+        /** RetiredKey */
+        RetiredKey: {
+            /** Keyid */
+            keyId: string;
+            /** Publickey */
+            publicKey: string;
         };
         /** ReviewExam */
         ReviewExam: {
@@ -2328,6 +2382,11 @@ export interface components {
             id: string;
             /** Createdat */
             createdAt: string;
+            /**
+             * Haspin
+             * @default false
+             */
+            hasPin: boolean;
         };
         /** StudentInput */
         StudentInput: {
@@ -2350,6 +2409,8 @@ export interface components {
              * @default []
              */
             keyterms: string[];
+            /** Pin */
+            pin?: string | null;
         };
         /**
          * SubmissionSeal
@@ -4150,6 +4211,26 @@ export interface operations {
             };
         };
     };
+    start_api_candidate_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClockStart"];
+                };
+            };
+        };
+    };
     append_log_api_candidate_log_post: {
         parameters: {
             query?: never;
@@ -4253,6 +4334,7 @@ export interface operations {
         parameters: {
             query?: {
                 after?: number;
+                unsynced?: number;
             };
             header?: never;
             path?: never;

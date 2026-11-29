@@ -44,10 +44,17 @@ export const StudentInput = z.object({
   needs: z.string().trim().max(300).default(''),
   /** The student's voice profile: names and words recognition should favour for them. */
   keyterms: z.array(z.string().trim().min(1).max(64)).max(50).default([]),
+  /** Joining PIN (audit B1): 4 to 8 digits sets it, '' removes it, absent keeps it. */
+  pin: z.string().trim().regex(/^(\d{4,8})?$/, 'Use 4 to 8 digits').nullish(),
 });
 export type StudentInput = z.infer<typeof StudentInput>;
 
-export const Student = StudentInput.extend({ id: z.string(), createdAt: z.string() });
+export const Student = StudentInput.omit({ pin: true }).extend({
+  id: z.string(),
+  createdAt: z.string(),
+  /** The student needs a PIN to join; the PIN itself is never sent back. */
+  hasPin: z.boolean().default(false),
+});
 export type Student = z.infer<typeof Student>;
 
 // ── Papers ───────────────────────────────────────────────────
@@ -151,6 +158,8 @@ export type DeletionRecord = z.infer<typeof DeletionRecord>;
 export const JoinRequest = z.object({
   joinCode: z.string().trim().toUpperCase().min(4).max(12),
   rollNumber: z.string().trim().min(1).max(40),
+  /** Only for students whose teacher set a joining PIN (audit B1). */
+  pin: z.string().trim().max(8).nullish(),
 });
 export type JoinRequest = z.infer<typeof JoinRequest>;
 
@@ -209,6 +218,10 @@ export const SpeechSettings = z.object({
 export type SpeechSettings = z.infer<typeof SpeechSettings>;
 export const DEFAULT_SPEECH: SpeechSettings = { pace: 1, speaker: null, verbosity: 'normal' };
 
+/** The exam time began when the student pressed Start (audit B2). */
+export const ClockStart = z.object({ deadline: z.string(), clockStartedAt: z.string().nullable() });
+export type ClockStart = z.infer<typeof ClockStart>;
+
 export const CandidateSession = z.object({
   sessionId: z.string(),
   exam: z.object({ id: z.string(), title: z.string(), rules: ExamRules, status: ExamStatus }),
@@ -233,6 +246,10 @@ export const CandidateSession = z.object({
 export type CandidateSession = z.infer<typeof CandidateSession>;
 
 export const CandidateStatus = z.object({
+  /** When the exam page last checked in, every 5 s while open (audit B3). */
+  lastSeenAt: z.string().nullable().default(null),
+  /** Changes and recordings not yet on the server at that check-in. */
+  unsynced: z.number().int().nonnegative().default(0),
   sessionId: z.string(),
   studentName: z.string(),
   rollNumber: z.string(),

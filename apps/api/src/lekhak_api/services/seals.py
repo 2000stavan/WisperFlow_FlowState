@@ -48,12 +48,13 @@ async def check_seal(signer: Signer, store: Store, payload: str) -> SealCheck:
         seal = SubmissionSeal.model_validate(raw)
     except (PayloadError, ValidationError):
         return SealCheck(valid=False, reason="This isn't a Lekhak answer-sheet code.", seal=None, on_record="unknown")
-    if seal.key_id != signer.key_id:
+    public = signer.public_raw_for(seal.key_id)  # the current key, or one retired by a rotation (audit B7)
+    if public is None:
         return SealCheck(
             valid=False, reason="Signed with a key this server doesn't use.", seal=seal, on_record="unknown"
         )
     try:
-        good = len(unb64u(signature)) == 64 and verify(signer.public_raw, message, signature)
+        good = len(unb64u(signature)) == 64 and verify(public, message, signature)
     except ValueError:
         good = False
     if not good:

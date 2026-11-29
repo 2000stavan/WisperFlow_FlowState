@@ -60,6 +60,8 @@ class StudentRow(Base):
     tts_speaker: Mapped[str | None] = mapped_column(String(32))
     #: brief / normal / detailed; None: normal.
     verbosity: Mapped[str | None] = mapped_column(String(16))
+    #: Joining PIN, hashed like a password (audit B1). None: the roll number and code are enough.
+    pin_hash: Mapped[str | None] = mapped_column(String(300))
     #: This student's data key (encrypts the voiceprint), wrapped by the master key (TASKS 8.2).
     data_key: Mapped[bytes | None] = mapped_column(LargeBinary)
 
@@ -132,6 +134,12 @@ class ExamSessionRow(Base):
     verify: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     #: The signed submission (SealedSubmission), made at submit (TASKS 6.2).
     sealed: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    #: When the exam page last checked in (its 5-second pulse), and how many changes and recordings it
+    #: still had waiting for the server then (audit B3): the invigilator sees who is offline or not syncing.
+    last_seen_at: Mapped[str | None] = mapped_column(String(32))
+    unsynced: Mapped[int | None] = mapped_column(Integer)
+    #: When the exam time started for this candidate: Start pressed or the first change (audit B2).
+    clock_started_at: Mapped[str | None] = mapped_column(String(32))
     #: When the invigilator paused this candidate; the time doesn't count until resumed (TASKS 7.1).
     paused_at: Mapped[str | None] = mapped_column(String(32))
     #: The invigilator's timer changes, in order: [{at, action, minutes}].

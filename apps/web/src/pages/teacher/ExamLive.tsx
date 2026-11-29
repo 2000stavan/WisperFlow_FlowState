@@ -274,6 +274,17 @@ export function ExamLive() {
                     <td>
                       <div className="row" style={{ gap: 6 }}>
                         <span className="pill">{c.entries} witnessed</span>
+                        {/* Audit B3: a page that stopped checking in (every 5 s) is offline; one that did but still holds changes is not syncing. */}
+                        {c.state === 'writing' && c.lastSeenAt && Date.now() - Date.parse(c.lastSeenAt) > 20_000 && (
+                          <span className="pill pill-bad" title="The exam page hasn't reached the server recently: laptop asleep, closed, or off the network. Its work is kept on the laptop.">
+                            offline {timeAgo(c.lastSeenAt)}
+                          </span>
+                        )}
+                        {c.state === 'writing' && c.unsynced > 0 && (
+                          <span className="pill pill-warn" title="Changes or recordings on the laptop that haven't reached the server yet">
+                            {c.unsynced} not synced
+                          </span>
+                        )}
                         {c.integrityEvents > 0 && <span className="pill pill-warn">{c.integrityEvents} exits</span>}
                         {c.joins > 1 && (
                           <span

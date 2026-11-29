@@ -1,0 +1,66 @@
+# Lekhak CI (audit B9): type check, lint, unit tests, web build and the browser tests on every push and PR.
+# The voice-model libraries (PyTorch etc., several GB) are left out: the tests use fakes.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install
+        run: |
+          npm ci
+          uv --directory apps/api sync --frozen --no-group ml
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Lint (API)
+        working-directory: apps/api
+        run: |
+          uv run --no-sync ruff check .
+          uv run --no-sync ruff format --check .
+
+      - name: Unit tests (contracts, web, kiosk)
+        run: |
+          npm test --workspaces --if-present
+          npm run test:kiosk
+
+      - name: API tests
+        working-directory: apps/api
+        run: uv run --no-sync pytest -q
+
+      - name: Build the web app
+        run: npm run build -w @lekhak/web
+
+      - name: Browser tests (Playwright, Chrome)
+        run: npx playwright test
+        env:
+          PW_CHANNEL: chrome
+
+      - name: Keep the browser test trace on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: test-results/
+          retention-days: 7

@@ -34,7 +34,7 @@ from ..schemas import (
     Teacher,
     WitnessRecord,
 )
-from ..security import new_id, new_join_code, new_token, now_iso, token_hash
+from ..security import hash_password, new_id, new_join_code, new_token, now_iso, token_hash
 
 #: Event details the browser logs when the student leaves the exam screen (locked-screen rule).
 SCREEN_EXITS = frozenset({"tab_hidden", "focus_lost", "fullscreen_exit"})
@@ -56,6 +56,7 @@ def student_model(row: StudentRow) -> Student:
         needs=row.needs,
         keyterms=list(row.keyterms or []),
         created_at=row.created_at,
+        has_pin=bool(row.pin_hash),
     )
 
 
@@ -192,6 +193,8 @@ class Store:
         row.language = data.language
         row.needs = data.needs
         row.keyterms = list(data.keyterms)
+        if getattr(data, "pin", None) is not None:  # absent: keep; "": remove; digits: set (audit B1)
+            row.pin_hash = hash_password(data.pin) if data.pin else None
         await self.db.commit()
         return row
 

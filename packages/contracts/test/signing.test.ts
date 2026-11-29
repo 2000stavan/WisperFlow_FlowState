@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { b64u, canonicalJson, checkPayload, receiptMessage, verifySignature, type PublicKey } from '../src';
 
 const v = JSON.parse(readFileSync(new URL('../test-vectors.json', import.meta.url), 'utf8')).signing;
-const key: PublicKey = { algorithm: 'Ed25519', keyId: v.keyId, publicKey: v.publicKey };
+const key: PublicKey = { algorithm: 'Ed25519', keyId: v.keyId, publicKey: v.publicKey, previous: [] };
 
 test('a genuine printed code checks out offline', async () => {
   const result = await checkPayload(v.payload, key);
@@ -27,4 +27,16 @@ test('receipts verify, and only for their own entry', async () => {
   const r = v.receipt;
   assert.equal(await verifySignature(v.publicKey, receiptMessage(v.keyId, r), r.signature), true);
   assert.equal(await verifySignature(v.publicKey, receiptMessage(v.keyId, { ...r, seq: r.seq + 1 }), r.signature), false);
+});
+
+test('a sheet signed before a key rotation still checks out with the retired key (audit B7)', async () => {
+  const rotated: PublicKey = {
+    algorithm: 'Ed25519',
+    keyId: 'ffffffffffffffff',
+    publicKey: 'A'.repeat(43),
+    previous: [{ keyId: v.keyId, publicKey: v.publicKey }],
+  };
+  assert.equal((await checkPayload(v.payload, rotated)).valid, true);
+  const unknown: PublicKey = { ...rotated, previous: [] };
+  assert.equal((await checkPayload(v.payload, unknown)).valid, false);
 });

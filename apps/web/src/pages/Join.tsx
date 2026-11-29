@@ -8,6 +8,7 @@ export function JoinPage() {
   const navigate = useNavigate();
   const [joinCode, setJoinCode] = useState('');
   const [rollNumber, setRollNumber] = useState('');
+  const [pin, setPin] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -16,7 +17,7 @@ export function JoinPage() {
     setBusy(true);
     setError(null);
     try {
-      await api.post('/api/candidate/join', { joinCode, rollNumber });
+      await api.post('/api/candidate/join', { joinCode, rollNumber, pin: pin || undefined });
       navigate('/exam');
     } catch (err) {
       setError(errorMessage(err));
@@ -59,6 +60,10 @@ export function JoinPage() {
           <label className="field">
             <span>Roll number</span>
             <input className="input" value={rollNumber} onChange={(e) => setRollNumber(e.target.value)} required autoComplete="off" />
+          </label>
+          <label className="field">
+            <span>PIN (only if your teacher gave you one)</span>
+            <input className="input" value={pin} onChange={(e) => setPin(e.target.value.replace(/[^0-9]/g, '').slice(0, 8))} inputMode="numeric" autoComplete="off" />
           </label>
           {error && (
             <p className="error-text" role="alert">

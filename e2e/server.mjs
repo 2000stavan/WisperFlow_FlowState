@@ -12,7 +12,10 @@ if (!existsSync(join(import.meta.dirname, '..', 'apps', 'web', 'dist', 'index.ht
   throw new Error('No built web app: run `npm run build -w @lekhak/web` first.');
 }
 
-const port = process.env.E2E_PORT ?? '8799';
+// `node e2e/server.mjs --with-sarvam --port 8798`: keep the Sarvam key from apps/api/.env (speech load test, B11).
+const withSarvam = process.argv.includes('--with-sarvam');
+const portArg = process.argv.indexOf('--port');
+const port = portArg > 0 ? process.argv[portArg + 1] : (process.env.E2E_PORT ?? '8799');
 const child = spawn(python, ['-m', 'uvicorn', 'lekhak_api.main:app', '--host', '127.0.0.1', '--port', port], {
   cwd: api,
   stdio: 'inherit',
@@ -20,7 +23,7 @@ const child = spawn(python, ['-m', 'uvicorn', 'lekhak_api.main:app', '--host', '
     ...process.env,
     DATA_DIR: mkdtempSync(join(tmpdir(), 'lekhak-e2e-')),
     ML_MODELS: '',
-    SARVAM_API_KEY: '',
+    ...(withSarvam ? {} : { SARVAM_API_KEY: '' }),
     AUTO_SUBMIT_SECONDS: '0',
     RETENTION_SECONDS: '0',
   },

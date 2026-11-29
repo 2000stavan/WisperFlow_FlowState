@@ -57,3 +57,16 @@ test('skip and repeat, in English and Hindi', () => {
   assert.deepEqual(step.state.skipped, ['dictate']);
   assert.match(step.say, /^Skipped\. Exercise 2 of 10/);
 });
+
+test('built-in presets: 20 minutes per hour of extra time, in multiples of 5 (audit B6)', async () => {
+  const { BUILT_IN_PRESETS, compensatoryMinutes } = await import('../src/exam/presets');
+  assert.equal(compensatoryMinutes(180), 60); // a 3-hour paper
+  assert.equal(compensatoryMinutes(90), 30);
+  assert.equal(compensatoryMinutes(40), 15); // 13.3 rounds up to 15
+  assert.equal(compensatoryMinutes(10), 5); // never less than 5
+  const base = { durationMinutes: 120, extraTimeMinutes: 0, strictMode: false, allowKeyboard: true, allowFormulas: true, lockScreen: true, practice: false };
+  assert.equal(BUILT_IN_PRESETS.find((p) => p.id === 'builtin:depwd-2018')!.apply(base).extraTimeMinutes, 40);
+  const language = BUILT_IN_PRESETS.find((p) => p.id === 'builtin:language-paper')!.apply(base);
+  assert.equal(language.strictMode, true);
+  assert.equal(language.allowKeyboard, false);
+});

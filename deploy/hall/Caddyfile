@@ -1,0 +1,23 @@
+# HTTPS for an exam hall on a local network (audit A8).
+# Browsers only allow the microphone (and Web Crypto, for the encrypted local copy) on https:// or on the
+# machine itself, so student laptops must reach Lekhak over https. Caddy makes its own certificate
+# authority here (no internet needed); install its root certificate on each student laptop once
+# (docs/hall-https.md).
+{
+	local_certs
+	# Don't try to install the root into this container's own trust store.
+	skip_install_trust
+}
+
+# LEKHAK_HOST: the address students type, e.g. 192.168.1.20 (the invigilator laptop's IP) or lekhak.local.
+https://{$LEKHAK_HOST:localhost}, https://localhost {
+	tls internal
+	reverse_proxy lekhak:8787
+	# Audio uploads and the live feed (server-sent events) pass straight through.
+	encode zstd gzip
+}
+
+# Plain http on the hall network sends people to https.
+http://{$LEKHAK_HOST:localhost} {
+	redir https://{host}{uri} permanent
+}

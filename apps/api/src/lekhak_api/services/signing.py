@@ -45,10 +45,16 @@ def key_id_of(public_raw: bytes) -> str:
 
 
 class Signer:
-    def __init__(self, private: Ed25519PrivateKey):
+    def __init__(self, private: Ed25519PrivateKey, retired: dict[str, bytes] | None = None):
         self._private = private
         self.public_raw = private.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
         self.key_id = key_id_of(self.public_raw)
+        #: Public keys of earlier signing keys (key id → raw key), so sheets printed before a rotation still
+        #: verify (audit B7). Only the public half is kept: nothing can be signed with a retired key.
+        self.retired: dict[str, bytes] = retired or {}
+
+    def public_raw_for(self, key_id: str) -> bytes | None:
+        return self.public_raw if key_id == self.key_id else self.retired.get(key_id)
 
     @classmethod
     def from_seed(cls, seed: bytes) -> "Signer":
@@ -62,7 +68,9 @@ class Signer:
                 serialization.Encoding.Raw, serialization.PrivateFormat.Raw, serialization.NoEncryption()
             )
             write_private(path, seed.hex())
-        return cls.from_seed(bytes.fromhex(path.read_text().strip()))
+        signer = cls.from_seed(bytes.fromhex(path.read_text().strip()))
+        signer.retired = load_retired(path.parent / RETIRED_DIR)
+        return signer
 
     @property
     def public_key(self) -> str:
@@ -82,6 +90,37 @@ class Signer:
         message = canonical_json(seal).encode("utf-8")
         signature = self.sign(message)
         return seal, signature, f"{b64u(message)}.{signature}"
+
+
+RETIRED_DIR = "retired-signing"
+
+
+def load_retired(folder: Path) -> dict[str, bytes]:
+    """data/retired-signing/<key id>.pub: base64url raw public keys of earlier signing keys."""
+    keys: dict[str, bytes] = {}
+    if folder.is_dir():
+        for path in sorted(folder.glob("*.pub")):
+            try:
+                raw = unb64u(path.read_text().strip())
+            except ValueError:
+                continue
+            if len(raw) == 32:
+                keys[key_id_of(raw)] = raw
+    return keys
+
+
+def rotate_signing_key(path: Path) -> tuple[str, str]:
+    """Keeps the current key's public half in data/retired-signing/, then makes a new signing key.
+    Returns (old key id, new key id). Restart the API afterwards."""
+    old = Signer.load_or_create(path)
+    folder = path.parent / RETIRED_DIR
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{old.key_id}.pub").write_text(old.public_key)
+    seed = Ed25519PrivateKey.generate().private_bytes(
+        serialization.Encoding.Raw, serialization.PrivateFormat.Raw, serialization.NoEncryption()
+    )
+    write_private(path, seed.hex())
+    return old.key_id, Signer.load_or_create(path).key_id
 
 
 def receipt_message(key_id: str, session_id: str, seq: int, entry_hash: str, received_at: str) -> bytes:

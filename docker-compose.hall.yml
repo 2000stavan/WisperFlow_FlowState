@@ -1,0 +1,43 @@
+# An exam hall without internet, or with student laptops on the local network (audit A8):
+#
+#   LEKHAK_HOST=192.168.1.20 docker compose -f docker-compose.hall.yml up --build
+#
+# Students open https://192.168.1.20 (after installing the hall's root certificate once, see
+# docs/hall-https.md). Lekhak itself isn't published on a port: only Caddy, which adds HTTPS, can reach it,
+# so the client address it forwards can be trusted for rate limits.
+services:
+  lekhak:
+    build:
+      context: .
+      args:
+        LEKHAK_ML: "1"
+    image: lekhak:latest
+    env_file:
+      - path: apps/api/.env
+        required: false
+    environment:
+      DATA_DIR: /data
+      HOST: 0.0.0.0
+      SECURE_COOKIES: "true"          # served over https
+      FORWARDED_ALLOW_IPS: "*"        # only Caddy can reach this container (no published port)
+    volumes:
+      - lekhak-data:/data
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2.10.2
+    depends_on:
+      - lekhak
+    ports:
+      - "443:443"
+      - "80:80"
+    environment:
+      LEKHAK_HOST: ${LEKHAK_HOST:-localhost}
+    volumes:
+      - ./deploy/hall/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data          # the hall's certificate authority: keep it, or laptops must trust a new one
+    restart: unless-stopped
+
+volumes:
+  lekhak-data:
+  caddy-data:
