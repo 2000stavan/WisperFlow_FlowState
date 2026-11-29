@@ -1,0 +1,15 @@
+{
+  "name": "Lekhak: voice scribe for exams",
+  "short_name": "Lekhak",
+  "description": "Write exam answers by voice, with every word provably yours.",
+  "start_url": "/join",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f4f2ec",
+  "theme_color": "#14213d",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/icon-maskable.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}

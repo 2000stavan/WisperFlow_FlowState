@@ -365,6 +365,23 @@ function ExamView({ controller }: { controller: ExamController }) {
             )}
           </div>
           <div className="row dock-actions">
+            {!submitted && state.input !== 'off' && (
+              // Survey S12: phones and tablets have no Space bar. Press and hold this instead; release to send.
+              <button
+                type="button"
+                className={`btn btn-lg hold-button ${status === 'command' ? 'hold-button-down' : ''}`}
+                aria-label="Hold to give a command"
+                onPointerDown={(e) => {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  controller.commandKey(true);
+                }}
+                onPointerUp={() => controller.commandKey(false)}
+                onPointerCancel={() => controller.commandKey(false)}
+                onContextMenu={(e) => e.preventDefault()}
+              >
+                <CommandIcon /> {status === 'command' ? 'Listening… release to send' : 'Hold for a command'}
+              </button>
+            )}
             {submitted ? (
               <button className="btn btn-primary btn-lg" onClick={() => void controller.leave().then(() => navigate('/'))}>
                 Finish
@@ -411,8 +428,11 @@ function ExamView({ controller }: { controller: ExamController }) {
         </div>
         {!submitted && (
           <p className="small muted" style={{ maxWidth: 1180, margin: '10px auto 0' }}>
-            Hold <span className="kbd">Space</span> (or a USB button sending F13) to give a command. Say “help” while holding it to hear all
-            commands.
+            <span className="hint-keys">
+              Hold <span className="kbd">Space</span> (or a USB button sending F13) to give a command. Say “help” while holding it to hear all
+              commands.
+            </span>
+            <span className="hint-touch">After Start, press and hold “Hold for a command”, speak, then let go. Say “help” to hear all commands.</span>
           </p>
         )}
       </section>
