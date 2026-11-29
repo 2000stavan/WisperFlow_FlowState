@@ -54,6 +54,10 @@ export const EditAction = z.discriminatedUnion('action', [
   z.object({ ...action, action: z.literal('previous_question') }),
   z.object({ ...action, action: z.literal('where_am_i') }),
   z.object({ ...action, action: z.literal('time_left') }),
+  /** "How many words": the words in this answer, against the question's word guide if it has one (audit C1). */
+  z.object({ ...action, action: z.literal('word_count') }),
+  /** "Read all questions": every question with its marks, as a sighted student skims the paper (audit C2). */
+  z.object({ ...action, action: z.literal('read_all_questions') }),
   z.object({ ...action, action: z.literal('check_unsure') }),
   z.object({ ...action, action: z.literal('help') }),
   z.object({ ...action, action: z.literal('submit') }),

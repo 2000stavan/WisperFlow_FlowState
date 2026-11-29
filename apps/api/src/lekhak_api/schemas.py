@@ -125,6 +125,7 @@ class SimpleAction(_Action):
     action: Literal[
         "new_paragraph", "undo", "read_question", "next_question", "previous_question", "where_am_i",
         "time_left", "check_unsure", "help", "submit", "confirm", "cancel", "read_from_here", "insert_after_this",
+        "word_count", "read_all_questions",
     ]  # fmt: skip
 
 
@@ -231,6 +232,8 @@ class Question(Model):
     marks: Annotated[float, Field(ge=0)]
     lang: Language
     terms: Annotated[list[Annotated[str, StringConstraints(max_length=64)]], Field(max_length=50)]
+    #: About how many words the answer should be (audit C1); None: not stated.
+    words: Annotated[int, Field(gt=0, le=5000)] | None = None
 
 
 class QuestionPaper(Model):
@@ -398,6 +401,7 @@ class QuestionInput(Model):
     marks: Annotated[float, Field(ge=0)]
     lang: Language
     terms: Annotated[list[Term], Field(max_length=50)] = []
+    words: Annotated[int, Field(gt=0, le=5000)] | None = None
 
 
 class PaperDraft(Model):

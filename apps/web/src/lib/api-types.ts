@@ -1828,6 +1828,8 @@ export interface components {
             lang: "en-IN" | "hi-IN" | "mr-IN" | "bn-IN" | "gu-IN" | "kn-IN" | "ml-IN" | "od-IN" | "pa-IN" | "ta-IN" | "te-IN";
             /** Terms */
             terms: string[];
+            /** Words */
+            words: number | null;
         };
         /** QuestionAnswer */
         "QuestionAnswer-Input": {
@@ -1863,6 +1865,8 @@ export interface components {
              * @default []
              */
             terms: string[];
+            /** Words */
+            words?: number | null;
         };
         /** QuestionInput */
         "QuestionInput-Output": {
@@ -1880,6 +1884,8 @@ export interface components {
              * @default []
              */
             terms: string[];
+            /** Words */
+            words: number | null;
         };
         /** QuestionMark */
         QuestionMark: {
@@ -2264,7 +2270,7 @@ export interface components {
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
-            action: "cancel" | "check_unsure" | "confirm" | "help" | "insert_after_this" | "new_paragraph" | "next_question" | "previous_question" | "read_from_here" | "read_question" | "submit" | "time_left" | "undo" | "where_am_i";
+            action: "cancel" | "check_unsure" | "confirm" | "help" | "insert_after_this" | "new_paragraph" | "next_question" | "previous_question" | "read_all_questions" | "read_from_here" | "read_question" | "submit" | "time_left" | "undo" | "where_am_i" | "word_count";
         };
         /** SnapshotRequest */
         SnapshotRequest: {

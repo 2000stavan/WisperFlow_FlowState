@@ -148,6 +148,8 @@ const RULES: Rule[] = [
   [/^where\s+am\s+i$/iu, () => act({ action: 'where_am_i' })],
   [/^(?:how\s+much\s+)?time(?:\s+is)?(?:\s+left|\s+remaining)?$|^how\s+much\s+time(?:\s+is)?\s+left$/iu, () => act({ action: 'time_left' })],
   [/^(?:help|what\s+can\s+i\s+say|commands)$/iu, () => act({ action: 'help' })],
+  [/^(?:how\s+many\s+words(?:\s+(?:have\s+i\s+(?:written|got)|is\s+(?:it|this|my\s+answer)|so\s+far|in\s+(?:this|my)\s+answer))?|word\s+count|count\s+(?:the\s+|my\s+)?words)$/iu, () => act({ action: 'word_count' })],
+  [/^(?:read|list)\s+(?:me\s+)?(?:all|every|all\s+the)\s+questions?$|^read\s+(?:me\s+)?the\s+(?:whole\s+)?paper$|^what\s+are\s+the\s+questions$/iu, () => act({ action: 'read_all_questions' })],
 
   // Finishing
   [/^submit(?:\s+(?:my\s+)?(?:answers?|paper|exam))?$/iu, () => act({ action: 'submit' })],
@@ -167,6 +169,8 @@ const RULES: Rule[] = [
   [/^नया\s+(?:पैराग्राफ|अनुच्छेद)$/u, () => act({ action: 'new_paragraph' })],
   [/^(?:कितना\s+)?समय\s+(?:कितना\s+)?बचा(?:\s+है)?$/u, () => act({ action: 'time_left' })],
   [/^(?:मदद|सहायता)$/u, () => act({ action: 'help' })],
+  [/^(?:कितने\s+शब्द(?:\s+(?:हुए|हो\s+गए|लिखे))?|शब्द\s+गिनो)$/u, () => act({ action: 'word_count' })],
+  [/^(?:सारे|सभी|सब)\s+(?:प्रश्न|सवाल)\s+(?:पढ़ो|पढो|सुनाओ)$/u, () => act({ action: 'read_all_questions' })],
   [/^(?:जमा\s+करो|सबमिट\s+करो|सबमिट)$/u, () => act({ action: 'submit' })],
   [/^(?:वापस\s+करो|अनडू)$/u, () => act({ action: 'undo' })],
   // Hindi: the cursor
@@ -208,6 +212,8 @@ const RULES: Rule[] = [
   [/^(?:मागचे|मागील)\s+वाक्य$/u, () => act({ action: 'go_to', place: 'previous' })],
   [/^(?:मी\s+कुठे\s+आहे|मी\s+कुठे)$/u, () => act({ action: 'where_am_i' })],
   [/^(?:मदत|मदत\s+करा)$/u, () => act({ action: 'help' })],
+  [/^(?:किती\s+शब्द(?:\s+(?:झाले|लिहिले))?|शब्द\s+मोजा)$/u, () => act({ action: 'word_count' })],
+  [/^(?:सगळे|सर्व)\s+प्रश्न\s+(?:वाचा|वाचून\s+दाखवा)$/u, () => act({ action: 'read_all_questions' })],
   [mr(`(?:बॉक्स|डबा)\\s+(?:जोडा|बनवा)\\s+(.+)`), (m) => act({ action: 'diagram', op: 'add_box', label: m[1]! })],
   // Hindi: voice settings
   [hi('(?:तेज़|तेज|जल्दी)\\s+(?:बोलो|पढ़ो|पढो|बोलिए)'), () => act({ action: 'set_voice', change: 'faster' })],
@@ -235,7 +241,7 @@ export function parseCommand(text: string): EditAction | null {
 
 export const HELP_TEXT =
   'Hold the command key and say: delete that, replace a word with another, spell it, new paragraph, undo, ' +
-  'read my answer, read the question, repeat that, next question, question two, check words, formula followed by the maths, ' +
+  'read my answer, read the question, read all questions, how many words, repeat that, next question, question two, check words, formula followed by the maths, ' +
   'how much time is left, where am I, or submit. To move around: go to sentence two, go to paragraph one, ' +
   'next sentence, previous sentence, go to the start or end, read from here, insert after this, ' +
   'move this sentence up or down, delete sentence three. Say speak faster, slower, change voice, or be brief.';

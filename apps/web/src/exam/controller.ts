@@ -156,6 +156,8 @@ export class ExamController {
   private resendDelay = 3000;
   /** Said once when the student presses Start after a recovery (A5). */
   private restored: string | null = null;
+  /** The paper overview (audit C2) is spoken once, on the first Start. */
+  private overviewGiven = false;
   /** The last thing Lekhak said, for "repeat that" (A6). */
   private lastSaid: { text: string; lang: Parameters<typeof speak>[1] } | null = null;
   private readonly listeners = new Set<() => void>();
@@ -470,8 +472,15 @@ export class ExamController {
       : practice
       ? 'This is a practice paper. Lekhak will talk you through each command once. To move on, hold the space bar and say skip; to hear the exercise again, say what should I do. '
       : this.tr('examStarted');
+    const firstStart = !this.restored && !practice && !this.overviewGiven && session.paper.questions.length > 1;
     this.restored = null;
     await this.speakLocal(intro);
+    if (firstStart) {
+      this.overviewGiven = true;
+      const { rules } = session.exam;
+      const marks = session.paper.questions.reduce((n, x) => n + x.marks, 0);
+      await this.sayIn('paperOverview', session.paper.questions.length, marks, rules.durationMinutes + rules.extraTimeMinutes);
+    }
     await this.say(questionIntro(q), q.lang);
     if (practice) await this.say(instruction(practice, this.exercises));
   }

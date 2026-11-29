@@ -109,6 +109,19 @@ export const MESSAGES = {
     hi: `जमा नहीं हो सका (${reason})। आपका काम सुरक्षित है; फिर कोशिश कीजिए।`,
     mr: `सबमिट होऊ शकले नाही (${reason}). तुमचे काम सुरक्षित आहे; पुन्हा प्रयत्न करा.`,
   }),
+  /** At the start (audit C2): the shape of the paper, as a sighted student sees it at a glance. */
+  paperOverview: (questions: number, marks: number, minutes: number): Table => {
+    const h = Math.floor(minutes / 60);
+    const m = minutes % 60;
+    const en = [h ? `${h} ${plural(h, 'hour', 'hours')}` : '', m ? `${m} ${plural(m, 'minute', 'minutes')}` : ''].filter(Boolean).join(' ');
+    const hi = [h ? `${h} घंटे` : '', m ? `${m} मिनट` : ''].filter(Boolean).join(' ');
+    const mr = [h ? `${h} तास` : '', m ? `${m} मिनिटे` : ''].filter(Boolean).join(' ');
+    return {
+      en: `This paper has ${questions} ${plural(questions, 'question', 'questions')}, ${marks} marks, and ${en}. To hear every question first, hold the key and say read all questions. `,
+      hi: `इस पेपर में ${questions} प्रश्न, ${marks} अंक और ${hi} हैं। पहले सारे प्रश्न सुनने के लिए बटन दबाकर कहिए सारे प्रश्न पढ़ो। `,
+      mr: `या पेपरमध्ये ${questions} प्रश्न, ${marks} गुण आणि ${mr} आहेत. आधी सगळे प्रश्न ऐकण्यासाठी बटण दाबून म्हणा सगळे प्रश्न वाचा. `,
+    };
+  },
   nothingToRepeat: (): Table => ({ en: 'Nothing to repeat yet.', hi: 'अभी दोहराने के लिए कुछ नहीं है।', mr: 'अजून पुन्हा सांगण्यासारखे काही नाही.' }),
 } satisfies Record<string, (...args: never[]) => Table>;
 

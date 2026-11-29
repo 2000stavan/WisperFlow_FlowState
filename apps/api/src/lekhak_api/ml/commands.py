@@ -54,6 +54,11 @@ EXAMPLES: list[tuple[dict, list[str]]] = [
     ({"action": "previous_question"}, ["previous question", "go back to the last question", "पिछला प्रश्न"]),
     ({"action": "where_am_i"}, ["where am I", "which question am I on", "मैं कहाँ हूँ"]),
     ({"action": "time_left"}, ["how much time is left", "how many minutes remain", "कितना समय बचा है"]),
+    ({"action": "word_count"}, ["how many words have I written", "word count", "कितने शब्द हुए"]),
+    (
+        {"action": "read_all_questions"},
+        ["read all the questions", "what are the questions on the paper", "सारे प्रश्न पढ़ो"],
+    ),
     ({"action": "check_unsure"}, ["check my words", "check for mistakes in what you heard"]),
     ({"action": "help"}, ["help", "what can I say", "मदद"]),
     ({"action": "submit"}, ["submit my answers", "I am finished, submit the exam", "hand in the exam", "उत्तर जमा करो"]),
