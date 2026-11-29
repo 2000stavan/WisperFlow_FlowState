@@ -36,6 +36,22 @@ export type ResetPasswordRequest = z.infer<typeof ResetPasswordRequest>;
 
 // ── Students ─────────────────────────────────────────────────
 
+/** A parent's or guardian's consent for a student under 18 (audit C7; DPDP Act 2023, s. 9). */
+export const GuardianConsent = z.object({
+  name: z.string().trim().min(1).max(120),
+  relationship: z.enum(['parent', 'guardian', 'school_authority']),
+  method: z.enum(['signed_form', 'in_person', 'email', 'phone']),
+  /** The day consent was given, YYYY-MM-DD. */
+  givenOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  /** Keeping answer recordings for the teacher, and making a voiceprint. */
+  covers: z.array(z.enum(['answer_audio', 'voiceprint'])).min(1).max(2),
+  /** A form number or where the signed copy is kept. */
+  reference: z.string().trim().max(120).default(''),
+  /** When the teacher recorded it (set by the server). */
+  recordedAt: z.string().nullish(),
+});
+export type GuardianConsent = z.infer<typeof GuardianConsent>;
+
 export const StudentInput = z.object({
   name: z.string().trim().min(1).max(120),
   rollNumber: z.string().trim().min(1).max(40),
@@ -46,10 +62,17 @@ export const StudentInput = z.object({
   keyterms: z.array(z.string().trim().min(1).max(64)).max(50).default([]),
   /** Joining PIN (audit B1): 4 to 8 digits sets it, '' removes it, absent keeps it. */
   pin: z.string().trim().regex(/^(\d{4,8})?$/, 'Use 4 to 8 digits').nullish(),
+  /** Under 18 (audit C7). Absent keeps the saved value. */
+  minor: z.boolean().nullish(),
+  /** A new consent record; absent keeps the saved one; removeGuardian clears it. */
+  guardian: GuardianConsent.nullish(),
+  removeGuardian: z.boolean().default(false),
 });
 export type StudentInput = z.infer<typeof StudentInput>;
 
-export const Student = StudentInput.omit({ pin: true }).extend({
+export const Student = StudentInput.omit({ pin: true, minor: true, guardian: true, removeGuardian: true }).extend({
+  minor: z.boolean().default(false),
+  guardian: GuardianConsent.nullable().default(null),
   id: z.string(),
   createdAt: z.string(),
   /** The student needs a PIN to join; the PIN itself is never sent back. */
@@ -173,6 +196,8 @@ export const VoiceSetup = z.object({
   consent: VoiceConsent.nullable(),
   enrolled: z.boolean(),
   consentVersion: z.string(),
+  /** Under 18 without a guardian's consent to a voiceprint: voice set-up is skipped (audit C7). */
+  guardianNeeded: z.boolean().default(false),
 });
 export type VoiceSetup = z.infer<typeof VoiceSetup>;
 

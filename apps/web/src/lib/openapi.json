@@ -3928,6 +3928,156 @@
     "title": "GoToSentenceAction",
     "description": "Sentence N of the current paragraph, or of paragraph `paragraph` when given."
    },
+   "GuardianConsent-Input": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "relationship": {
+      "type": "string",
+      "enum": [
+       "parent",
+       "guardian",
+       "school_authority"
+      ],
+      "title": "Relationship"
+     },
+     "method": {
+      "type": "string",
+      "enum": [
+       "signed_form",
+       "in_person",
+       "email",
+       "phone"
+      ],
+      "title": "Method"
+     },
+     "givenOn": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "title": "Givenon"
+     },
+     "covers": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "answer_audio",
+        "voiceprint"
+       ]
+      },
+      "type": "array",
+      "maxItems": 2,
+      "minItems": 1,
+      "title": "Covers"
+     },
+     "reference": {
+      "type": "string",
+      "maxLength": 120,
+      "title": "Reference",
+      "default": ""
+     },
+     "recordedAt": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Recordedat"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "relationship",
+     "method",
+     "givenOn",
+     "covers"
+    ],
+    "title": "GuardianConsent",
+    "description": "A parent's or guardian's consent for a student under 18 (audit C7; DPDP Act 2023, section 9: verifiable\nconsent of the parent for a child's data). The teacher records how it was given; the server adds when."
+   },
+   "GuardianConsent-Output": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "relationship": {
+      "type": "string",
+      "enum": [
+       "parent",
+       "guardian",
+       "school_authority"
+      ],
+      "title": "Relationship"
+     },
+     "method": {
+      "type": "string",
+      "enum": [
+       "signed_form",
+       "in_person",
+       "email",
+       "phone"
+      ],
+      "title": "Method"
+     },
+     "givenOn": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "title": "Givenon"
+     },
+     "covers": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "answer_audio",
+        "voiceprint"
+       ]
+      },
+      "type": "array",
+      "maxItems": 2,
+      "minItems": 1,
+      "title": "Covers"
+     },
+     "reference": {
+      "type": "string",
+      "maxLength": 120,
+      "title": "Reference",
+      "default": ""
+     },
+     "recordedAt": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Recordedat"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "relationship",
+     "method",
+     "givenOn",
+     "covers",
+     "reference",
+     "recordedAt"
+    ],
+    "title": "GuardianConsent",
+    "description": "A parent's or guardian's consent for a student under 18 (audit C7; DPDP Act 2023, section 9: verifiable\nconsent of the parent for a child's data). The teacher records how it was given; the server adds when."
+   },
    "HTTPValidationError": {
     "properties": {
      "detail": {
@@ -6517,6 +6667,21 @@
       "type": "boolean",
       "title": "Haspin",
       "default": false
+     },
+     "minor": {
+      "type": "boolean",
+      "title": "Minor",
+      "default": false
+     },
+     "guardian": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/GuardianConsent-Output"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     },
     "type": "object",
@@ -6528,7 +6693,9 @@
      "keyterms",
      "id",
      "createdAt",
-     "hasPin"
+     "hasPin",
+     "minor",
+     "guardian"
     ],
     "title": "Student"
    },
@@ -6591,6 +6758,32 @@
        }
       ],
       "title": "Pin"
+     },
+     "minor": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Minor"
+     },
+     "guardian": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/GuardianConsent-Input"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "removeGuardian": {
+      "type": "boolean",
+      "title": "Removeguardian",
+      "default": false
      }
     },
     "type": "object",
@@ -7197,6 +7390,11 @@
      "consentVersion": {
       "type": "string",
       "title": "Consentversion"
+     },
+     "guardianNeeded": {
+      "type": "boolean",
+      "title": "Guardianneeded",
+      "default": false
      }
     },
     "type": "object",
@@ -7204,7 +7402,8 @@
      "available",
      "consent",
      "enrolled",
-     "consentVersion"
+     "consentVersion",
+     "guardianNeeded"
     ],
     "title": "VoiceSetup",
     "description": "What the exam page needs to run the consent screen and the enrolment recording."

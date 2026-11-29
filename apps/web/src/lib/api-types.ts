@@ -1513,6 +1513,66 @@ export interface components {
             /** Paragraph */
             paragraph: number | null;
         };
+        /**
+         * GuardianConsent
+         * @description A parent's or guardian's consent for a student under 18 (audit C7; DPDP Act 2023, section 9: verifiable
+         *     consent of the parent for a child's data). The teacher records how it was given; the server adds when.
+         */
+        "GuardianConsent-Input": {
+            /** Name */
+            name: string;
+            /**
+             * Relationship
+             * @enum {string}
+             */
+            relationship: "parent" | "guardian" | "school_authority";
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "signed_form" | "in_person" | "email" | "phone";
+            /** Givenon */
+            givenOn: string;
+            /** Covers */
+            covers: ("answer_audio" | "voiceprint")[];
+            /**
+             * Reference
+             * @default
+             */
+            reference: string;
+            /** Recordedat */
+            recordedAt?: string | null;
+        };
+        /**
+         * GuardianConsent
+         * @description A parent's or guardian's consent for a student under 18 (audit C7; DPDP Act 2023, section 9: verifiable
+         *     consent of the parent for a child's data). The teacher records how it was given; the server adds when.
+         */
+        "GuardianConsent-Output": {
+            /** Name */
+            name: string;
+            /**
+             * Relationship
+             * @enum {string}
+             */
+            relationship: "parent" | "guardian" | "school_authority";
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "signed_form" | "in_person" | "email" | "phone";
+            /** Givenon */
+            givenOn: string;
+            /** Covers */
+            covers: ("answer_audio" | "voiceprint")[];
+            /**
+             * Reference
+             * @default
+             */
+            reference: string;
+            /** Recordedat */
+            recordedAt: string | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -2393,6 +2453,12 @@ export interface components {
              * @default false
              */
             hasPin: boolean;
+            /**
+             * Minor
+             * @default false
+             */
+            minor: boolean;
+            guardian: components["schemas"]["GuardianConsent-Output"] | null;
         };
         /** StudentInput */
         StudentInput: {
@@ -2417,6 +2483,14 @@ export interface components {
             keyterms: string[];
             /** Pin */
             pin?: string | null;
+            /** Minor */
+            minor?: boolean | null;
+            guardian?: components["schemas"]["GuardianConsent-Input"] | null;
+            /**
+             * Removeguardian
+             * @default false
+             */
+            removeGuardian: boolean;
         };
         /**
          * SubmissionSeal
@@ -2613,6 +2687,11 @@ export interface components {
             enrolled: boolean;
             /** Consentversion */
             consentVersion: string;
+            /**
+             * Guardianneeded
+             * @default false
+             */
+            guardianNeeded: boolean;
         };
         /** WitnessReceipt */
         WitnessReceipt: {

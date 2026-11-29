@@ -56,9 +56,18 @@ def voiceprint_of(key: "bytes | DataKey", student: StudentRow) -> np.ndarray | N
     return np.frombuffer(decrypt(key, student.voiceprint_enc), dtype=np.float32)
 
 
+def guardian_allows_voiceprint(student: StudentRow) -> bool:
+    """Under 18: a voiceprint needs a parent's or guardian's recorded consent first (audit C7)."""
+    if not student.minor:
+        return True
+    return "voiceprint" in ((student.guardian_consent or {}).get("covers") or [])
+
+
 def setup_for(ml: ModelManager, student: StudentRow) -> VoiceSetup:
+    allowed = guardian_allows_voiceprint(student)
     return VoiceSetup(
-        available=ml.get("voiceprint") is not None,
+        available=ml.get("voiceprint") is not None and allowed,
+        guardian_needed=not allowed,
         consent=student.voice_consent,  # type: ignore[arg-type]
         enrolled=bool(student.voiceprint_enc) and student.voice_consent == "accepted",
         consent_version=CONSENT_VERSION,
