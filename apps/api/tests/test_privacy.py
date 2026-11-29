@@ -397,3 +397,30 @@ async def test_built_web_app_answers_head_requests(tmp_path, sarvam: FakeSarvam)
         page = await c.get("/teacher")
         assert page.status_code == 200 and "Lekhak" in page.text
         assert "frame-ancestors 'none'" in page.headers["content-security-policy"]
+
+
+# ── Group A fixes ─────────────────────────────────────────
+
+
+async def test_study_mode_is_closed_during_an_open_exam(new_client, sarvam: FakeSarvam):
+    """A4: study mode's AI tidying must not be reachable while a student is sitting an exam."""
+    async with new_client() as teacher, new_client() as student, new_client() as visitor:
+        await signup(teacher)
+        exam = await open_exam(teacher)
+        await join(student, exam["joinCode"])
+        body = {"text": "um the mughal empire was large", "language": "en-IN"}
+        refused = await student.post("/api/study/cleanup", json=body)
+        assert refused.status_code == 403 and "taking an exam" in refused.json()["error"]
+        heard = await student.post("/api/study/stt", content=b"RIFF", headers={"content-type": "audio/wav"})
+        assert heard.status_code == 403
+        sarvam.chat_reply = {"text": "The Mughal empire was large."}
+        assert (await visitor.post("/api/study/cleanup", json=body)).status_code == 200  # anyone not in an exam
+        await teacher.post(f"/api/teacher/exams/{exam['id']}/status", json={"status": "closed"})
+        assert (await student.post("/api/study/cleanup", json=body)).status_code == 200  # the exam is over
+
+
+async def test_consent_wording_version_moved_with_the_new_text(app, new_client):
+    """A2: the consent screen now says every spoken answer is recorded; its version changed with it."""
+    from lekhak_api.services.voice import CONSENT_VERSION
+
+    assert CONSENT_VERSION == "2026-11-29"

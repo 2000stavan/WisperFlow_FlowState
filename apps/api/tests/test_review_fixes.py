@@ -44,7 +44,7 @@ async def test_voice_setup_is_locked_once_the_student_has_dictated(new_client, a
         "/api/candidate/voice/enrol", content=tone(600, 20), headers={"content-type": "audio/wav"}
     )
     assert again.status_code == 409  # a helper can't re-record the voiceprint mid-exam
-    decline = await student.post("/api/candidate/voice/consent", json={"accepted": False, "version": "2026-11-28"})
+    decline = await student.post("/api/candidate/voice/consent", json={"accepted": False, "version": "2026-11-29"})
     assert decline.status_code == 409  # nor delete it by declining
     assert (await student.get("/api/candidate/session")).json()["voice"]["enrolled"] is True
 
@@ -82,7 +82,8 @@ async def test_uploads_are_capped(new_client):
     big = b"\0" * (2 * 1024 * 1024 + 1)
     r = await student.post("/api/candidate/stt?mode=dictation", content=big, headers={"content-type": "audio/wav"})
     assert r.status_code == 413 and "too large" in r.json()["error"]
-    r = await student.post("/api/study/stt", content=big, headers={"content-type": "audio/wav"})
+    # Study mode is closed to a student mid-exam (A4), so the cap is checked as a visitor.
+    r = await new_client().post("/api/study/stt", content=big, headers={"content-type": "audio/wav"})
     assert r.status_code == 413
     gone = await student.post("/api/candidate/audio", content=b"x", headers={"content-type": "audio/wav"})
     assert gone.status_code in (404, 405)  # the old separate audio upload is removed: /stt stores clips

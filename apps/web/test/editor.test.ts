@@ -103,3 +103,14 @@ test('diff reports inserts, replacements and deletes for the integrity log', () 
     ['insert q1-s3', 'delete q1-s2'],
   );
 });
+
+test('"repeat that" repeats what Lekhak said; "repeat the question" still reads the question (A6)', async () => {
+  const { repeatRequest } = await import('../src/exam/parser');
+  for (const said of ['repeat that', 'Repeat.', 'say that again', 'what did you say?', 'फिर से बोलो', 'पुन्हा सांगा']) {
+    assert.equal(repeatRequest(said), true, said);
+    assert.equal(parseCommand(said), null, `${said} is not a paper command`);
+  }
+  assert.equal(repeatRequest('repeat the question'), false);
+  assert.deepEqual(parseCommand('repeat the question'), { type: 'action', action: 'read_question' });
+  assert.deepEqual(parseCommand('read the question'), { type: 'action', action: 'read_question' });
+});

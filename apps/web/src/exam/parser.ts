@@ -133,7 +133,8 @@ const RULES: Rule[] = [
   [/^normal\s+(?:detail|verbosity)$/iu, () => act({ action: 'set_voice', change: 'normal' })],
 
   // The paper and the clock
-  [/^(?:read|repeat)(?:\s+the)?\s+question$|^repeat(?:\s+that)?$/iu, () => act({ action: 'read_question' })],
+  // "Repeat that" repeats what Lekhak last said (handled by the exam page, see repeatRequest); this is the question.
+  [/^(?:read|repeat)(?:\s+the)?\s+question$/iu, () => act({ action: 'read_question' })],
   [/^(?:go\s+to\s+|read\s+)?question\s+(?:number\s+)?(\S+)$/iu, (m) => {
     const n = toNumber(m[1]!);
     return n ? act({ action: 'go_to_question', number: n }) : null;
@@ -188,6 +189,11 @@ const RULES: Rule[] = [
   [hi('(?:ज़्यादा|ज्यादा|विस्तार\\s+से)\\s+(?:बोलो|बताओ)'), () => act({ action: 'set_voice', change: 'detailed' })],
 ];
 
+/** "Repeat that", "say that again", "what did you say" (and Hindi, Marathi): repeat Lekhak's last words (A6). */
+export function repeatRequest(text: string): boolean {
+  return /^(?:repeat(?:\s+(?:that|it|please))?|say\s+(?:that|it)\s+again|what\s+did\s+you\s+say|pardon|sorry\s+what|फिर\s+से\s+(?:बोलो|बोलिए|कहो)|दोबारा\s+(?:बोलो|बोलिए|कहो)|पुन्हा\s+(?:सांगा|बोला))$/iu.test(normalizeCommand(text));
+}
+
 export function parseCommand(text: string): EditAction | null {
   const command = normalizeCommand(text);
   if (!command) return null;
@@ -200,7 +206,7 @@ export function parseCommand(text: string): EditAction | null {
 
 export const HELP_TEXT =
   'Hold the command key and say: delete that, replace a word with another, spell it, new paragraph, undo, ' +
-  'read my answer, read the question, next question, question two, check words, formula followed by the maths, ' +
+  'read my answer, read the question, repeat that, next question, question two, check words, formula followed by the maths, ' +
   'how much time is left, where am I, or submit. To move around: go to sentence two, go to paragraph one, ' +
   'next sentence, previous sentence, go to the start or end, read from here, insert after this, ' +
   'move this sentence up or down, delete sentence three. Say speak faster, slower, change voice, or be brief.';

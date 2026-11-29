@@ -9,10 +9,10 @@ const ENROL_SECONDS = 30;
 
 /** Shown and read aloud before any voiceprint is made (TASKS 3.4). Keep in step with CONSENT_VERSION on the server. */
 const CONSENT_TEXT = [
-  'Lekhak can check that your answers are spoken by you. To do this it makes a voiceprint: a set of numbers that describes how your voice sounds. It is not a recording.',
-  'What is recorded: you talk for 30 seconds, once. Only the voiceprint is kept, not the recording. During the exam, each spoken sentence is compared with your voiceprint and checked for signs of a recording or a computer voice.',
-  'Why: so nobody can claim that someone else answered for you. A warning never stops your exam. Your teacher only listens to that sentence again.',
-  'When it is deleted: your voiceprint is kept for your next exams until your teacher deletes your record. You can ask them to at any time. If you say no now, nothing is kept, and you take the exam exactly as normal.',
+  'First, what every exam records: each time you speak an answer, the recording is kept, locked so only your teacher can play it, so they can check any sentence. It is deleted when your teacher says, or when you ask your teacher. This happens whatever you choose below.',
+  'Now the question. Lekhak can also check that your answers are spoken by you. To do this it makes a voiceprint: a set of numbers that describes how your voice sounds. You talk for 30 seconds, once. Only the voiceprint is kept from that, not the recording.',
+  'During the exam, each spoken sentence is then compared with your voiceprint and checked for a second voice, or signs of a recording or a computer voice. Why: so nobody can claim that someone else answered for you. A warning never stops your exam; your teacher listens to that sentence again.',
+  'Your voiceprint is kept for your next exams until your teacher deletes your record; you can ask them to at any time. If you say no, no voiceprint is made, and you take the exam exactly as normal. If you are under 18, a parent or your teacher should know about this.',
 ];
 
 const PROMPT =

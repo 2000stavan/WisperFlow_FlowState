@@ -161,5 +161,7 @@ async def test_gated_models_say_they_need_the_token(tmp_path: Path):
     await ml.wait_ready()
     status = ml.status()
     for name in ("diarize", "indic"):
-        assert status[name]["status"] in ("failed", "unavailable") and "HF_TOKEN" in (status[name]["error"] or "")
+        error = status[name]["error"] or ""
+        # Without the ML libraries (e.g. `uv sync --no-group ml`, CI) the model is "not installed" before any token check.
+        assert status[name]["status"] in ("failed", "unavailable") and ("HF_TOKEN" in error or "not installed" in error)
     ml.shutdown()

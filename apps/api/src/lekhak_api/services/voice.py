@@ -17,7 +17,8 @@ from .attest import Transcript
 from .keys import DataKey
 
 #: Bump when the consent wording in the web app changes, so old answers can be told apart.
-CONSENT_VERSION = "2026-11-28"
+#: 2026-11-29: the screen now also says that every spoken answer is recorded and kept for the teacher (A2).
+CONSENT_VERSION = "2026-11-29"
 
 
 @dataclass

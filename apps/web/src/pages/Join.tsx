@@ -36,6 +36,9 @@ export function JoinPage() {
           <div className="stack-sm">
             <h1>Join your exam</h1>
             <p className="muted">Your teacher or invigilator gives you the exam code.</p>
+            <p className="hint">
+              When you speak your answers, each recording is kept, locked so only your teacher can play it, until your teacher deletes it.
+            </p>
           </div>
           <label className="field">
             <span>Exam code</span>

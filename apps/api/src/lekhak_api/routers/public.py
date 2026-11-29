@@ -60,11 +60,26 @@ async def speech(body: SpeechRequest, request: Request, state: State, store: Sto
     return Response(audio, media_type="audio/mpeg", headers={"cache-control": "private, max-age=86400"})
 
 
+async def _not_in_an_exam(request: Request, store) -> None:
+    """Study mode (with its AI tidying) is closed to a student sitting an exam that is still running (A4)."""
+    token = request.cookies.get(CANDIDATE_COOKIE)
+    session_id = await store.resolve_token("candidate", token) if token else None
+    session = await store.session(session_id) if session_id else None
+    exam = await store.exam(session.exam_id) if session else None
+    if session and exam and not session.submitted_at and exam.status == "open":
+        raise ApiError(403, "Study mode is closed while you are taking an exam.")
+
+
 @router.post("/study/stt")
 async def study_stt(
-    request: Request, state: State, lang: str = "unknown", mode: Literal["dictation", "command"] = "dictation"
+    request: Request,
+    state: State,
+    store: StoreDep,
+    lang: str = "unknown",
+    mode: Literal["dictation", "command"] = "dictation",
 ) -> SttResult:
     rate_limit(state.public_limiter, f"study:{client_ip(request)}")
+    await _not_in_an_exam(request, store)
     if lang != "unknown" and lang not in LANGUAGES:
         raise ApiError(400, "Unknown language.")
     data = await read_upload(request, MAX_CLIP_BYTES, "clip")
@@ -74,8 +89,9 @@ async def study_stt(
 
 
 @router.post("/study/cleanup")
-async def study_cleanup(body: CleanupRequest, request: Request, state: State) -> CleanupResult:
+async def study_cleanup(body: CleanupRequest, request: Request, state: State, store: StoreDep) -> CleanupResult:
     rate_limit(state.public_limiter, f"study:{client_ip(request)}")
+    await _not_in_an_exam(request, store)
     return CleanupResult(text=await state.ai.cleanup(body.text, body.language))
 
 

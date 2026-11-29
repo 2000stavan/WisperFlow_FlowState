@@ -18,6 +18,7 @@ A running log of what has been built in Lekhak, written so that anyone (includin
 | [06-phase-5-local-asr.md](06-phase-5-local-asr.md) | Phase 5: a local second speech engine that marks doubtful words, offline recognition, commands in any language, with measurements |
 | [07-phase-6-signed-receipts.md](07-phase-6-signed-receipts.md) | Phase 6: Ed25519-signed receipts and submissions, a QR code on the printed sheet, and a public /verify page |
 | [08-phase-7-invigilator-tools.md](08-phase-7-invigilator-tools.md) | Phase 7: pause and extra time, announcements, server auto-submit, roster CSV, results ZIP, AI marking assistant |
+| [12-group-a-fixes.md](12-group-a-fixes.md) | Group A of the audit: unsure-word tone, consent covers answer audio, study mode closed in exams, recovery says where you were, repeat that, confirm before deleting a paragraph, spoken errors |
 | [11-phase-10-quality.md](11-phase-10-quality.md) | Phase 10: Playwright browser tests, the 100-candidate load test and its two fixes, the kiosk and NVDA runs, the demo script |
 | [12-review-fixes-and-gated-models.md](12-review-fixes-and-gated-models.md) | After Phase 10: fixes from the teammate review, second-voice detection (3.6) and IndicConformer (5.2), with measurements |
 | [10-phase-9-product-plan.md](10-phase-9-product-plan.md) | Phase 9: guided practice exercises, voice-built diagrams, the Electron kiosk, and the live-test kit for NVDA and the microphone |
