@@ -2888,7 +2888,7 @@
       "title": "Title"
      },
      "rules": {
-      "$ref": "#/components/schemas/ExamRules"
+      "$ref": "#/components/schemas/ExamRules-Output"
      },
      "status": {
       "type": "string",
@@ -3716,7 +3716,7 @@
       "title": "Status"
      },
      "rules": {
-      "$ref": "#/components/schemas/ExamRules"
+      "$ref": "#/components/schemas/ExamRules-Output"
      },
      "createdAt": {
       "type": "string",
@@ -3804,7 +3804,7 @@
       "title": "Status"
      },
      "rules": {
-      "$ref": "#/components/schemas/ExamRules"
+      "$ref": "#/components/schemas/ExamRules-Output"
      },
      "createdAt": {
       "type": "string",
@@ -3886,7 +3886,7 @@
       "title": "Paperid"
      },
      "rules": {
-      "$ref": "#/components/schemas/ExamRules"
+      "$ref": "#/components/schemas/ExamRules-Input"
      }
     },
     "type": "object",
@@ -3897,7 +3897,7 @@
     ],
     "title": "ExamInput"
    },
-   "ExamRules": {
+   "ExamRules-Input": {
     "properties": {
      "durationMinutes": {
       "type": "integer",
@@ -3930,6 +3930,11 @@
      "practice": {
       "type": "boolean",
       "title": "Practice"
+     },
+     "scribeAssist": {
+      "type": "boolean",
+      "title": "Scribeassist",
+      "default": false
      }
     },
     "type": "object",
@@ -3941,6 +3946,59 @@
      "allowFormulas",
      "lockScreen",
      "practice"
+    ],
+    "title": "ExamRules"
+   },
+   "ExamRules-Output": {
+    "properties": {
+     "durationMinutes": {
+      "type": "integer",
+      "maximum": 600.0,
+      "minimum": 1.0,
+      "title": "Durationminutes"
+     },
+     "extraTimeMinutes": {
+      "type": "integer",
+      "maximum": 300.0,
+      "minimum": 0.0,
+      "title": "Extratimeminutes"
+     },
+     "strictMode": {
+      "type": "boolean",
+      "title": "Strictmode"
+     },
+     "allowKeyboard": {
+      "type": "boolean",
+      "title": "Allowkeyboard"
+     },
+     "allowFormulas": {
+      "type": "boolean",
+      "title": "Allowformulas"
+     },
+     "lockScreen": {
+      "type": "boolean",
+      "title": "Lockscreen"
+     },
+     "practice": {
+      "type": "boolean",
+      "title": "Practice"
+     },
+     "scribeAssist": {
+      "type": "boolean",
+      "title": "Scribeassist",
+      "default": false
+     }
+    },
+    "type": "object",
+    "required": [
+     "durationMinutes",
+     "extraTimeMinutes",
+     "strictMode",
+     "allowKeyboard",
+     "allowFormulas",
+     "lockScreen",
+     "practice",
+     "scribeAssist"
     ],
     "title": "ExamRules"
    },
@@ -5781,7 +5839,7 @@
       "title": "Title"
      },
      "rules": {
-      "$ref": "#/components/schemas/ExamRules"
+      "$ref": "#/components/schemas/ExamRules-Output"
      }
     },
     "type": "object",
@@ -5959,7 +6017,7 @@
       "title": "Name"
      },
      "rules": {
-      "$ref": "#/components/schemas/ExamRules"
+      "$ref": "#/components/schemas/ExamRules-Output"
      },
      "id": {
       "type": "string",
@@ -5988,7 +6046,7 @@
       "title": "Name"
      },
      "rules": {
-      "$ref": "#/components/schemas/ExamRules"
+      "$ref": "#/components/schemas/ExamRules-Input"
      }
     },
     "type": "object",
@@ -6266,7 +6324,8 @@
         "enum": [
          "spoken",
          "voice_edit",
-         "typed"
+         "typed",
+         "scribe"
         ]
        },
        {

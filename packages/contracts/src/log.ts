@@ -75,7 +75,8 @@ export const VerifyRequest = z.object({
 export type VerifyRequest = z.infer<typeof VerifyRequest>;
 
 /** spoken: dictated; voice_edit: changed by a spoken command; typed: keyboard. */
-export const SentenceOrigin = z.enum(['spoken', 'voice_edit', 'typed']);
+/** 'scribe' (survey S11): typed by a human scribe and confirmed by the student's own spoken yes. */
+export const SentenceOrigin = z.enum(['spoken', 'voice_edit', 'typed', 'scribe']);
 export type SentenceOrigin = z.infer<typeof SentenceOrigin>;
 
 /** Voice checks on the clips behind a sentence. They only flag: they never change `status`. */

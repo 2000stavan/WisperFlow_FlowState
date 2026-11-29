@@ -21,6 +21,7 @@ const TOGGLES: Array<[keyof ExamRules, string, string]> = [
   ['allowKeyboard', 'Keyboard fallback', 'Students may type if speech fails. Typed text is marked in the log.'],
   ['allowFormulas', 'Spoken formulas', 'Students can dictate maths; AI writes it as a formula and reads it back to confirm.'],
   ['practice', 'Practice run', 'Starts with a spoken tutorial of the commands.'],
+  ['scribeAssist', 'Scribe-assist mode', 'A human scribe types; each sentence is read back and joins the answer only when the student says yes. Marked in the log.'],
 ];
 
 export function ExamNew() {

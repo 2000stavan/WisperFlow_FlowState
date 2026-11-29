@@ -161,6 +161,7 @@ async def verify(
     allow_keyboard: bool,
     policy: Policy | None = None,
     options: dict[int, list[str]] | None = None,
+    allow_scribe: bool = False,
 ) -> VerifyResult:
     """options: each multiple-choice question's options by question number (survey S1)."""
     rows = await store.records(session_id)
@@ -181,6 +182,7 @@ async def verify(
             transcripts,
             allow_keyboard=allow_keyboard,
             options=(options or {}).get(number),
+            allow_scribe=allow_scribe,
         )
 
     def voice_of(sentence_id: str):

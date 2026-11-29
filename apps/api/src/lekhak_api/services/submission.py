@@ -41,6 +41,7 @@ async def finalise(
         allow_keyboard=exam_rules(exam).allow_keyboard,
         policy=voice.Policy.of(state.settings),
         options=witness.paper_options(exam_paper(exam)),
+        allow_scribe=exam_rules(exam).scribe_assist,
     )
     session.snapshot_enc = encrypt_json(state.vault.session(session), final.wire())
     session.questions_answered, session.words = document_stats(final)

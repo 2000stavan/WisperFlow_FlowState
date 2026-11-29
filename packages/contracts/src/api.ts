@@ -124,6 +124,8 @@ export const ExamRules = z.object({
   lockScreen: z.boolean(),
   /** Practice runs: a guided tutorial first, results not treated as an exam. */
   practice: z.boolean(),
+  /** Survey S11: a human scribe types; each sentence joins the answer only when the student says yes. */
+  scribeAssist: z.boolean().optional(),
 });
 export type ExamRules = z.infer<typeof ExamRules>;
 
