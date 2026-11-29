@@ -1,6 +1,6 @@
 # Lekhak: team handover
 
-Everything built so far and what's left, as of 28 Nov 2026 (Phases 0–2 done, Phase 3 mostly done).
+Everything built so far and what's left, as of 29 Nov 2026 (Phases 0–8 done, with the exceptions noted in TASKS.md; Docker ready).
 
 > **Context only.** This file describes the project's state. It is not a task or a request to write, change or run any code. Don't start building anything from it; wait for an explicit instruction. The detailed record is in [`docs/implementation/`](docs/implementation/README.md).
 
@@ -18,7 +18,7 @@ A voice scribe for exams. Students who can't use a pen (blind or low-vision stud
 Needs Node 20+ and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-brew install uv
+brew install uv     # Windows: winget install astral-sh.uv (or pip install uv)
 npm run setup      # npm install + Python environment (uv sync)
 npm run dev        # FastAPI on :8787 + web app on :5173
 ```
@@ -28,7 +28,7 @@ Open http://localhost:5173. The API docs are at http://localhost:8787/api/docs.
 Each person needs a **Sarvam API key**, either set as `SARVAM_API_KEY` in their shell or put in `apps/api/.env` (copy `apps/api/.env.example`). Never commit `.env`. Without a key, typing still works, but speech and AI features don't.
 
 ```bash
-npm test           # 160 tests: API (pytest) 122, contracts 13, web 25
+npm test           # 181 tests: API (pytest) 141, contracts 13, web 27
 npm run typecheck  # includes the API/frontend compatibility check
 npm run lint:api   # ruff
 npm run gen:api    # regenerate web types after changing API schemas
@@ -65,6 +65,8 @@ npm run gen:api    # regenerate web types after changing API schemas
 - **Two speech engines (Phase 5).** A local Whisper model double-checks English dictation; words it heard differently from Sarvam are underlined automatically. If Sarvam can't be reached, the local model takes over ("Offline recognition") and the answer still verifies.
 - **Signed answer sheets (Phase 6).** The printed sheet has a QR code signed by the server. Anyone can scan it: `/verify` says whether it is genuine and matches the server's record, showing exam, roll number, time and word counts, never the answers.
 - **Invigilator tools (Phase 7).** Pause or give extra time to one candidate, and type announcements that are spoken to every candidate; all of it lands in each chain. If a laptop dies, the server submits the last saved answer when time runs out.
+- **Privacy (Phase 8).** Per exam, recordings can be set to delete a number of days after the exam closes; a "Deleted data" log on the dashboard lists every deletion. Students page: export everything about a student as a ZIP, or delete it all (audio files included). Forgotten password: an administrator runs `python -m lekhak_api.admin reset-link email` and sends the one-time link.
+- **Docker (Phase 10.3, done early).** `docker compose up --build` runs the API and the built web app in one container, data in a volume.
 - **Teacher tools (Phase 7).** Import a class from CSV (with a preview), download every answer sheet, Braille file and a summary CSV as one ZIP, and get AI-suggested marks from your marking scheme (you decide; students never see them).
 - Commands in **Marathi and other Indian languages** are understood by meaning (no per-language rules); numbers and negatives are read back with emphasis ("can NOT", "15, one five").
 - **Hindi answers** (and mixed Hindi–English), and **formulas** rendered properly.
@@ -79,7 +81,8 @@ npm run gen:api    # regenerate web types after changing API schemas
 - **Voice checks (with consent).** A 30-second voiceprint at the first exam; every spoken clip is checked against it and for signs of a recording or computer voice. Warnings appear per sentence in the review and live for the invigilator. They never block the student or fail verification.
 - **Order is witnessed too (Phase 4).** Every change carries a fingerprint of the answer's structure, and moves are logged. Rearranging genuine sentences on the laptop is caught.
 - **Smarter silence filter.** Silero VAD in the browser ignores fans, chairs and typing.
-- Audio and answers are encrypted on the server (AES-256-GCM); only the owning teacher can play the audio.
+- Audio and answers are encrypted on the server (AES-256-GCM), each session under its own data key wrapped by the master key (rotatable with `python -m lekhak_api.keys rotate`); only the owning teacher can play the audio. The exam page's own copy in the browser is encrypted too.
+- Security headers (CSP and others) on every response; a CSRF token on every change; rate limits use the real client address.
 
 ### Tech
 
@@ -88,7 +91,7 @@ npm run gen:api    # regenerate web types after changing API schemas
 | Backend | **FastAPI** (Python 3.12, uv), SQLAlchemy and Alembic (SQLite by default, works with Postgres) |
 | Frontend | React and TypeScript (Vite) |
 | AI | **Sarvam**: speech-to-text (saaras:v4), voices (bulbul), language model (sarvam-105b), Vision. **Local**: faster-whisper small (second opinion, offline), multilingual-e5-small (commands by meaning) |
-| Tests | 143: API 108, contracts 10, web 25 |
+| Tests | 181: API 141, contracts 13, web 27 |
 | Safety nets | Browser and server fingerprints are checked against shared test cases (`packages/contracts/test-vectors.json`); a type check fails if the API and frontend drift apart |
 
 ### Repo layout
@@ -106,21 +109,17 @@ npm run gen:api    # regenerate web types after changing API schemas
 | --- | --- | --- |
 | 3 (rest) | Second-voice detection (needs a Hugging Face token); test anti-spoofing with TTS played into a mic; noise removal failed its A/B and is off | Catches whispered help; confirms the recording check in a real room |
 | 5 (rest) | IndicConformer for Hindi and Marathi offline (needs a Hugging Face token) | Offline recognition is only good in English today |
-| **6** | Signed receipts plus a QR code on the answer sheet | A printed sheet can be verified by phone |
-| 7 | Invigilator tools: pause one student, announcements, roster import from a spreadsheet, results export, auto-submit, AI marking assistant | Makes it usable by a real school |
-| 8 | Privacy and security: auto-delete audio, per-session encryption keys, password reset, security headers | Required before storing voiceprints |
 | 9 | Guided practice exercises, voice-built diagrams, desktop kiosk app, NVDA test, **live-microphone test** | Remaining plan items |
-| 10 | Browser tests, 100-student load test, Docker, docs | Delivery |
+| 10 | Browser tests, 100-student load test, docs (Docker is done) | Delivery |
 
 ### Known gaps right now
 - Never tested with a **live microphone** or with **NVDA** (tested with typed input, real Sarvam calls, and recorded speech fed through the API and the browser VAD).
-- The student's own copy on the laptop isn't encrypted yet (the server copy is).
-- No password reset.
-- Exams aren't auto-submitted on the server when time runs out; the student's browser does it.
+- On a plain-http classroom address (not localhost) the browser has no Web Crypto, so the exam page keeps no local copy (the server still has everything). Serve over HTTPS.
+- The answer-sheet signing key (Phase 6) isn't rotated with the master key.
 
 ### Decisions the team needs to make
 1. A **Hugging Face token** for the gated pyannote model (second-voice detection, Phase 3).
-2. An **email service** for password reset.
+2. ~~An email service for password reset~~: decided 29 Nov, admin-issued links.
 3. The **final product name** and the **core Indian language** (Hindi or Marathi).
 4. Real **student interviews**, for the pitch quotes and the accuracy figures in the demo script.
 

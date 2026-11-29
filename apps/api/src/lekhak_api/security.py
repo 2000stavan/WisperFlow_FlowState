@@ -11,25 +11,32 @@ from typing import Any
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
+from .services.keys import DataKey
+
 _SCRYPT = {"n": 16384, "r": 8, "p": 1, "dklen": 64}
 
 
-def encrypt(key: bytes, plaintext: bytes | str) -> bytes:
-    """AES-256-GCM. Layout: 12-byte nonce | ciphertext+tag."""
+def encrypt(key: bytes | DataKey, plaintext: bytes | str) -> bytes:
+    """AES-256-GCM. With a session's or student's DataKey (TASKS 8.2): b"LKD2" | nonce | ciphertext+tag.
+    With raw key bytes (before Phase 8): 12-byte nonce | ciphertext+tag."""
     data = plaintext.encode("utf-8") if isinstance(plaintext, str) else plaintext
+    if isinstance(key, DataKey):
+        return key.encrypt(data)
     nonce = os.urandom(12)
     return nonce + AESGCM(key).encrypt(nonce, data, None)
 
 
-def decrypt(key: bytes, blob: bytes) -> bytes:
+def decrypt(key: bytes | DataKey, blob: bytes) -> bytes:
+    if isinstance(key, DataKey):
+        return key.decrypt(blob)
     return AESGCM(key).decrypt(blob[:12], blob[12:], None)
 
 
-def encrypt_json(key: bytes, value: Any) -> bytes:
+def encrypt_json(key: bytes | DataKey, value: Any) -> bytes:
     return encrypt(key, json.dumps(value, ensure_ascii=False, separators=(",", ":")))
 
 
-def decrypt_json(key: bytes, blob: bytes) -> Any:
+def decrypt_json(key: bytes | DataKey, blob: bytes) -> Any:
     return json.loads(decrypt(key, blob))
 
 

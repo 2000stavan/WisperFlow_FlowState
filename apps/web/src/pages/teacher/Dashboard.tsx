@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
-import type { Exam, Paper, Student } from '@lekhak/contracts';
+import type { DeletionRecord, Exam, Paper, Student } from '@lekhak/contracts';
+import { DeletionLog } from '../../components/Privacy';
 import { useLoad, useTeacher } from './Layout';
 import { ExamStatusPill } from './Exams';
 
@@ -8,6 +9,7 @@ export function Dashboard() {
   const exams = useLoad<Exam[]>('/api/teacher/exams');
   const papers = useLoad<Paper[]>('/api/teacher/papers');
   const students = useLoad<Student[]>('/api/teacher/students');
+  const deletions = useLoad<DeletionRecord[]>('/api/teacher/deletions');
   const open = exams.data?.filter((e) => e.status === 'open') ?? [];
 
   const steps = [
@@ -99,6 +101,8 @@ export function Dashboard() {
           <p className="empty">No exams yet.</p>
         )}
       </section>
+
+      <DeletionLog records={deletions.data ?? []} />
     </main>
   );
 }

@@ -346,6 +346,13 @@ class LoginRequest(Model):
     password: Annotated[str, StringConstraints(min_length=1)]
 
 
+class ResetPasswordRequest(Model):
+    """Setting a new password with a one-time reset link an administrator made (TASKS 8.4)."""
+
+    token: Annotated[str, StringConstraints(min_length=20, max_length=200)]
+    password: Annotated[str, StringConstraints(min_length=8, max_length=200)]
+
+
 class StudentInput(Model):
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
     roll_number: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
@@ -436,6 +443,28 @@ class Exam(Model):
     created_at: str
     candidates: int
     submitted: int
+    #: Days after closing before the candidates' audio is deleted (TASKS 8.1); None keeps it.
+    audio_retention_days: Annotated[int, Field(ge=0, le=3650)] | None
+    #: When the exam was closed; the retention period counts from here.
+    closed_at: str | None
+
+
+class RetentionRequest(Model):
+    audio_retention_days: Annotated[int, Field(ge=0, le=3650)] | None
+
+
+class DeletionRecord(Model):
+    """One deletion of student data, as the teacher sees it (TASKS 8.1, 8.6). Never answer content."""
+
+    id: int
+    exam_id: str | None
+    exam_title: str | None
+    student: str | None
+    what: Literal["audio", "student"]
+    reason: Literal["retention", "request"]
+    items: Annotated[int, Field(ge=0)]
+    bytes: Annotated[int, Field(ge=0)]
+    at: str
 
 
 class RubricItem(Model):
@@ -618,6 +647,8 @@ class CandidateSession(Model):
     chain: list[WitnessRecord]
     voice: VoiceSetup
     speech: SpeechSettings
+    #: AES-256 key (base64url) for the browser's IndexedDB copy (TASKS 8.3), derived from the session's data key.
+    local_key: str
 
 
 class CandidateStatus(Model):
@@ -652,6 +683,8 @@ class LiveCandidate(Model):
 class AudioInfo(Model):
     audio_hash: str
     bytes: int
+    #: The recording was deleted under the exam's retention setting (TASKS 8.1).
+    deleted_at: str | None
 
 
 class ReviewExam(Model):

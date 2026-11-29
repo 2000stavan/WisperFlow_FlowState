@@ -79,7 +79,85 @@ export function TeacherAuth() {
           <button type="button" className="btn btn-ghost" onClick={() => setMode(mode === 'sign-in' ? 'sign-up' : 'sign-in')}>
             {mode === 'sign-in' ? 'New here? Create an account' : 'Already have an account? Sign in'}
           </button>
+          {mode === 'sign-in' && <p className="hint">Forgot your password? Ask your administrator for a reset link.</p>}
         </form>
+      </main>
+    </div>
+  );
+}
+
+/** Opened from a one-time link an administrator made (`python -m lekhak_api.admin reset-link`, TASKS 8.4). */
+export function ResetPassword() {
+  const navigate = useNavigate();
+  // The token is in the #fragment, so it never reaches the server's logs or another site.
+  const [token] = useState(() => window.location.hash.slice(1));
+  const [password, setPassword] = useState('');
+  const [again, setAgain] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (password !== again) return setError('The two passwords are different.');
+    setBusy(true);
+    setError(null);
+    try {
+      await api.post('/api/auth/reset', { token, password });
+      window.history.replaceState(null, '', window.location.pathname); // drop the used token from the address bar
+      setDone(true);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="public">
+      <header className="public-top">
+        <Brand />
+        <DisplayControls />
+      </header>
+      <main className="public-main">
+        {done ? (
+          <div className="card narrow stack" role="status">
+            <h1>Password changed</h1>
+            <p className="muted">You were signed out everywhere. Sign in with your new password.</p>
+            <button className="btn btn-primary btn-lg" onClick={() => navigate('/teacher/sign-in')}>
+              Sign in
+            </button>
+          </div>
+        ) : !token ? (
+          <div className="card narrow stack">
+            <h1>Reset your password</h1>
+            <p className="muted">Ask your administrator for a password reset link, then open it here.</p>
+          </div>
+        ) : (
+          <form className="card narrow stack" onSubmit={submit}>
+            <div className="stack-sm">
+              <h1>Choose a new password</h1>
+              <p className="muted">This link works once.</p>
+            </div>
+            <label className="field">
+              <span>New password</span>
+              <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} autoComplete="new-password" />
+              <span className="hint">At least 8 characters.</span>
+            </label>
+            <label className="field">
+              <span>New password again</span>
+              <input className="input" type="password" value={again} onChange={(e) => setAgain(e.target.value)} required minLength={8} autoComplete="new-password" />
+            </label>
+            {error && (
+              <p className="error-text" role="alert">
+                {error}
+              </p>
+            )}
+            <button className="btn btn-primary btn-lg" disabled={busy}>
+              {busy ? 'Please wait…' : 'Set new password'}
+            </button>
+          </form>
+        )}
       </main>
     </div>
   );

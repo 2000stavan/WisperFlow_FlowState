@@ -26,6 +26,7 @@ import { ApiError, api, errorMessage } from '../lib/api';
 import { SAMPLE_RATE, VoiceCapture, type CapturedSegment } from '../lib/audio/capture';
 import { encodeWav } from '../lib/audio/wav';
 import { IntegrityLog, type LogItem } from '../lib/integrity';
+import { isSealedCopy, localCryptoAvailable, openCopy, sealCopy, type SealedCopy } from '../lib/localvault';
 import { earcon, setVoice, speak, stopSpeaking } from '../lib/speech';
 import {
   appendFormula,
@@ -87,6 +88,12 @@ interface LocalCopy {
 }
 
 const localKey = (sessionId: string) => `lekhak:exam:${sessionId}`;
+
+/** The saved copy: encrypted since Phase 8 (TASKS 8.3); a plain version-2 copy from before is still read once. */
+async function readLocal(stored: SealedCopy | LocalCopy | undefined, key: string): Promise<LocalCopy | undefined> {
+  if (isSealedCopy(stored)) return openCopy<LocalCopy>(key, stored).catch(() => undefined);
+  return stored?.version === 2 ? stored : undefined;
+}
 
 /** Events logged when the student leaves the exam screen; the invigilator's notices are events too but aren't exits. */
 const SCREEN_EXITS = new Set(['tab_hidden', 'focus_lost', 'fullscreen_exit']);
@@ -170,7 +177,8 @@ export class ExamController {
     const send = (entry: LogEntry) => api.post<WitnessReceipt>('/api/candidate/log', entry);
 
     const serverChain = session.chain;
-    const local = await get<LocalCopy>(localKey(session.sessionId)).catch(() => undefined);
+    const stored = await get<SealedCopy | LocalCopy>(localKey(session.sessionId)).catch(() => undefined);
+    const local = await readLocal(stored, session.localKey);
     if (this.disposed) return;
     const localMatches =
       local?.version === 2 &&
@@ -766,7 +774,14 @@ export class ExamController {
     const { session, editor } = this.state;
     if (!session || !editor || !this.log) return;
     await this.log.settled();
-    await set(localKey(session.sessionId), { version: 2, editor, log: this.log.items } satisfies LocalCopy).catch(() => undefined);
+    const copy: LocalCopy = { version: 2, editor, log: this.log.items };
+    if (!localCryptoAvailable()) {
+      // No Web Crypto on a plain-http page: keep no copy rather than an unencrypted one.
+      await del(localKey(session.sessionId)).catch(() => undefined);
+      return;
+    }
+    const sealed = await sealCopy(session.localKey, copy).catch(() => undefined);
+    if (sealed) await set(localKey(session.sessionId), sealed).catch(() => undefined);
   }
 
   /** The server keeps an encrypted copy of the answer, so work survives a lost laptop too. */

@@ -14,6 +14,7 @@ from ..models import StudentRow, TranscriptRow
 from ..schemas import SentenceVoice, VoiceProfile, VoiceSetup
 from ..security import decrypt, encrypt, now_iso
 from .attest import Transcript
+from .keys import DataKey
 
 #: Bump when the consent wording in the web app changes, so old answers can be told apart.
 CONSENT_VERSION = "2026-11-28"
@@ -43,7 +44,7 @@ class ClipAnalysis:
     cleaned_wav: bytes | None = None
 
 
-def voiceprint_of(key: bytes, student: StudentRow) -> np.ndarray | None:
+def voiceprint_of(key: "bytes | DataKey", student: StudentRow) -> np.ndarray | None:
     if student.voice_consent != "accepted" or not student.voiceprint_enc:
         return None
     return np.frombuffer(decrypt(key, student.voiceprint_enc), dtype=np.float32)
@@ -110,7 +111,7 @@ def enrol(ml: ModelManager, settings: Settings, wav: bytes) -> Enrolment:
     return Enrolment(model.embed(audio), round(speech, 1), round(spoof.score(audio), 4) if spoof else None)
 
 
-def save_enrolment(key: bytes, student: StudentRow, result: Enrolment) -> None:
+def save_enrolment(key: "bytes | DataKey", student: StudentRow, result: Enrolment) -> None:
     student.voiceprint_enc = encrypt(key, result.vector.astype(np.float32).tobytes())
     student.voiceprint_at = now_iso()
     student.voiceprint_seconds = result.speech_seconds

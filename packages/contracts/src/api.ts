@@ -27,6 +27,13 @@ export const LoginRequest = z.object({
 });
 export type LoginRequest = z.infer<typeof LoginRequest>;
 
+/** Setting a new password with a one-time reset link an administrator made (TASKS 8.4). */
+export const ResetPasswordRequest = z.object({
+  token: z.string().min(20).max(200),
+  password: z.string().min(8, 'Use at least 8 characters').max(200),
+});
+export type ResetPasswordRequest = z.infer<typeof ResetPasswordRequest>;
+
 // ── Students ─────────────────────────────────────────────────
 
 export const StudentInput = z.object({
@@ -115,8 +122,29 @@ export const Exam = z.object({
   createdAt: z.string(),
   candidates: z.number().int().nonnegative(),
   submitted: z.number().int().nonnegative(),
+  /** Days after closing before the candidates' audio is deleted (TASKS 8.1); null keeps it. */
+  audioRetentionDays: z.number().int().min(0).max(3650).nullable(),
+  /** When the exam was closed; the retention period counts from here. */
+  closedAt: z.string().nullable(),
 });
 export type Exam = z.infer<typeof Exam>;
+
+export const RetentionRequest = z.object({ audioRetentionDays: z.number().int().min(0).max(3650).nullable() });
+export type RetentionRequest = z.infer<typeof RetentionRequest>;
+
+/** One deletion of student data, as the teacher sees it (TASKS 8.1, 8.6). Never answer content. */
+export const DeletionRecord = z.object({
+  id: z.number().int(),
+  examId: z.string().nullable(),
+  examTitle: z.string().nullable(),
+  student: z.string().nullable(),
+  what: z.enum(['audio', 'student']),
+  reason: z.enum(['retention', 'request']),
+  items: z.number().int().nonnegative(),
+  bytes: z.number().int().nonnegative(),
+  at: z.string(),
+});
+export type DeletionRecord = z.infer<typeof DeletionRecord>;
 
 // ── Candidates (students taking an exam) ─────────────────────
 
@@ -197,6 +225,9 @@ export const CandidateSession = z.object({
   chain: z.array(WitnessRecord),
   voice: VoiceSetup,
   speech: SpeechSettings,
+  /** AES-256 key (base64url) for the copy the browser keeps in IndexedDB (TASKS 8.3). Derived from the
+   *  session's data key on the server; the browser holds it only in memory and sessionStorage. */
+  localKey: z.string(),
 });
 export type CandidateSession = z.infer<typeof CandidateSession>;
 
@@ -239,7 +270,8 @@ export const SessionReview = z.object({
   document: AnswerDocument.nullable(),
   verify: VerifyResult.nullable(),
   records: z.array(WitnessRecord),
-  audio: z.array(z.object({ audioHash: z.string(), bytes: z.number() })),
+  /** deletedAt: the recording was deleted under the exam's retention setting (TASKS 8.1). */
+  audio: z.array(z.object({ audioHash: z.string(), bytes: z.number(), deletedAt: z.string().nullable() })),
   voiceProfile: VoiceProfile,
   sealed: SealedSubmission.nullish(),
   paused: z.boolean().default(false),

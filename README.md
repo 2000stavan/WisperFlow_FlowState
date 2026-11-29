@@ -7,7 +7,7 @@ Build progress lives in [`TASKS.md`](TASKS.md).
 
 ## Run it
 
-Needs Node 20+ and [uv](https://docs.astral.sh/uv/) (`brew install uv`).
+Needs Node 20+ and [uv](https://docs.astral.sh/uv/) (macOS `brew install uv`; Windows `winget install astral-sh.uv` or `pip install uv`).
 
 ```bash
 npm run setup        # npm install + Python env for the API (uv sync)
@@ -20,12 +20,28 @@ Open http://localhost:5173. API docs: http://localhost:8787/api/docs.
 
 **Production:** run `npm run build -w @lekhak/web`, then `uv --directory apps/api run uvicorn lekhak_api.main:app --host 0.0.0.0 --port 8787`. The API then serves the built app too. Set `SECURE_COOKIES=true` behind HTTPS and `DATABASE_URL=postgresql://…` for Postgres; SQLite is the default.
 
-**Voice models.** `npm run setup` installs PyTorch, SpeechBrain, Silero VAD and DeepFilterNet. On first start the API downloads about 90 MB of weights into `apps/api/data/models` in the background; `/api/health` shows each model's status. Set `ML_MODELS=` (empty) to run without them.
+**Docker (one command):** put `SARVAM_API_KEY` in `apps/api/.env`, then
+
+```bash
+docker compose up --build            # http://localhost:8787 (API + built web app, one container)
+```
+
+Everything the server keeps (database, `secret.key`, `signing.key`, audio, model weights) is in the `lekhak-data` volume, so it survives restarts and rebuilds; back it up. The image installs CPU-only PyTorch (about 2.6 GB); `docker compose build --build-arg LEKHAK_ML=0` makes a 550 MB image without the voice models. Behind HTTPS set `SECURE_COOKIES=true`, and set `FORWARDED_ALLOW_IPS` to your reverse proxy's address so rate limits see the real client address. The container runs one API worker (the auto-submit and retention jobs run inside it).
+
+**Administration** (on the server, or `docker compose exec lekhak …`):
+
+```bash
+python -m lekhak_api.admin reset-link teacher@school.in --base-url https://your.host   # one-time password reset link (30 min)
+python -m lekhak_api.keys status     # which master key protects what
+python -m lekhak_api.keys rotate     # new master key; data keys are re-wrapped (stop the API first)
+```
+
+**Voice models.** `npm run setup` installs PyTorch, SpeechBrain, Silero VAD, faster-whisper and transformers (noise removal, DeepFilterNet, is a separate `uv sync --group denoise`). `uv sync --no-group ml` skips them all (tests use fakes). Note `npm run gen:api` uses `uv run`, which installs the ML group first. On first start the API downloads about 90 MB of weights into `apps/api/data/models` in the background; `/api/health` shows each model's status. Set `ML_MODELS=` (empty) to run without them.
 
 **Local test account** (exists only in your local `apps/api/data/lekhak.db`): `demo.teacher@lekhak.test` / `lekhak-demo-2026`. Delete `apps/api/data/` to start fresh.
 
 ```bash
-npm test             # contracts + web (node:test) and API (pytest): 160 tests
+npm test             # contracts + web (node:test) and API (pytest): 181 tests
 npm run typecheck    # TypeScript, including the server-type compatibility check
 npm run lint:api     # ruff
 npm run gen:api      # regenerate apps/web/src/lib/api-types.ts from FastAPI's OpenAPI schema
@@ -68,7 +84,8 @@ If a command isn't recognised, the server first matches it by meaning (multiling
 - **Voice checks (Phase 3).** With the student's consent (a screen shown and read aloud), a 30-second recording gives an encrypted voiceprint; the recording itself isn't kept. Each spoken clip is scored against it (SpeechBrain ECAPA) and for signs of a recording or computer voice (AASIST). Flags appear per sentence in the review and live for the invigilator. They never block the student or fail verification.
 - **Signed answer sheets (Phase 6).** The server signs every receipt and, at submit, a seal of the submission (who, when, fingerprints, word counts, never the answers). The printed sheet carries it as a QR code; scanning it opens `/verify`, which checks the signature on the phone, no sign-in needed.
 - **Order is witnessed (Phase 4).** Each change also carries a fingerprint of the answer's structure (which sentence is in which paragraph, in which order), and moves are logged. Rearranging genuine sentences on the laptop fails verification.
-- Audio clips and transcripts are **encrypted at rest** (AES-256-GCM), as are the answers. Only the owning teacher can play the audio.
+- Audio clips and transcripts are **encrypted at rest** (AES-256-GCM), as are the answers, each session under **its own data key** wrapped by the master key, so the master key can be rotated without re-encrypting audio (Phase 8). Only the owning teacher can play the audio.
+- **Privacy (Phase 8).** Per exam, recordings can be deleted a set number of days after the exam closes (verification doesn't need them); every deletion is logged for the teacher. The exam page's copy in the browser is encrypted. A teacher can export everything held about a student as a ZIP, or delete it all. CSP and other security headers on every response, and a CSRF token on every change.
 - With a locked screen, leaving full screen or switching tabs is written into the chain.
 - The AI only ever returns an `EditAction`. Server code checks that replacement words come from the student's own speech, and resolves misheard words by sound against the real answer.
 
@@ -85,4 +102,4 @@ If a command isn't recognised, the server first matches it by meaning (multiling
 
 ## Status
 
-See [`TASKS.md`](TASKS.md). Phases 0–2 and 4–7 are done (except 5.2) and Phase 3 mostly: the FastAPI backend replaces the old Node server, the server attests every transcript, voice checks (voiceprint, anti-spoofing, browser VAD) are in, and students can edit anywhere in the answer by voice with spoken landmarks, with sentence order witnessed. A local speech engine double-checks dictation and keeps it working offline, and printed answer sheets carry a signed QR code anyone can check. Invigilators can pause, give extra time and make spoken announcements; the server submits for candidates whose laptop died; teachers import rosters from CSV, download all results as a ZIP and get AI-suggested marks. The implementation record is in [`docs/implementation/`](docs/implementation/README.md).
+See [`TASKS.md`](TASKS.md). Phases 0–2 and 4–8 are done (except 5.2) and Phase 3 mostly: the FastAPI backend replaces the old Node server, the server attests every transcript, voice checks (voiceprint, anti-spoofing, browser VAD) are in, and students can edit anywhere in the answer by voice with spoken landmarks, with sentence order witnessed. A local speech engine double-checks dictation and keeps it working offline, and printed answer sheets carry a signed QR code anyone can check. Invigilators can pause, give extra time and make spoken announcements; the server submits for candidates whose laptop died; teachers import rosters from CSV, download all results as a ZIP and get AI-suggested marks. Recordings can expire per exam, each session has its own encryption key, the browser's copy is encrypted, passwords are reset by admin links, and a student's data can be exported or deleted on request. It runs in Docker with one command. The implementation record is in [`docs/implementation/`](docs/implementation/README.md).

@@ -16,7 +16,7 @@ The working checklist for moving the backend to **FastAPI (Python)** and adding 
 ## Decisions needed before Phase 3 (answer in chat)
 
 - [ ] **Hugging Face token:** pyannote speaker diarization (second-voice detection) is a gated model. Someone must accept its terms on huggingface.co and add `HF_TOKEN` to `.env`. Without it, task 3.6 is skipped (it was skipped in Phase 3; can be done later).
-- [ ] **Password reset email:** which email service (e.g. Resend, SendGrid, Gmail SMTP)? Without one, task 8.4 uses admin-issued reset links instead.
+- [x] **Password reset email:** which email service (e.g. Resend, SendGrid, Gmail SMTP)? Without one, task 8.4 uses admin-issued reset links instead. Decided 29 Nov 2026: admin-issued links, no email service.
 - [ ] **Model sizes:** default is CPU-friendly sizes for the M4 Mac (`large-v3-turbo` for Whisper). Confirm, or choose smaller models for older school laptops.
 
 ---
@@ -238,12 +238,22 @@ Notes from Phase 7:
 
 ## Phase 8 — Privacy and security
 
-- [ ] **8.1** Retention settings per exam (e.g. delete audio 30 days after results); a scheduled deletion job; deletion logged.
-- [ ] **8.2** A separate data key per session (envelope encryption); master key rotation.
-- [ ] **8.3** Encrypt the copy saved in the browser (IndexedDB) with a per-session key from the server.
-- [ ] **8.4** Password reset (email or admin link, per the decision above).
-- [ ] **8.5** Security headers (CSP, HSTS behind HTTPS), CSRF token for state-changing requests.
-- [ ] **8.6** Data export and delete for a student, on request.
+- [x] **8.1** Retention settings per exam (e.g. delete audio 30 days after results); a scheduled deletion job; deletion logged.
+- [x] **8.2** A separate data key per session (envelope encryption); master key rotation.
+- [x] **8.3** Encrypt the copy saved in the browser (IndexedDB) with a per-session key from the server.
+- [x] **8.4** Password reset (email or admin link, per the decision above). Decided 29 Nov 2026: admin-issued links.
+- [x] **8.5** Security headers (CSP, HSTS behind HTTPS), CSRF token for state-changing requests.
+- [x] **8.6** Data export and delete for a student, on request.
+
+**Phase check:** ✅ Passed 29 Nov 2026: 181 tests (API pytest 141, contracts 13, web 27), ruff and type check clean; migration 0008 down/up on a copy of the dev database kept every row; built app in the browser: CSP allows WebAssembly and blob workers and blocks `eval`, no CSP errors in the console, a request without the CSRF header got 403 while the app's own requests saved, the IndexedDB copy was `version 3` ciphertext with no answer text and a reload restored the work, retention setting saved, student export downloaded as a ZIP.
+
+Notes from Phase 8:
+- 8.1: per exam, "keep the students' audio" (keep / delete at closing / 7 / 30 / 90 / 365 days after closing), counted from `exams.closed_at` (set when the teacher closes the exam, cleared on reopen). `services/retention.py` runs every hour (`RETENTION_SECONDS`, 0 turns it off; tests call `purge_expired_audio` directly). Files are deleted, `audio_clips.deleted_at` is set, and one line per pass goes into `deletion_log` (shown on the teacher's dashboard as "Deleted data"). Verification still passes after deletion (it never used the audio); the review page says when the recordings were deleted and the audio endpoint answers 410. Only audio is deleted: answers, transcripts and the witness log stay.
+- 8.2: every session (and every student, for the voiceprint) has its own 32-byte data key, wrapped by the master key with AES-GCM and the row id as associated data (`LKW1 | key id | nonce | ciphertext`), stored in `data_key`. New data is `LKD2 | nonce | ciphertext` under the data key; data from before Phase 8 (nonce | ciphertext under the master key) still reads. Rows from before get a data key at start-up. `python -m lekhak_api.keys rotate` makes a new master key, keeps the old one in `data/retired-keys/`, re-encrypts pre-Phase-8 data under its data key and re-wraps every data key (it re-encrypts no audio after that). `status` shows what each key still protects; `rewrap` does the same for an `APP_SECRET` changed by hand (old value in `APP_SECRET_PREVIOUS`). A malformed `APP_SECRET` now stops the server instead of silently creating a new key. **The Phase 6 signing key is not rotated**: printed QR codes carry its key id, and rotating it needs a published list of old public keys; left for later.
+- 8.3: the server derives a per-session browser key from the session's data key (HMAC, sent as `CandidateSession.localKey`); the page encrypts its IndexedDB copy with Web Crypto AES-GCM (`lib/localvault.ts`), keeping the key only in memory. Recovery works as before because the page always fetches the session first. A plain version-2 copy from before is read once and then replaced. **On a plain-http address (not localhost) browsers have no Web Crypto**, so the page keeps no local copy rather than an unencrypted one; the server still holds every witnessed entry and the last autosave.
+- 8.4: `python -m lekhak_api.admin reset-link teacher@school.in --base-url https://…` prints a one-time link (30 minutes, token in the `#fragment`, stored hashed as a `reset` token; only the newest link works). `/teacher/reset` sets the new password; every sign-in of that teacher ends. No email service needed.
+- 8.5: ASGI middleware (`middleware.py`, SSE keeps streaming) adds CSP, `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, COOP, a Permissions-Policy (microphone for the page itself only) and HSTS when `SECURE_COOKIES=true`. CSRF: double-submit `lekhak_csrf` cookie + `X-CSRF-Token` header on every POST/PUT/PATCH/DELETE that carries a sign-in cookie (sign-in, sign-up, join and reset are exempt; requests with no sign-in cookie carry no authority). `/api/docs` gets a looser CSP for Swagger's CDN. Also fixed: rate limits read `X-Forwarded-For` from anyone (40 forged logins, 0 refused); now `request.client.host`, with uvicorn `--proxy-headers` trusting only `FORWARDED_ALLOW_IPS`; and the limiter no longer clears every window when it fills up. Not done: per-request CSP nonces (none needed: no inline scripts).
+- 8.6: students page "Export data" → ZIP with `student.json` (profile, consent, voiceprint numbers, speech settings) and per exam the answer, the witness log, decrypted transcripts and second opinions, the recordings, marks, verification and seal. "Delete" removes the student, their sessions, logs, transcripts, clips **and the audio files on disk** (the database cascade doesn't reach files), and logs one line (name, roll, number of exams, bytes). Export and delete are teacher-only and limited to the teacher's own students.
 
 ---
 
@@ -262,6 +272,7 @@ Notes from Phase 7:
 - [ ] **10.1** Playwright end-to-end test of the full exam flow (teacher + student, typed input).
 - [ ] **10.2** Load test: 100 simultaneous candidates writing and syncing (k6 or Locust).
 - [ ] **10.3** Docker Compose: API + built web app, one command.
+  Built early (29 Nov, before Phase 8, as the live link needs it): `Dockerfile` + `docker-compose.yml`. Verified with `docker build` and `docker run` (WSL Docker Engine): health ok, CSP and CSRF cookie on pages, keys mode 600, a typed exam submitted, and after `docker restart` the review still verified from the volume. Not yet run as `docker compose up` (no compose plugin on this machine), nor with the voice models downloaded inside the container (about 1 GB).
 - [ ] **10.4** README and team guide updated; demo script re-checked against the new features.
 
 ---

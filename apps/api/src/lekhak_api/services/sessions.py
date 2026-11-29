@@ -1,5 +1,8 @@
 """Exam-session views shared by the teacher and candidate routers."""
 
+import base64
+import hashlib
+import hmac
 from datetime import UTC, datetime
 
 from ..ml.manager import ModelManager
@@ -15,12 +18,13 @@ from ..schemas import (
     VerifyResult,
 )
 from ..security import decrypt_json, now_iso
+from .keys import DataKey
 from .store import Store, exam_paper, exam_rules, record_model
 from .timing import deadline_iso, effective_deadline
 from .voice import Policy, count_warnings, setup_for
 
 
-def document_of(key: bytes, row: ExamSessionRow) -> AnswerDocument | None:
+def document_of(key: "bytes | DataKey", row: ExamSessionRow) -> AnswerDocument | None:
     return AnswerDocument.model_validate(decrypt_json(key, row.snapshot_enc)) if row.snapshot_enc else None
 
 
@@ -70,8 +74,16 @@ async def live_status(store: Store, session_id: str, policy: Policy) -> tuple[st
     return exam.id, LiveCandidate(candidate=await candidate_status(store, session, student, policy)).wire()
 
 
+def browser_key(key: "bytes | DataKey", session_id: str) -> str:
+    """The key for the browser's own copy (TASKS 8.3): derived from the session's data key, so it is
+    the same on every load and useless for anything else (it can't open server data)."""
+    secret = key.key if isinstance(key, DataKey) else key
+    digest = hmac.new(secret, f"lekhak-browser-copy|{session_id}".encode(), hashlib.sha256).digest()
+    return base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
+
+
 async def candidate_session(
-    key: bytes, store: Store, session: ExamSessionRow, exam: ExamRow, student: StudentRow, ml: ModelManager
+    key: "bytes | DataKey", store: Store, session: ExamSessionRow, exam: ExamRow, student: StudentRow, ml: ModelManager
 ) -> CandidateSession:
     return CandidateSession(
         session_id=session.id,
@@ -92,6 +104,7 @@ async def candidate_session(
         chain=[record_model(r) for r in await store.records(session.id)],
         voice=setup_for(ml, student),
         speech=speech_settings(student),
+        local_key=browser_key(key, session.id),
     )
 
 

@@ -176,7 +176,7 @@ async def test_full_exam_honest_answer_verifies_with_audio_and_braille(new_clien
         assert review["verify"]["sentences"][0]["audioHash"] == audio_hash
         assert [s["origin"] for s in review["verify"]["sentences"]] == ["spoken", "spoken"]
         assert review["document"]["submitted"] is True
-        assert review["audio"] == [{"audioHash": audio_hash, "bytes": 19}]
+        assert review["audio"] == [{"audioHash": audio_hash, "bytes": 19, "deletedAt": None}]
 
         audio = await teacher.get(f"/api/teacher/sessions/{session_id}/audio/{audio_hash}")
         assert audio.content == b"RIFF-fake-wav-bytes"  # decrypted on the way out

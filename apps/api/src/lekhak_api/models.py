@@ -60,6 +60,8 @@ class StudentRow(Base):
     tts_speaker: Mapped[str | None] = mapped_column(String(32))
     #: brief / normal / detailed; None: normal.
     verbosity: Mapped[str | None] = mapped_column(String(16))
+    #: This student's data key (encrypts the voiceprint), wrapped by the master key (TASKS 8.2).
+    data_key: Mapped[bytes | None] = mapped_column(LargeBinary)
 
 
 class PaperRow(Base):
@@ -107,6 +109,10 @@ class ExamRow(Base):
     created_at: Mapped[str] = mapped_column(String(32))
     #: The teacher's marking scheme per question number, for the AI marking assistant (TASKS 7.6).
     rubric: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    #: Delete the candidates' audio this many days after the exam is closed (TASKS 8.1). None: keep it.
+    audio_retention_days: Mapped[int | None] = mapped_column(Integer)
+    #: When the teacher closed the exam (results time); the retention period counts from here.
+    closed_at: Mapped[str | None] = mapped_column(String(32))
 
 
 class ExamSessionRow(Base):
@@ -134,6 +140,9 @@ class ExamSessionRow(Base):
     submitted_by: Mapped[str | None] = mapped_column(String(16))
     #: Marks the teacher accepted: {number: {marks, outOf, reason, suggested}} (TASKS 7.6).
     marks: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    #: This session's data key, wrapped by the master key (TASKS 8.2). It encrypts the saved answer,
+    #: transcripts and audio; the master key only wraps data keys.
+    data_key: Mapped[bytes | None] = mapped_column(LargeBinary)
 
 
 class AnnouncementRow(Base):
@@ -165,6 +174,28 @@ class AudioClipRow(Base):
     file: Mapped[str] = mapped_column(String(500))
     bytes: Mapped[int] = mapped_column(Integer)
     created_at: Mapped[str] = mapped_column(String(32))
+    #: When the file was deleted under the exam's retention setting (TASKS 8.1); the row stays as a record.
+    deleted_at: Mapped[str | None] = mapped_column(String(32))
+
+
+class DeletionRow(Base):
+    """Every deletion of student data, for the teacher to see (TASKS 8.1, 8.6). No answer content."""
+
+    __tablename__ = "deletion_log"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    teacher_id: Mapped[str] = mapped_column(ForeignKey("teachers.id", ondelete="CASCADE"), index=True)
+    exam_id: Mapped[str | None] = mapped_column(String(36))
+    exam_title: Mapped[str | None] = mapped_column(String(200))
+    session_id: Mapped[str | None] = mapped_column(String(36))
+    #: "Name (roll)" of the student concerned, if any.
+    student: Mapped[str | None] = mapped_column(String(200))
+    #: audio | student
+    what: Mapped[str] = mapped_column(String(32))
+    #: retention | request
+    reason: Mapped[str] = mapped_column(String(32))
+    items: Mapped[int] = mapped_column(Integer)
+    bytes: Mapped[int] = mapped_column(Integer)
+    at: Mapped[str] = mapped_column(String(32))
 
 
 class TranscriptRow(Base):

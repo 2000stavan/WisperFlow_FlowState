@@ -2,20 +2,23 @@
 
 import asyncio
 import json
+import re
 import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Request, Response
+from sqlalchemy import select
 from sse_starlette.sse import EventSourceResponse
 
 from ..deps import ApiError, State, StoreDep, TeacherDep, rate_limit
-from ..models import ExamRow, ExamSessionRow
+from ..models import DeletionRow, ExamRow, ExamSessionRow
 from ..schemas import (
     LANGUAGES,
     Announcement,
     AnnouncementInput,
     AudioInfo,
     CandidateStatus,
+    DeletionRecord,
     Exam,
     ExamDetail,
     ExamInput,
@@ -31,6 +34,7 @@ from ..schemas import (
     Question,
     QuestionInput,
     QuestionMark,
+    RetentionRequest,
     ReviewExam,
     RosterImport,
     RosterImportRequest,
@@ -47,8 +51,8 @@ from ..schemas import (
     TimerEvent,
     VerifyRequest,
 )
-from ..security import decrypt
-from ..services import witness
+from ..security import decrypt, now_iso
+from ..services import student_data, witness
 from ..services.ai import suggest_mark
 from ..services.braille import to_braille, to_brf
 from ..services.files import read_bytes
@@ -97,10 +101,32 @@ async def update_student(student_id: str, body: StudentInput, teacher: TeacherDe
 
 
 @router.delete("/students/{student_id}")
-async def delete_student(student_id: str, teacher: TeacherDep, store: StoreDep) -> Ok:
-    if not await store.delete_student(teacher.id, _uuid(student_id, "Student")):
+async def delete_student(student_id: str, teacher: TeacherDep, store: StoreDep, state: State) -> Ok:
+    """Deletes the student and all their data, audio files included, and logs it (TASKS 8.6)."""
+    student = await store.student(teacher.id, _uuid(student_id, "Student"))
+    if not student:
         raise ApiError(404, "Student not found.")
+    await student_data.delete_student(store.db, state.settings.data_dir, teacher.id, student)
     return Ok()
+
+
+@router.get("/students/{student_id}/export")
+async def export_student(student_id: str, teacher: TeacherDep, store: StoreDep, state: State) -> Response:
+    """Everything held about one student, as a ZIP, for a data request (TASKS 8.6)."""
+    student = await store.student(teacher.id, _uuid(student_id, "Student"))
+    if not student:
+        raise ApiError(404, "Student not found.")
+    data = await student_data.export_zip(store.db, state.vault, student)
+    await store.commit()  # a data key made on the way is kept
+    name = re.sub(r"[^A-Za-z0-9_-]+", "-", student.roll_number) or "student"
+    return Response(
+        data,
+        media_type="application/zip",
+        headers={
+            "content-disposition": f'attachment; filename="lekhak-student-{name}.zip"',
+            "cache-control": "no-store",
+        },
+    )
 
 
 # ── Papers ────────────────────────────────────────────────
@@ -346,7 +372,7 @@ async def export_results(
         if not student:
             continue
         status = await candidate_status(store, session, student, policy)
-        document = document_of(state.settings.secret_key, session)
+        document = document_of(state.vault.session(session), session)
         marks = session.marks or {}
         summary.append({
             "roll_number": student.roll_number, "name": student.name, "state": status.state,
@@ -378,7 +404,7 @@ async def suggest_marks(session_id: str, teacher: TeacherDep, store: StoreDep, s
     """AI-suggested marks with reasons, from the teacher's scheme (TASKS 7.6). Teacher-only; nothing is saved."""
     rate_limit(state.ai_limiter, f"mark:{teacher.id}")
     session, exam, _ = await _review_parts(store, teacher.id, session_id)
-    document = document_of(state.settings.secret_key, session)
+    document = document_of(state.vault.session(session), session)
     if not session.submitted_at or not document:
         raise ApiError(409, "Mark after the exam is submitted.")
     rubric = exam.rubric or {}
@@ -415,9 +441,44 @@ def _marks(session: ExamSessionRow) -> list[QuestionMark]:
 @router.post("/exams/{exam_id}/status")
 async def set_exam_status(exam_id: str, body: StatusRequest, teacher: TeacherDep, store: StoreDep) -> Exam:
     row = await _owned_exam(store, teacher.id, exam_id)
+    if body.status == "closed" and row.status != "closed":
+        row.closed_at = now_iso()  # the audio retention period counts from here (TASKS 8.1)
+    elif body.status != "closed":
+        row.closed_at = None
     row.status = body.status
     await store.commit()
     return await store.exam_summary(row)
+
+
+@router.put("/exams/{exam_id}/retention")
+async def set_retention(exam_id: str, body: RetentionRequest, teacher: TeacherDep, store: StoreDep) -> Exam:
+    """Delete the candidates' audio this many days after the exam is closed (TASKS 8.1); null keeps it."""
+    row = await _owned_exam(store, teacher.id, exam_id)
+    row.audio_retention_days = body.audio_retention_days
+    await store.commit()
+    return await store.exam_summary(row)
+
+
+@router.get("/deletions")
+async def list_deletions(teacher: TeacherDep, store: StoreDep) -> list[DeletionRecord]:
+    """Every deletion of this teacher's student data, newest first (TASKS 8.1, 8.6)."""
+    rows = await store.db.scalars(
+        select(DeletionRow).where(DeletionRow.teacher_id == teacher.id).order_by(DeletionRow.id.desc()).limit(500)
+    )
+    return [
+        DeletionRecord(
+            id=r.id,
+            exam_id=r.exam_id,
+            exam_title=r.exam_title,
+            student=r.student,
+            what=r.what,  # type: ignore[arg-type]
+            reason=r.reason,
+            items=r.items,
+            bytes=r.bytes,
+            at=r.at,  # type: ignore[arg-type]
+        )
+        for r in rows
+    ]
 
 
 @router.delete("/exams/{exam_id}")
@@ -485,13 +546,13 @@ async def _review_parts(store: Store, teacher_id: str, session_id: str):
 async def review_session(session_id: str, teacher: TeacherDep, store: StoreDep, state: State) -> SessionReview:
     """Verification page data: the answer, a fresh check against the witness, the log and the audio list."""
     session, exam, student = await _review_parts(store, teacher.id, session_id)
-    document = document_of(state.settings.secret_key, session)
+    document = document_of(state.vault.session(session), session)
     verify = (
         await witness.verify(
             store,
             session.id,
             VerifyRequest(document=document),
-            key=state.settings.secret_key,
+            key=state.vault.session(session),
             allow_keyboard=exam_rules(exam).allow_keyboard,
             policy=Policy.of(state.settings),
         )
@@ -512,7 +573,10 @@ async def review_session(session_id: str, teacher: TeacherDep, store: StoreDep, 
         document=document,
         verify=verify,
         records=[record_model(r, state.signer) for r in await store.records(session.id)],
-        audio=[AudioInfo(audio_hash=a.audio_hash, bytes=a.bytes) for a in await store.audio_list(session.id)],
+        audio=[
+            AudioInfo(audio_hash=a.audio_hash, bytes=a.bytes, deleted_at=a.deleted_at)
+            for a in await store.audio_list(session.id)
+        ],
         voice_profile=profile_of(student, await store.transcripts(session.id), Policy.of(state.settings)),
         sealed=SealedSubmission.model_validate(session.sealed) if session.sealed else None,
         paused=bool(session.paused_at),
@@ -530,12 +594,14 @@ async def session_audio(
     session, _, _ = await _review_parts(store, teacher.id, session_id)
     if len(audio_hash) != 64 or any(c not in "0123456789abcdef" for c in audio_hash):
         raise ApiError(404, "Audio not found.")
-    file = await store.audio_file(session.id, audio_hash)
-    blob = await read_bytes(file) if file else None
+    clip = await store.audio_clip(session.id, audio_hash)
+    if clip and clip.deleted_at:
+        raise ApiError(410, "This recording was deleted under the exam's audio retention setting.")
+    blob = await read_bytes(clip.file) if clip else None
     if blob is None:
         raise ApiError(404, "Audio not found.")
     return Response(
-        decrypt(state.settings.secret_key, blob),
+        decrypt(state.vault.session(session), blob),
         media_type="audio/wav",
         headers={"cache-control": "private, max-age=3600"},
     )
@@ -544,7 +610,7 @@ async def session_audio(
 @router.get("/sessions/{session_id}/braille")
 async def session_braille(session_id: str, teacher: TeacherDep, store: StoreDep, state: State) -> Response:
     session, exam, student = await _review_parts(store, teacher.id, session_id)
-    document = document_of(state.settings.secret_key, session)
+    document = document_of(state.vault.session(session), session)
     if not document:
         raise ApiError(404, "No answer saved yet.")
     lines = answer_lines(exam.title, student, exam_paper(exam), document)

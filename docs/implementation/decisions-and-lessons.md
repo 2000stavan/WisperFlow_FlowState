@@ -49,11 +49,18 @@
 | 29 Nov 2026 | The exam page polls `/pulse` every 5 s instead of a stream | Simple, survives network drops; 5 s is fine for pauses and announcements |
 | 29 Nov 2026 | Export answer sheets as HTML, not PDF | Every Indian script renders in a browser; a server PDF needs embedded fonts per script |
 | 29 Nov 2026 | AI marking: the model lists points with marks, code adds them | Asked for one number, it contradicted its own reason |
+| 29 Nov 2026 | Password reset by admin-issued one-time links, no email service | Decided by the team; works offline and needs no new account |
+| 29 Nov 2026 | Envelope encryption: a data key per session and per student | Rotating the master key re-wraps 32-byte keys, not hours of audio; deleting one session's key makes every copy of its data unreadable |
+| 29 Nov 2026 | Keep reading pre-Phase-8 data instead of a forced migration | Upgrades never block on re-encrypting audio; `keys rewrap` moves old data when the operator chooses |
+| 29 Nov 2026 | Don't rotate the answer-sheet signing key with the master key | Printed QR codes name the signing key; rotating it needs a published list of old public keys |
+| 29 Nov 2026 | Retention deletes audio only, counted from when the exam is closed | Verification never needs audio; answers and transcripts are the record |
+| 29 Nov 2026 | No local copy on plain-http pages rather than an unencrypted one | Browsers have no Web Crypto there; the server holds every witnessed entry anyway |
+| 29 Nov 2026 | Docker before the rest of Phases 8–10 | The live link and Docker template are hackathon deliverables (team decision) |
+| 29 Nov 2026 | CPU-only PyTorch on Linux via a uv index; DeepFilterNet in its own group | The default Linux wheel pulls several GB of CUDA; DeepFilterNet has no Windows wheel and is off by default |
 
 ## Still to decide
 
 - Hugging Face token for pyannote (second-voice detection, Phase 3).
-- Email service for password reset (Phase 8), or admin-issued reset links.
 - Model sizes for school laptops (default `large-v3-turbo` for Whisper).
 - Final product name and core Indian language (Hindi or Marathi).
 - Student interviews, for pitch quotes and accuracy figures.
@@ -88,6 +95,13 @@
 - **Counts that mean one thing must filter for it.** "Screen exits" counted every `event`; new kinds of event made it wrong.
 - **Migration round-trips on a dev database lose data in the new columns.** Run them on a copy.
 - **Killing uvicorn on Windows can leave its worker holding the port.** Kill the child `python.exe` too.
+- **Never take the client's address from a header anyone can send.** `X-Forwarded-For` let one client look like forty and beat every rate limit; trust it only from your own proxy.
+- **A limiter that empties itself when full can be emptied on purpose.** Drop finished windows, not live ones.
+- **A dependency imported at module level is not optional.** The lean Docker image crashed on `import numpy`, which only the ML group installed.
+- **`uv run` syncs first.** `npm run gen:api` quietly started a 3 GB ML install on a machine set up without it; call the venv's Python directly there.
+- **Copy SQLite with its backup API.** In WAL mode a plain file copy can miss the newest rows (the copy looked empty).
+- **Docker layers keep caches.** The uv download cache doubled the image (4.6 GB → 2.6 GB with `UV_NO_CACHE=1`).
+- **Keep the old key before writing the new one.** Rotation saves the retired key first, so a crash at any step leaves everything readable.
 
 ## Rules we follow
 

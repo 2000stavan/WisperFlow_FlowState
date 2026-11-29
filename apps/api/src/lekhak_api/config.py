@@ -42,9 +42,16 @@ class Settings(BaseSettings):
     data_dir: Path = Field(default=API_ROOT / "data")
     #: SQLite by default; set a Postgres URL in production.
     database_url: str | None = None
-    #: 64 hex characters. If unset, a key is generated once and kept in data/secret.key.
+    #: The master key: 64 hex characters. If unset, a key is generated once and kept in data/secret.key.
+    #: It only wraps the per-session data keys (TASKS 8.2).
     app_secret: str | None = None
+    #: Earlier master keys (comma-separated, 64 hex each), kept after a rotation until
+    #: `python -m lekhak_api.keys rewrap` has re-wrapped everything. Retired keys can also live in data/retired-keys/.
+    app_secret_previous: str = ""
+    #: true behind HTTPS: cookies get the Secure flag and responses send HSTS (TASKS 8.5).
     secure_cookies: bool = False
+    #: How often the retention job looks for audio to delete (TASKS 8.1); 0 turns it off.
+    retention_seconds: float = 3600.0
     web_dist: Path = Field(default=REPO_ROOT / "apps" / "web" / "dist")
 
     sarvam_api_key: str | None = None
@@ -109,17 +116,31 @@ class Settings(BaseSettings):
 
     @property
     def secret_key(self) -> bytes:
-        """32-byte key that encrypts answers and audio. APP_SECRET if valid, else data/secret.key (made once)."""
-        if self.app_secret and len(self.app_secret) == 64:
+        """The 32-byte master key: APP_SECRET, else data/secret.key (made once). It wraps the data keys."""
+        if self.app_secret:
             try:
-                return bytes.fromhex(self.app_secret)
+                key = bytes.fromhex(self.app_secret.strip())
             except ValueError:
-                pass
+                key = b""
+            if len(key) != 32:
+                # Silently falling back to a new key file would make existing data unreadable.
+                raise ValueError("APP_SECRET must be 64 hexadecimal characters (32 bytes).")
+            return key
         self.ensure_dirs()
         path = self.data_dir / "secret.key"
         if not path.exists():
             write_private(path, secrets.token_hex(32))
         return bytes.fromhex(path.read_text().strip())
+
+    @property
+    def retired_keys_dir(self) -> Path:
+        return self.data_dir / "retired-keys"
+
+    def keyring(self):
+        """The master key plus any retired ones (APP_SECRET_PREVIOUS, data/retired-keys/*.key)."""
+        from .services.keys import load_keyring
+
+        return load_keyring(self.secret_key, self.app_secret_previous.split(","), self.retired_keys_dir)
 
     @property
     def web_dist_ready(self) -> bool:

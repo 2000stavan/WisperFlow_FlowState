@@ -1,4 +1,4 @@
-# Architecture (as of Phase 7, 29 Nov 2026)
+# Architecture (as of Phase 8, 29 Nov 2026)
 
 ## What the product is
 
@@ -12,22 +12,24 @@ Lekhak ("Every word, yours") is a voice scribe for exams. Students who can't use
 | Web app | `apps/web` | React 18, TypeScript, Vite 5, react-router-dom, KaTeX, idb-keyval, onnxruntime-web (Silero VAD) |
 | Contracts | `packages/contracts` | TypeScript zod contracts, browser-side hashing, Braille, cross-language test vectors |
 
-Monorepo with npm workspaces. `npm run dev` runs the API on `:8787` and Vite on `:5173` (Vite proxies `/api`). In production the API also serves the built web app with an SPA fallback.
+Monorepo with npm workspaces. `npm run dev` runs the API on `:8787` and Vite on `:5173` (Vite proxies `/api`). In production the API also serves the built web app with an SPA fallback (GET and HEAD). `docker compose up --build` builds one image (web build stage + API with CPU-only PyTorch) and keeps everything the server writes in the `lekhak-data` volume at `/data`.
 
 ### API source layout (`apps/api/src/lekhak_api`)
 
 | File / folder | Role |
 | --- | --- |
-| `config.py` | Settings (pydantic-settings, `apps/api/.env`). Secret key from `APP_SECRET` or generated once into `data/secret.key` (private to the server user: mode 600, or an `icacls` owner-only ACL on Windows, via `write_private`). Database defaults to `sqlite:///data/lekhak.db`. |
+| `config.py` | Settings (pydantic-settings, `apps/api/.env`). Master key from `APP_SECRET` (malformed = start-up error) or generated once into `data/secret.key`; retired keys from `APP_SECRET_PREVIOUS` and `data/retired-keys/` (private to the server user: mode 600, or an `icacls` owner-only ACL on Windows, via `write_private`). Database defaults to `sqlite:///data/lekhak.db`. |
 | `db.py` | Async engine (SQLite pragmas), session factory, Alembic upgrade at start-up |
 | `models.py` | SQLAlchemy tables (below) |
 | `schemas.py` | Pydantic versions of every contract, camelCase aliases |
-| `security.py` | AES-256-GCM, scrypt passwords, tokens stored as SHA-256, join codes |
+| `security.py` | AES-256-GCM (with a session's or student's data key, or legacy raw key), scrypt passwords, tokens stored as SHA-256, join codes |
+| `middleware.py` | Security headers (CSP, nosniff, frame denial, referrer, COOP, Permissions-Policy, HSTS over HTTPS) and the double-submit CSRF check |
+| `keys.py`, `admin.py` | Command line: `python -m lekhak_api.keys status / rotate / rewrap`, `python -m lekhak_api.admin reset-link` |
 | `deps.py` | App state, auth dependencies, `ApiError`, rate limits, cookie names |
 | `main.py` | `create_app(settings, sarvam=None)`, lifespan, error handlers, routers, SPA fallback |
 | `routers/` | `auth`, `teacher`, `candidate`, `public` |
-| `services/` | `witness`, `attest` (were the words heard?), `asr` (two engines: disagreements, hints, offline), `voice` (consent, voiceprints, voice flags), `hashing`, `signing` (Ed25519 key, receipts, seals), `seals` (seal at submit, public check), `timing` (pause, extra time), `submission` (shared submit, auto-submit loop), `roster` (CSV import), `results` (export ZIP), `ai`, `sarvam`, `braille`, `store`, `sessions`, `live`, `files` |
-| `migrations/` | Alembic; `0001_initial_schema`, `0002_transcripts`, `0003_voice_checks`, `0004_speech_settings`, `0005_local_recognition`, `0006_signed_submissions`, `0007_invigilator_tools` |
+| `services/` | `witness`, `attest` (were the words heard?), `asr` (two engines: disagreements, hints, offline), `voice` (consent, voiceprints, voice flags), `hashing`, `signing` (Ed25519 key, receipts, seals), `seals` (seal at submit, public check), `timing` (pause, extra time), `submission` (shared submit, auto-submit loop), `keys` (keyring, data keys, vault), `retention` (audio retention job), `student_data` (export and delete), `roster` (CSV import), `results` (export ZIP), `ai`, `sarvam`, `braille`, `store`, `sessions`, `live`, `files` |
+| `migrations/` | Alembic; `0001_initial_schema`, `0002_transcripts`, `0003_voice_checks`, `0004_speech_settings`, `0005_local_recognition`, `0006_signed_submissions`, `0007_invigilator_tools`, `0008_privacy` |
 | `ml/` | `manager` (background loading, status, thread pool), `vad`, `voiceprint` (ECAPA), `spoof` + `aasist_net` (AASIST), `denoise` (DeepFilterNet), `whisper` (local speech-to-text), `commands` (e5 command matching), `audio` |
 
 ### Web source layout (`apps/web/src`)
@@ -50,7 +52,7 @@ Monorepo with npm workspaces. `npm run dev` runs the API on `:8787` and Vite on 
 
 ## API endpoints
 
-**Auth** (`/api/auth`): `POST /signup`, `POST /login`, `POST /logout`, `GET /me`
+**Auth** (`/api/auth`): `POST /signup`, `POST /login`, `POST /logout`, `GET /me`, `POST /reset` (one-time admin link, Phase 8)
 
 **Teacher** (`/api/teacher`, teacher cookie):
 - Students: `GET /students`, `POST /students`, `PUT /students/{id}`, `DELETE /students/{id}`
@@ -60,17 +62,18 @@ Monorepo with npm workspaces. `npm run dev` runs the API on `:8787` and Vite on 
 - Exams: `GET /exams`, `POST /exams`, `GET /exams/{id}`, `POST /exams/{id}/status`, `DELETE /exams/{id}`, `GET /exams/{id}/candidates`, `GET /exams/{id}/live` (SSE)
 - Review: `GET /sessions/{id}`, `GET /sessions/{id}/audio/{audioHash}`, `GET /sessions/{id}/braille`
 - Invigilator (Phase 7): `POST /sessions/{id}/timer` (pause, resume, extend), `POST /exams/{id}/announcements`, `GET /exams/{id}/announcements`, `GET /exams/{id}/export` (ZIP)
+- Privacy (Phase 8): `PUT /exams/{id}/retention`, `GET /deletions`, `GET /students/{id}/export` (ZIP); `DELETE /students/{id}` also removes audio files and is logged; `GET /sessions/{id}/audio/{hash}` answers 410 after retention deletion
 - Roster and marking (Phase 7): `POST /students/import` (CSV preview / commit), `PUT /exams/{id}/rubric`, `POST /sessions/{id}/marking/suggest`, `PUT /sessions/{id}/marks`
 
 **Candidate** (`/api/candidate`, candidate cookie): `POST /join`, `GET /session`, `POST /leave`, `POST /log`, `POST /audio`, `POST /snapshot`, `POST /submit`, `GET /pulse` (clock, pause, new announcements; polled every 5 s), `POST /stt` (stores the clip and transcript, returns `transcriptId`; falls back to the local engine when Sarvam fails), `GET /stt/{id}/second-opinion` (words the local engine heard differently), `POST /ai/command`, `POST /ai/formula` (takes `transcriptId`), `POST /ai/unsure`, `POST /voice/consent`, `POST /voice/enrol`, `POST /voice/settings` (pace, speaker, verbosity)
 
 **Public** (`/api`): `GET /health` (includes each model's status), `POST /speech` (TTS with pace and speaker; disk cache keyed by model, speaker, pace, language and text), `POST /study/stt`, `POST /study/cleanup`, `GET /public-key` (Ed25519 key that signs receipts and answer sheets), `POST /verify-seal` (is a printed code genuine and on record?)
 
-Errors are always `{ "error": "..." }`. Validation errors are 400 with `field: message`. Rate limits apply to login, signup, join, AI, speech and study.
+Errors are always `{ "error": "..." }`. Validation errors are 400 with `field: message`. Rate limits apply to login, signup, join, reset, AI, speech and study, keyed on the connection's address (uvicorn `--proxy-headers` with `FORWARDED_ALLOW_IPS` behind a proxy). Every POST/PUT/PATCH/DELETE with a sign-in cookie needs `X-CSRF-Token` equal to the `lekhak_csrf` cookie (login, sign-up, join and reset exempt).
 
 ## Database tables
 
-`teachers`, `auth_tokens`, `students` (unique roll number per teacher via `roll_number_key`), `papers`, `paper_imports`, `rule_profiles`, `exams` (holds `paper_snapshot`, a copy of the paper at creation, and `rubric`), `exam_sessions` (with `sealed`: the signed submission; `paused_at`, `timer_log`, `submitted_by`, `marks`), `announcements`, `log_entries` (primary key `session_id + seq`), `audio_clips`, `transcripts` (what the server heard: kind, audio fingerprint, encrypted text, source transcript for formulas, clip seconds, voice similarity, spoof score, the engine that heard it, and the local engine's encrypted second opinion). Students also hold voice consent (answer, time, wording version), an encrypted voiceprint, and speech settings (`tts_pace`, `tts_speaker`, `verbosity`).
+`teachers`, `auth_tokens`, `students` (unique roll number per teacher via `roll_number_key`), `papers`, `paper_imports`, `rule_profiles`, `exams` (holds `paper_snapshot`, a copy of the paper at creation, and `rubric`), `exam_sessions` (with `sealed`: the signed submission; `paused_at`, `timer_log`, `submitted_by`, `marks`), `announcements`, `log_entries` (primary key `session_id + seq`), `audio_clips` (with `deleted_at` after retention), `deletion_log` (what was deleted, when, why: no content), `transcripts` (what the server heard: kind, audio fingerprint, encrypted text, source transcript for formulas, clip seconds, voice similarity, spoof score, the engine that heard it, and the local engine's encrypted second opinion). Students also hold voice consent (answer, time, wording version), an encrypted voiceprint, and speech settings (`tts_pace`, `tts_speaker`, `verbosity`). Sessions and students each hold a wrapped `data_key`; exams hold `audio_retention_days` and `closed_at`.
 
 SQLite by default; Postgres via `DATABASE_URL` (migration verified on Postgres 18.3).
 
@@ -96,6 +99,8 @@ SQLite by default; Postgres via `DATABASE_URL` (migration verified on Postgres 1
 - **Signatures (Phase 6).** An Ed25519 key, made on first start (`data/signing.key`), signs every witness receipt and, at submit, a seal of the submission: exam, roll number, time, document hash, chain head, entry count and words per question, never answer text. The printed sheet carries the seal as a QR code linking to `/verify#payload`; the page checks the signature in the browser with the public key and asks the server whether the seal is the one on record. Details: [07-phase-6-signed-receipts.md](07-phase-6-signed-receipts.md).
 
 - **Invigilator actions (Phase 7).** Pause, resume, extra time and announcements reach the candidate's page through `/pulse` and are logged by it as `event` entries (`paused`, `resumed`, `extra_time:N`, `announcement:ID`), so the chain shows when the student was told. While paused, the witness accepts only `event` entries. The server submits sessions past deadline + 2 min grace from the last autosave, through the same `finalise` as a normal submit. Details: [08-phase-7-invigilator-tools.md](08-phase-7-invigilator-tools.md).
+
+- **Privacy (Phase 8).** Envelope encryption: each session's answer, transcripts and audio are encrypted with its own data key (`LKD2` format); data keys are wrapped by the master key (`LKW1`, with the row id as associated data); data from before Phase 8 still reads. Rotation re-wraps data keys only. Audio can expire per exam after closing; deletions are logged; the browser's IndexedDB copy is AES-GCM under a per-session key derived from the data key. Details: [09-phase-8-privacy.md](09-phase-8-privacy.md).
 
 ## AI (all Sarvam, one key)
 
@@ -131,7 +136,7 @@ Accounts; roster with roll number, language, access needs and voice profile; pap
 
 | Command | What |
 | --- | --- |
-| `npm test` | 143 tests: API pytest 108, contracts 10, web 25 |
+| `npm test` | 181 tests: API pytest 141, contracts 13, web 27 |
 | `npm run typecheck` | TypeScript including `api-compat.ts` |
 | `npm run lint:api` | ruff |
 | `npm run gen:api` | Regenerate web types from OpenAPI |
