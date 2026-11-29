@@ -38,7 +38,7 @@ A running log of what has been built in Lekhak, written so that anyone (includin
 | 7. Invigilator and teacher tools | ✅ Done (sheets exported as HTML, not PDF; AI marks under-mark) |
 | 8. Privacy and security hardening | ✅ Done (signing key not rotated; no local copy on plain http) |
 | 9. Remaining product-plan items | ✅ Done except 9.5 (live microphone needs a person); 9.4 via NVDA's speech log |
-| 10. Quality and delivery | ✅ 10.1, 10.2, 10.4; 10.3 built and run with `docker run`, `docker compose up` not yet run |
+| 10. Quality and delivery | ✅ Done (10.3 `docker compose up` verified with the voice models on 29 Nov) |
 
 ## Adding an entry
 
