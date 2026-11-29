@@ -204,6 +204,14 @@ def clean_question_text(text: str) -> str:
     return _MARKS_SUFFIX.sub("", _QUESTION_PREFIX.sub("", text.strip())).strip()
 
 
+def usable_formula(latex: str, spoken: str) -> bool:
+    """False for an empty or placeholder answer ("...", "…") and for the spoken words copied back as they are."""
+    if not re.sub(r"[\s.…]|\\ldots|\\dots|\\cdots", "", latex):
+        return False
+    words = " ".join(spoken.lower().split())
+    return not (len(words.split()) > 1 and " ".join(latex.lower().split()) == words)
+
+
 # ── AI features ───────────────────────────────────────────
 
 
@@ -367,27 +375,37 @@ class Ai:
                 return action(action=other)
 
     async def formula(self, spoken: str) -> FormulaResult:
-        """Spoken maths → LaTeX, plus a plain-words read-back so the student can confirm it."""
-        result = await self.sarvam.chat_json(
-            "formula",
-            {
-                "type": "object",
-                "additionalProperties": False,
-                "required": ["latex", "readBack"],
-                "properties": {"latex": {"type": "string"}, "readBack": {"type": "string"}},
-            },
-            [
-                {
-                    "role": "system",
-                    "content": "Convert spoken mathematics into LaTeX exactly as said, without solving, simplifying or adding anything. "
-                    'Return "latex" (no $ delimiters) and "readBack": the formula read aloud in plain English words, so a blind student can check it.',
-                },
-                {"role": "user", "content": spoken},
-            ],
-            _Formula,
-            400,
+        """Spoken maths → LaTeX, plus a plain-words read-back so the student can confirm it.
+
+        Live, the model sometimes answered with the placeholder "..." in both fields, or copied the spoken
+        words back unchanged; the student then heard "point point point". One firmer retry, then a refusal.
+        """
+        system = (
+            "Convert spoken mathematics into LaTeX exactly as said, without solving, simplifying or adding anything. "
+            'Return "latex" (no $ delimiters) and "readBack": the formula read aloud in plain English words, so a blind student can check it.'
         )
-        return FormulaResult(latex=repair_latex(result.latex)[:500], read_back=result.readBack[:500])
+        for attempt in range(2):
+            if attempt:
+                system += (
+                    ' Your last answer was not LaTeX. Write the real formula, for example "half of m v squared" → '
+                    '"\\frac{1}{2} m v^2". Never answer "..." or repeat the words.'
+                )
+            result = await self.sarvam.chat_json(
+                "formula",
+                {
+                    "type": "object",
+                    "additionalProperties": False,
+                    "required": ["latex", "readBack"],
+                    "properties": {"latex": {"type": "string"}, "readBack": {"type": "string"}},
+                },
+                [{"role": "system", "content": system}, {"role": "user", "content": spoken}],
+                _Formula,
+                400,
+            )
+            latex = repair_latex(result.latex)[:500]
+            if usable_formula(latex, spoken):
+                return FormulaResult(latex=latex, read_back=result.readBack[:500])
+        raise SarvamError("I could not write that formula. Please say it again.", 502, "bad_ai_output")
 
     async def unsure_words(self, question: str, sentences: list[SentenceText]) -> list[UnsureWord]:
         """Words speech recognition probably got wrong. The student checks each one."""
@@ -503,7 +521,12 @@ class Ai:
         )
 
     async def cleanup(self, text: str, language: str) -> str:
-        """Study mode only (never in exams): tidy dictated notes without changing their meaning."""
+        """Study mode only (never in exams): tidy dictated notes without changing their meaning.
+
+        A short instruction got the notes back word for word (seen live, English and Hindi); a copy-editor
+        role with one worked example tidies them. An empty reply keeps the student's notes.
+        """
+        lang = LANGUAGE_NAMES.get(language, language)
         result = await self.sarvam.chat_json(
             "cleanup",
             {
@@ -515,15 +538,18 @@ class Ai:
             [
                 {
                     "role": "system",
-                    "content": f"Tidy these dictated study notes in {LANGUAGE_NAMES.get(language, language)}: fix punctuation, obvious "
-                    'recognition errors and filler words ("um", "uh"). Keep the student\'s meaning, wording and order. Do not add facts.',
+                    "content": f"You are a copy editor for a blind student's dictated study notes in {lang}. Rewrite the notes "
+                    "with: sentences split and capitalised, full stops and commas added, filler words (um, uh, so at the start, "
+                    "उम) removed, and obvious speech-recognition errors fixed. Keep the student's meaning, words and order; "
+                    'add no facts. Example: "um so the heart pumps blood uh it has four chambers" → "The heart pumps blood. '
+                    'It has four chambers." Return the rewritten notes as "text".',
                 },
-                {"role": "user", "content": text},
+                {"role": "user", "content": f"Notes:\n{text}"},
             ],
             _Cleanup,
             3000,
         )
-        return result.text
+        return result.text.strip() or text
 
 
 class _Point(BaseModel):
@@ -554,6 +580,8 @@ async def suggest_mark(sarvam, question: str, out_of: float, rubric: str, answer
         result = await _ask_mark(sarvam, point, question, out_of, rubric, answer)
         if result.points or result.reason.strip():
             break
+    else:
+        return 0.0, "The AI gave no assessment; mark this by hand."
     total = sum(max(p.marks, 0.0) for p in result.points)
     marks = min(round(total * 2) / 2, out_of)
     earned = "; ".join(f"{p.point} ({p.marks:g})" for p in result.points if p.marks > 0)
