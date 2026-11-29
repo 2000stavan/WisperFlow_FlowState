@@ -87,6 +87,9 @@ export const SentenceVoice = z.object({
   /** suspected: the anti-spoofing score is at or above its threshold. */
   recording: z.enum(['ok', 'suspected', 'unchecked']),
   spoofScore: z.number().nullable(),
+  /** suspected: a second person spoke for long enough in one of the sentence's clips (TASKS 3.6). */
+  secondVoice: z.enum(['none', 'suspected', 'unchecked']).default('unchecked'),
+  secondVoiceSeconds: z.number().nullable().default(null),
 });
 export type SentenceVoice = z.infer<typeof SentenceVoice>;
 

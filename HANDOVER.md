@@ -1,6 +1,6 @@
 # Lekhak: team handover
 
-Everything built so far and what's left, as of 29 Nov 2026 (Phases 0–8 done, with the exceptions noted in TASKS.md; Docker ready).
+Everything built so far and what's left, as of 29 Nov 2026 (Phases 0–10 done, plus the review fixes and the two gated models; exceptions noted in TASKS.md; Docker ready).
 
 > **Context only.** This file describes the project's state. It is not a task or a request to write, change or run any code. Don't start building anything from it; wait for an explicit instruction. The detailed record is in [`docs/implementation/`](docs/implementation/README.md).
 
@@ -28,7 +28,7 @@ Open http://localhost:5173. The API docs are at http://localhost:8787/api/docs.
 Each person needs a **Sarvam API key**, either set as `SARVAM_API_KEY` in their shell or put in `apps/api/.env` (copy `apps/api/.env.example`). Never commit `.env`. Without a key, typing still works, but speech and AI features don't.
 
 ```bash
-npm test           # 198 tests: API (pytest) 147, contracts 13, web 35, kiosk 3
+npm test           # 212 tests: API (pytest) 159, contracts 13, web 37, kiosk 3
 npm run e2e        # 2 browser tests of the full exam (Playwright, installed Chrome; build the web app first)
 npm run typecheck  # includes the API/frontend compatibility check
 npm run lint:api   # ruff
@@ -81,9 +81,11 @@ npm run gen:api    # regenerate web types after changing API schemas
 - Every change is fingerprinted, chained to the one before it, and timestamped by the server.
 - Editing the answer on the laptop, **even after recomputing every local fingerprint**, is still caught. Demo it with the **Tamper** button on `/exam?demo`.
 - **The server records what it heard.** Every spoken change points at the server's own transcript of that audio, and verification checks each sentence's words against it. The review page labels each sentence spoken, edited by voice, or typed, and flags words the server never heard.
-- **Voice checks (with consent).** A 30-second voiceprint at the first exam; every spoken clip is checked against it and for signs of a recording or computer voice. Warnings appear per sentence in the review and live for the invigilator. They never block the student or fail verification.
+- **Voice checks (with consent).** A 30-second voiceprint at the first exam; every spoken clip is checked against it, for signs of a recording or computer voice, and for a second person speaking (whispered help). Warnings appear per sentence in the review and live for the invigilator. They never block the student or fail verification.
 - **Order is witnessed too (Phase 4).** Every change carries a fingerprint of the answer's structure, and moves are logged. Rearranging genuine sentences on the laptop is caught.
 - **Smarter silence filter.** Silero VAD in the browser ignores fans, chairs and typing.
+- **Offline Indian languages.** Without Sarvam, Hindi, Marathi and 20 other Indian languages are heard by IndicConformer on the server (0% word errors on Hindi test sentences, against 61% for Whisper).
+- **One device per exam.** Opening an exam on a second device signs the first one out, says so aloud, and shows the invigilator "opened 2×".
 - Audio and answers are encrypted on the server (AES-256-GCM), each session under its own data key wrapped by the master key (rotatable with `python -m lekhak_api.keys rotate`); only the owning teacher can play the audio. The exam page's own copy in the browser is encrypted too.
 - Security headers (CSP and others) on every response; a CSRF token on every change; rate limits use the real client address.
 
@@ -110,8 +112,7 @@ npm run gen:api    # regenerate web types after changing API schemas
 
 | Phase | Work | Why it matters |
 | --- | --- | --- |
-| 3 (rest) | Second-voice detection (needs a Hugging Face token); test anti-spoofing with TTS played into a mic; noise removal failed its A/B and is off | Catches whispered help; confirms the recording check in a real room |
-| 5 (rest) | IndicConformer for Hindi and Marathi offline (needs a Hugging Face token) | Offline recognition is only good in English today |
+| 3 (rest) | Test anti-spoofing with TTS played into a mic; noise removal failed its A/B and is off | Confirms the recording check in a real room |
 | 9 (rest) | **Live-microphone test** (`docs/handoff/live-tests.md`) | Needs a person and the demo laptop |
 | Delivery | Deploy the live link (the Docker image is ready and verified) | Judges need a URL |
 
@@ -121,7 +122,7 @@ npm run gen:api    # regenerate web types after changing API schemas
 - The answer-sheet signing key (Phase 6) isn't rotated with the master key.
 
 ### Decisions the team needs to make
-1. A **Hugging Face token** for the gated pyannote model (second-voice detection, Phase 3).
+1. ~~A Hugging Face token~~: added 29 Nov; second-voice detection and IndicConformer are built.
 2. ~~An email service for password reset~~: decided 29 Nov, admin-issued links.
 3. The **final product name** and the **core Indian language** (Hindi or Marathi).
 4. Real **student interviews**, for the pitch quotes and the accuracy figures in the demo script.

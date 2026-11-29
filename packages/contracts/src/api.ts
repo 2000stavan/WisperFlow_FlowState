@@ -138,7 +138,7 @@ export const DeletionRecord = z.object({
   examId: z.string().nullable(),
   examTitle: z.string().nullable(),
   student: z.string().nullable(),
-  what: z.enum(['audio', 'student']),
+  what: z.enum(['audio', 'student', 'exam']),
   reason: z.enum(['retention', 'request']),
   items: z.number().int().nonnegative(),
   bytes: z.number().int().nonnegative(),
@@ -180,6 +180,7 @@ export const VoiceProfile = z.object({
   warnings: z.number().int().nonnegative(),
   matchThreshold: z.number(),
   spoofThreshold: z.number(),
+  secondVoiceThreshold: z.number().default(0.5),
 });
 export type VoiceProfile = z.infer<typeof VoiceProfile>;
 
@@ -250,6 +251,8 @@ export const CandidateStatus = z.object({
   verified: z.boolean().nullable(),
   /** Clips flagged "check voice" or "possible recording" so far. */
   voiceWarnings: z.number().int().nonnegative(),
+  /** Times the exam was opened; each join signs the previous device out (more than 1: reopened elsewhere). */
+  joins: z.number().int().positive().default(1),
 });
 export type CandidateStatus = z.infer<typeof CandidateStatus>;
 

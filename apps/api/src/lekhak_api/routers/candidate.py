@@ -10,6 +10,8 @@ from fastapi.responses import JSONResponse
 from ..deps import (
     CANDIDATE_COOKIE,
     CANDIDATE_TTL_HOURS,
+    MAX_CLIP_BYTES,
+    MAX_ENROL_BYTES,
     ApiError,
     CandidateDep,
     State,
@@ -17,11 +19,11 @@ from ..deps import (
     client_ip,
     cookie_options,
     rate_limit,
+    read_upload,
 )
 from ..schemas import (
     Announcement,
     AttestedSttResult,
-    AudioReceipt,
     CandidateSession,
     CommandOutcome,
     CommandRequest,
@@ -85,6 +87,12 @@ async def join(
         rules = exam_rules(exam)
         session = await store.create_session(exam.id, student.id, rules.duration_minutes + rules.extra_time_minutes)
         state.vault.session(session)  # its data key, saved with the sign-in token below (TASKS 8.2)
+    # One device per exam: a new join signs every other device out of this session, so a classmate on
+    # another laptop can't keep writing into it. The count shows in the live view and the review.
+    await store.delete_tokens_for(session.id, ("candidate",))
+    session.joins = (session.joins or 0) + 1
+    session.last_joined_at = now_iso()
+    await store.commit()
     token = await store.create_token("candidate", session.id, CANDIDATE_TTL_HOURS)
     response.set_cookie(CANDIDATE_COOKIE, token, **cookie_options(state.settings, CANDIDATE_TTL_HOURS))
     await _publish(state, store, session.id)
@@ -101,11 +109,21 @@ async def get_session(candidate: CandidateDep, store: StoreDep, state: State) ->
 # ── Voice checks: consent and voiceprint enrolment (TASKS 3.4, 3.5) ──
 
 
+async def _voice_setup_open(store: Store, session_id: str) -> None:
+    """Consent and the voiceprint are fixed once the student has dictated: otherwise a helper could
+    re-record the voiceprint (or decline, deleting it) mid-exam and then speak "as" the student."""
+    if any(row.kind == "dictation" for row in await store.transcripts(session_id)):
+        raise ApiError(
+            409, "Voice set-up is locked once you have started answering. Ask your invigilator if it needs changing."
+        )
+
+
 @router.post("/voice/consent")
 async def voice_consent(
     body: VoiceConsentRequest, candidate: CandidateDep, store: StoreDep, state: State
 ) -> VoiceSetup:
     """The student's answer on the consent screen. Declining deletes any voiceprint and turns voice checks off."""
+    await _voice_setup_open(store, candidate.session.id)
     voice.set_consent(candidate.student, body.accepted, body.version)
     await store.commit()
     return voice.setup_for(state.ml, candidate.student)
@@ -127,7 +145,8 @@ async def voice_enrol(request: Request, candidate: CandidateDep, store: StoreDep
     """About 30 seconds of the student talking → a voiceprint. The recording itself is not kept."""
     if candidate.student.voice_consent != "accepted":
         raise ApiError(403, "Voice checks need the student's consent first.")
-    data = await request.body()
+    await _voice_setup_open(store, candidate.session.id)
+    data = await read_upload(request, MAX_ENROL_BYTES)
     if not data:
         raise ApiError(400, "Send the recording as an audio/wav body.")
     rate_limit(state.ai_limiter, f"enrol:{candidate.session.id}")
@@ -188,17 +207,6 @@ async def _store_audio(state, store: Store, session, data: bytes) -> str:
     return audio_hash
 
 
-@router.post("/audio", status_code=201)
-async def upload_audio(request: Request, candidate: CandidateDep, store: StoreDep, state: State) -> AudioReceipt:
-    """Stores an audio clip, encrypted, after checking its fingerprint. (/stt stores its own clips.)"""
-    data = await request.body()
-    if not data:
-        raise ApiError(400, "Send the audio as an audio/wav body.")
-    if request.headers.get("x-audio-hash") != sha256_hex(data):
-        raise ApiError(400, "Audio fingerprint does not match the upload.")
-    return AudioReceipt(audio_hash=await _store_audio(state, store, candidate.session, data))
-
-
 @router.post("/snapshot")
 async def save_snapshot(body: SnapshotRequest, candidate: CandidateDep, store: StoreDep, state: State) -> Ok:
     session = candidate.session
@@ -256,7 +264,8 @@ async def speech_to_text(
     question: Annotated[int, Query(gt=0)] = 1,
 ) -> AttestedSttResult:
     """Transcribes a clip and records what was heard, with the clip, so the log can't claim other words."""
-    data = await request.body()
+    rate_limit(state.stt_limiter, f"stt:{candidate.session.id}")
+    data = await read_upload(request, MAX_CLIP_BYTES, "clip")
     if not data:
         raise ApiError(400, "Send the audio as an audio/wav body.")
     if candidate.session.submitted_at:
@@ -288,18 +297,18 @@ async def speech_to_text(
 
     # The local engine hears dictation at the same time, as a second opinion (TASKS 5.3).
     wants_second = mode == "dictation" and asr.base_language(q.lang) in state.settings.second_opinion_langs
-    local_task = local() if wants_second and state.ml.get("whisper") is not None else None
+    local_task = local() if wants_second and asr.has_strong_local_engine(state.ml, language) else None
     try:
         result = await state.sarvam.stt(
             clip, mode=mode, language_code=language, keyterms=keyterms, strict=exam_rules(candidate.exam).strict_mode
         )
     except SarvamError as err:
         # Sarvam can't be reached (or refused): the local engine's words are used instead (TASKS 5.4).
-        heard = await (local_task or local()) if state.ml.get("whisper") is not None else None
+        heard = await (local_task or local()) if asr.local_engine(state.ml, language) is not None else None
         if heard is None:
             raise
         log.warning("Sarvam failed (%s); using local recognition for session %s", err.code, candidate.session.id)
-        result = asr.as_stt_result(heard, state.ml.get("whisper").provider)
+        result = asr.as_stt_result(heard, heard.provider or "local")
         local_task = None  # its words are the transcript now, not a second opinion
     analysis = analysis or await analysis_task
     await store.write_lock()  # the slow part (recognition) is done; keep the write short
@@ -312,9 +321,10 @@ async def speech_to_text(
         seconds=analysis.seconds,
         voice_similarity=analysis.similarity,
         spoof_score=analysis.spoof,
+        second_voice_seconds=analysis.second_voice,
         provider=result.provider,
     )
-    if voice.Policy.of(state.settings).is_warning(analysis.similarity, analysis.spoof):
+    if voice.Policy.of(state.settings).is_warning(analysis.similarity, analysis.spoof, analysis.second_voice):
         await _publish(state, store, candidate.session.id)  # the invigilator sees the warning at once
     second = local_task is not None and bool(result.text.strip())
     if second:

@@ -20,12 +20,19 @@ export class IntegrityLog {
   private sending = false;
   private retryTimer?: ReturnType<typeof setTimeout>;
   private stopped = false;
+  /** The seq last reported to `onRefused`, so one refusal is reported once, not on every retry. */
+  private reportedSeq: number | null = null;
 
   constructor(
     readonly sessionId: string,
     private readonly send: (entry: LogEntry) => Promise<WitnessReceipt>,
     private readonly onChange: () => void,
     public items: LogItem[] = [],
+    /**
+     * The server refused an entry for good (a 4xx: another device wrote, signed out, time over…). Nothing after
+     * it can be saved until this is resolved, so the exam page must tell the student, out loud.
+     */
+    private readonly onRefused: (err: ApiError, entry: LogEntry) => void = () => {},
   ) {}
 
   get entries(): LogEntry[] {
@@ -88,6 +95,10 @@ export class IntegrityLog {
           item.error = (err as Error).message;
           this.onChange();
           if (!(err instanceof ApiError) || err.retryable) this.scheduleRetry();
+          else if (this.reportedSeq !== item.entry.seq) {
+            this.reportedSeq = item.entry.seq;
+            this.onRefused(err, item.entry);
+          }
           return; // keep order: nothing later is sent before this one
         }
       }

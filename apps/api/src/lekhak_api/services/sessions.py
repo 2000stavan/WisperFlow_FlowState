@@ -60,6 +60,7 @@ async def candidate_status(
         deadline=deadline_iso(session),
         verified=verify.ok if verify else None,
         voice_warnings=count_warnings(await store.transcripts(session.id), policy),
+        joins=session.joins or 1,
     )
 
 

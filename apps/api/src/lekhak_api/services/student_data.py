@@ -189,3 +189,29 @@ async def delete_student(db, data_dir: Path, teacher_id: str, student: StudentRo
     await db.delete(student)  # sessions, logs, transcripts and clips go with it (ON DELETE CASCADE)
     await db.commit()
     return entry
+
+
+async def delete_exam(db, data_dir: Path, teacher_id: str, exam: ExamRow) -> DeletionRow:
+    """Deletes an exam and everything written in it, audio files included; returns the deletion-log line."""
+    session_ids = list(await db.scalars(select(ExamSessionRow.id).where(ExamSessionRow.exam_id == exam.id)))
+    clips = (
+        (await db.scalars(select(AudioClipRow).where(AudioClipRow.session_id.in_(session_ids)))).all()
+        if session_ids
+        else []
+    )
+    size = sum(c.bytes for c in clips if not c.deleted_at)
+    await asyncio.to_thread(_remove_dirs, [data_dir / "audio" / sid for sid in session_ids])
+    entry = DeletionRow(
+        teacher_id=teacher_id,
+        exam_id=exam.id,
+        exam_title=exam.title,
+        what="exam",
+        reason="request",
+        items=len(session_ids),
+        bytes=size,
+        at=now_iso(),
+    )
+    db.add(entry)
+    await db.delete(exam)  # sessions, logs, transcripts and clips go with it (ON DELETE CASCADE)
+    await db.commit()
+    return entry

@@ -35,6 +35,8 @@ class LocalTranscript:
     words: list[LocalWord]
     language: str | None
     seconds: float  # how long transcription took
+    #: Which engine heard it (set by services.asr.local_transcribe).
+    provider: str | None = None
 
 
 def whisper_language(code: str | None) -> str | None:

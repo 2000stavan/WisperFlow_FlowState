@@ -1,6 +1,5 @@
 import type { InputMode } from '@lekhak/contracts';
 import { SpeechSegmenter } from './segmenter';
-import { SileroSegmenter } from './silero';
 import { Downsampler, concatFloat32 } from './wav';
 
 export const SAMPLE_RATE = 16_000;
@@ -53,6 +52,8 @@ export class VoiceCapture {
     if (this.context) return;
     if (this.filter === 'energy') {
       try {
+        // Loaded only when the microphone starts: keeps the ONNX runtime out of the first page load.
+        const { SileroSegmenter } = await import('./silero');
         this.segmenter = await SileroSegmenter.create(this.emitDictation);
         this.filter = 'silero';
       } catch (err) {

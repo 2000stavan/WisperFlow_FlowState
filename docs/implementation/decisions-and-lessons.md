@@ -65,9 +65,20 @@
 | 29 Nov 2026 | A speech choice (Lekhak voice / my screen reader) instead of always-live regions | NVDA repeated every message Lekhak spoke |
 | 29 Nov 2026 | Browser tests use the installed Chrome | No Playwright browser download; Edge works too |
 
+## Decisions, 29 Nov 2026 (after Phase 10)
+
+| Decision | Reason |
+| --- | --- |
+| One device per exam session; each join signs the others out | Stops a second device writing into a student's exam; the join count tells the invigilator when it happened |
+| Voice set-up locked after the first dictation | A mid-exam re-enrolment would let a helper speak "as" the student |
+| A spoken (`voice`) entry may only add a sentence | Dictation never edits; changes need a spoken command, whose words attestation checks |
+| The AI may only write words heard exactly | A spelling "correction" puts unsaid words in the answer, which attestation flags anyway |
+| Run IndicConformer with our own loader, not `trust_remote_code` | Same steps, no downloaded code executed |
+| Second voice flagged at 0.5 s | 0 false flags on 127 single-speaker clips; catches most whispering |
+| Hindi/Marathi second opinions only with IndicConformer loaded | Whisper alone (61% word errors in Hindi) would flag correct words |
+
 ## Still to decide
 
-- Hugging Face token for pyannote (second-voice detection, Phase 3).
 - Model sizes for school laptops (default `large-v3-turbo` for Whisper).
 - Final product name and core Indian language (Hindi or Marathi).
 - Student interviews, for pitch quotes and accuracy figures.
@@ -87,6 +98,9 @@
 - **Old models meet new libraries.** DeepFilterNet needed numpy < 2 and a shim for a removed torchaudio module; SpeechBrain and AASIST worked as is.
 - **Hugging Face downloads can stall.** Plain `curl -C -` with retries was more reliable than the hub client here.
 - **Focus the button the spoken instructions refer to.** The consent screen first focused its heading, so "press Enter to agree" did nothing.
+- **Measure on many speakers before trusting a model.** pyannote looked weak on 4 samples (2/4 whispers caught) and good on 26 (81%).
+- **New libraries break old models in small ways.** pyannote 3.4 needed three shims (removed names, a renamed argument, PyTorch's safe loading); each was contained rather than downgrading the stack.
+- **A model folder is named after its slot.** A test copy in another folder meant a second 2.3 GB download; keep test downloads where the app looks.
 - **Test with real speech where possible.** Generating a voice with `/api/speech` and sending it back through `/stt` exercises real Sarvam transcription without a microphone.
 - **Words are not the whole answer.** Fingerprinting each sentence's text missed its position; a reorder of genuine sentences verified. Ask what the attacker can change that the hash doesn't cover.
 - **Windows needs its own checks.** `chmod 600` does nothing there (use an ACL), SpeechBrain's symlinks need Developer Mode (copy instead), some packages have no wheel (platform marker), and `uvicorn --reload` must not watch `.venv`.

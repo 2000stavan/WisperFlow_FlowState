@@ -110,6 +110,7 @@ class Transcript:
     source_transcript_id: str | None
     voice_similarity: float | None = None
     spoof_score: float | None = None
+    second_voice_seconds: float | None = None
 
 
 def load(key: "bytes | DataKey", rows: Iterable[TranscriptRow]) -> dict[str, Transcript]:
@@ -122,6 +123,7 @@ def load(key: "bytes | DataKey", rows: Iterable[TranscriptRow]) -> dict[str, Tra
             r.source_transcript_id,
             r.voice_similarity,
             r.spoof_score,
+            r.second_voice_seconds,
         )
         for r in rows
     }
@@ -166,7 +168,15 @@ def sentence_origin(
     """history: this sentence's insert/replace entries in order, ending with the witnessed version.
     text: the sentence as submitted, when it matches the witnessed fingerprint (else None: nothing to check)."""
     kinds = [entry_kind(e, transcripts) for e in history]
-    used = [transcripts[e["transcriptId"]] for e, k in zip(history, kinds, strict=True) if k == "voice"]
+    # Each transcript counts once, however many entries point at it: a reused transcript id must not double
+    # the pool of words a sentence may use.
+    used = list(
+        {
+            e["transcriptId"]: transcripts[e["transcriptId"]]
+            for e, k in zip(history, kinds, strict=True)
+            if k == "voice"
+        }.values()
+    )
     if "typed" in kinds:
         origin = "typed"
     elif any(t.kind == "command" for t in used):

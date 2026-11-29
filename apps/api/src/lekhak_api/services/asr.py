@@ -115,18 +115,41 @@ def answer_hints(texts: list[str], limit: int = 30) -> list[str]:
     return out
 
 
+def local_engine(ml, language: str | None):
+    """The local engine for a language: IndicConformer for Indian languages (Whisper is weak there: 61% word
+    errors in Hindi against 0% in our test), Whisper for English and when the language is unknown (commands)."""
+    from ..ml.indic import indic_language
+
+    if indic_language(language) and ml.get("indic") is not None:
+        return ml.get("indic")
+    # English, an unknown language, or an Indian language without IndicConformer (Whisper as a last resort).
+    return ml.get("whisper")
+
+
+def has_strong_local_engine(ml, language: str | None) -> bool:
+    """True when the local engine for this language is good enough to compare with Sarvam (TASKS 5.3)."""
+    from ..ml.indic import indic_language
+
+    if indic_language(language):
+        return ml.get("indic") is not None
+    return ml.get("whisper") is not None
+
+
 def local_transcribe(ml, wav: bytes, language: str | None, hints: list[str]):
-    """Runs in the model thread pool. None when the local model isn't ready or the audio isn't a WAV."""
+    """Runs in the model thread pool. None when no local model is ready or the audio isn't a WAV.
+    The transcript's `provider` says which engine heard it."""
     from ..ml.audio import decode_wav
 
-    model = ml.get("whisper")
+    model = local_engine(ml, language)
     if model is None:
         return None
     try:
         audio = decode_wav(wav)
     except Exception:
         return None
-    return model.transcribe(audio, language, hints)
+    heard = model.transcribe(audio, language, hints)
+    heard.provider = model.provider
+    return heard
 
 
 def base_language(code: str | None) -> str:

@@ -69,6 +69,7 @@ export function Review() {
     const voiceTags = [
       v?.voice?.speaker === 'check' ? 'check voice' : null,
       v?.voice?.recording === 'suspected' ? 'possible recording' : null,
+      v?.voice?.secondVoice === 'suspected' ? 'second voice' : null,
     ].filter((t): t is string => Boolean(t));
     return {
       className: v?.status === 'ok' ? 'sentence-ok' : v ? 'sentence-bad' : '',
@@ -78,6 +79,7 @@ export function Review() {
         v?.witnessedAt ? `witnessed ${new Date(v.witnessedAt).toLocaleTimeString()}` : null,
         v?.voice?.similarity != null ? `voice similarity ${v.voice.similarity.toFixed(2)} (flag below ${review.voiceProfile.matchThreshold})` : null,
         v?.voice?.spoofScore != null ? `recording score ${v.voice.spoofScore.toFixed(2)} (flag at ${review.voiceProfile.spoofThreshold})` : null,
+        v?.voice?.secondVoiceSeconds ? `another person spoke for ${v.voice.secondVoiceSeconds.toFixed(1)} s (flag at ${review.voiceProfile.secondVoiceThreshold} s)` : null,
         hasAudio ? 'click to hear the student' : null,
       ]
         .filter(Boolean)
@@ -102,7 +104,7 @@ export function Review() {
   const changed = problems.filter((p) => p.status !== 'unattested');
   const unheard = problems.filter((p) => p.status === 'unattested');
   const reordered = verify?.layout === 'modified';
-  const voiceFlagged = verify?.sentences.filter((s) => s.voice?.speaker === 'check' || s.voice?.recording === 'suspected') ?? [];
+  const voiceFlagged = verify?.sentences.filter((s) => s.voice?.speaker === 'check' || s.voice?.recording === 'suspected' || s.voice?.secondVoice === 'suspected') ?? [];
   const vp = review.voiceProfile;
   const voiceLine =
     vp.consent === 'declined'

@@ -49,6 +49,7 @@ def create_app(
             settings.resolved_models_dir,
             settings.enabled_models,
             whisper_model=settings.whisper_model,
+            hf_token=settings.hf_token,
             whisper_threads=settings.whisper_threads,
         )
         models.start()  # loads in the background; the API is usable at once

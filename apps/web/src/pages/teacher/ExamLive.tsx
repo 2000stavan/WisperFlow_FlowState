@@ -275,6 +275,14 @@ export function ExamLive() {
                       <div className="row" style={{ gap: 6 }}>
                         <span className="pill">{c.entries} witnessed</span>
                         {c.integrityEvents > 0 && <span className="pill pill-warn">{c.integrityEvents} exits</span>}
+                        {c.joins > 1 && (
+                          <span
+                            className="pill pill-warn"
+                            title="This exam was opened again (each opening signs the previous device out): a browser restart, or another device. Check with the student."
+                          >
+                            opened {c.joins}×
+                          </span>
+                        )}
                         {c.voiceWarnings > 0 && (
                           <span className="pill pill-warn" title="Clips that didn't match the student's voiceprint or sounded like a recording">
                             {c.voiceWarnings} voice

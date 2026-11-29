@@ -419,7 +419,11 @@ export interface paths {
         get: operations["get_exam_api_teacher_exams__exam_id__get"];
         put?: never;
         post?: never;
-        /** Delete Exam */
+        /**
+         * Delete Exam
+         * @description Deletes the exam with every candidate's answers, logs and audio files, and logs the deletion.
+         *     Refused while the exam is open and has candidates: close it first, so no one is writing into it.
+         */
         delete: operations["delete_exam_api_teacher_exams__exam_id__delete"];
         options?: never;
         head?: never;
@@ -843,26 +847,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/candidate/audio": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Upload Audio
-         * @description Stores an audio clip, encrypted, after checking its fingerprint. (/stt stores its own clips.)
-         */
-        post: operations["upload_audio_api_candidate_audio_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/candidate/snapshot": {
         parameters: {
             query?: never;
@@ -1090,11 +1074,6 @@ export interface components {
             /** Deletedat */
             deletedAt: string | null;
         };
-        /** AudioReceipt */
-        AudioReceipt: {
-            /** Audiohash */
-            audioHash: string;
-        };
         /** CandidateExam */
         CandidateExam: {
             /** Id */
@@ -1174,6 +1153,11 @@ export interface components {
             verified: boolean | null;
             /** Voicewarnings */
             voiceWarnings: number;
+            /**
+             * Joins
+             * @default 1
+             */
+            joins: number;
         };
         /** CandidateStudent */
         CandidateStudent: {
@@ -1255,7 +1239,7 @@ export interface components {
              * What
              * @enum {string}
              */
-            what: "audio" | "student";
+            what: "audio" | "student" | "exam";
             /**
              * Reason
              * @enum {string}
@@ -2131,6 +2115,14 @@ export interface components {
             recording: "ok" | "suspected" | "unchecked";
             /** Spoofscore */
             spoofScore: number | null;
+            /**
+             * Secondvoice
+             * @default unchecked
+             * @enum {string}
+             */
+            secondVoice: "none" | "suspected" | "unchecked";
+            /** Secondvoiceseconds */
+            secondVoiceSeconds: number | null;
         };
         /** SessionReview */
         SessionReview: {
@@ -2535,6 +2527,11 @@ export interface components {
             matchThreshold: number;
             /** Spoofthreshold */
             spoofThreshold: number;
+            /**
+             * Secondvoicethreshold
+             * @default 0.5
+             */
+            secondVoiceThreshold: number;
         };
         /**
          * VoiceSetup
@@ -4182,26 +4179,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    upload_audio_api_candidate_audio_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AudioReceipt"];
                 };
             };
         };

@@ -1,7 +1,7 @@
 # Phase 3: ML models (voice checks)
 
 - **Completed:** 28 Nov 2026 (partly; see the task table)
-- **Commit:** not committed yet at the time of writing
+- **Commit:** `050b26a`
 - **Goal:** prove *who* spoke, catch recordings and machine voices, and stop noise from reaching speech-to-text. Phase 2 proved only that the words were heard.
 
 ## Task status

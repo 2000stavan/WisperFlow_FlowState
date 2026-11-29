@@ -467,6 +467,7 @@ class Store:
         voice_similarity: float | None = None,
         spoof_score: float | None = None,
         provider: str | None = None,
+        second_voice_seconds: float | None = None,
     ) -> TranscriptRow:
         row = TranscriptRow(
             id=new_id(),
@@ -480,6 +481,7 @@ class Store:
             voice_similarity=voice_similarity,
             spoof_score=spoof_score,
             provider=provider,
+            second_voice_seconds=second_voice_seconds,
         )
         self.db.add(row)
         await self.db.commit()

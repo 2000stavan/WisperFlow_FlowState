@@ -31,9 +31,9 @@ Monorepo with npm workspaces. `npm run dev` runs the API on `:8787` and Vite on 
 | `deps.py` | App state, auth dependencies, `ApiError`, rate limits, cookie names |
 | `main.py` | `create_app(settings, sarvam=None)`, lifespan, error handlers, routers, SPA fallback |
 | `routers/` | `auth`, `teacher`, `candidate`, `public` |
-| `services/` | `witness`, `attest` (were the words heard?), `asr` (two engines: disagreements, hints, offline), `voice` (consent, voiceprints, voice flags), `hashing`, `signing` (Ed25519 key, receipts, seals), `seals` (seal at submit, public check), `timing` (pause, extra time), `submission` (shared submit, auto-submit loop), `keys` (keyring, data keys, vault), `retention` (audio retention job), `student_data` (export and delete), `roster` (CSV import), `results` (export ZIP), `ai`, `sarvam`, `braille`, `store`, `sessions`, `live`, `files` |
-| `migrations/` | Alembic; `0001_initial_schema`, `0002_transcripts`, `0003_voice_checks`, `0004_speech_settings`, `0005_local_recognition`, `0006_signed_submissions`, `0007_invigilator_tools`, `0008_privacy` |
-| `ml/` | `manager` (background loading, status, thread pool), `vad`, `voiceprint` (ECAPA), `spoof` + `aasist_net` (AASIST), `denoise` (DeepFilterNet), `whisper` (local speech-to-text), `commands` (e5 command matching), `audio` |
+| `services/` | `witness`, `attest` (were the words heard?), `asr` (two engines: disagreements, hints, offline), `voice` (consent, voiceprints, voice flags, second voice), `hashing`, `signing` (Ed25519 key, receipts, seals), `seals` (seal at submit, public check), `timing` (pause, extra time), `submission` (shared submit, auto-submit loop), `keys` (keyring, data keys, vault), `retention` (audio retention job), `student_data` (export and delete), `roster` (CSV import), `results` (export ZIP), `ai`, `sarvam`, `braille`, `store`, `sessions`, `live`, `files` |
+| `migrations/` | Alembic; `0001_initial_schema`, `0002_transcripts`, `0003_voice_checks`, `0004_speech_settings`, `0005_local_recognition`, `0006_signed_submissions`, `0007_invigilator_tools`, `0008_privacy`, `0009_joins` (join count; second-voice seconds) |
+| `ml/` | `manager` (background loading, status, thread pool), `vad`, `voiceprint` (ECAPA), `spoof` + `aasist_net` (AASIST), `denoise` (DeepFilterNet), `whisper` (local speech-to-text), `indic` (IndicConformer, offline Indian languages), `diarize` (pyannote second-voice detection), `commands` (e5 command matching), `audio` |
 
 ### Web source layout (`apps/web/src`)
 
@@ -143,7 +143,7 @@ Accounts; roster with roll number, language, access needs and voice profile; pap
 
 | Command | What |
 | --- | --- |
-| `npm test` | 198 tests: API pytest 147, contracts 13, web 35, kiosk 3 |
+| `npm test` | 212 tests: API pytest 159, contracts 13, web 37, kiosk 3 |
 | `npm run e2e` | Playwright, 2 browser tests of the full exam in the installed Chrome (build the web app first) |
 | `python -m lekhak_api.loadtest URL` | N candidates join, write, sync and submit at once; latency per request type |
 | `npm run typecheck` | TypeScript including `api-compat.ts` |

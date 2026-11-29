@@ -41,7 +41,7 @@ python -m lekhak_api.keys rotate     # new master key; data keys are re-wrapped 
 **Local test account** (exists only in your local `apps/api/data/lekhak.db`): `demo.teacher@lekhak.test` / `lekhak-demo-2026`. Delete `apps/api/data/` to start fresh.
 
 ```bash
-npm test             # contracts, web and kiosk (node:test) and API (pytest): 198 tests
+npm test             # contracts, web and kiosk (node:test) and API (pytest): 212 tests
 npm run e2e          # Playwright: the full exam in your installed Chrome (run `npm run build -w @lekhak/web` first)
 uv --directory apps/api run python -m lekhak_api.loadtest http://127.0.0.1:8799   # 100 candidates at once, on a fresh server
 npm run typecheck    # TypeScript, including the server-type compatibility check
@@ -79,7 +79,7 @@ If a command isn't recognised, the server first matches it by meaning (multiling
 
 ## How integrity works
 
-- Every change becomes a chained, fingerprinted log entry, sent at once to the **witness**. The server stores only fingerprints and stamps each one with its own clock.
+- Every change becomes a chained, fingerprinted log entry, sent at once to the **witness**. The witness keeps only fingerprints, each stamped with the server's own clock. (The server also keeps, encrypted, the answer, the audio, the transcripts and the voiceprint; see below.)
 - The browser (TypeScript) and the server (Python) fingerprint identically. `packages/contracts/test-vectors.json` is checked by both test suites, including Hindi, combining accents, invisible spaces and Braille.
 - Verification replays the **server's** copy and hashes the submitted text. Editing the answer on the laptop and recomputing every local fingerprint still fails. Try it with the **Tamper (demo)** button on `/exam?demo`.
 - **The server records what it heard.** `/api/candidate/stt` keeps each clip and its transcript. Every spoken change in the log carries the server's `transcriptId`, and verification checks each sentence's words against the server's transcripts. Each sentence is labelled spoken, voice edit or typed; words the server never heard are flagged.

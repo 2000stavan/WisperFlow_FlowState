@@ -1150,6 +1150,7 @@
      "teacher"
     ],
     "summary": "Delete Exam",
+    "description": "Deletes the exam with every candidate's answers, logs and audio files, and logs the deletion.\nRefused while the exam is open and has candidates: close it first, so no one is writing into it.",
     "operationId": "delete_exam_api_teacher_exams__exam_id__delete",
     "parameters": [
      {
@@ -2154,28 +2155,6 @@
     }
    }
   },
-  "/api/candidate/audio": {
-   "post": {
-    "tags": [
-     "candidate"
-    ],
-    "summary": "Upload Audio",
-    "description": "Stores an audio clip, encrypted, after checking its fingerprint. (/stt stores its own clips.)",
-    "operationId": "upload_audio_api_candidate_audio_post",
-    "responses": {
-     "201": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/AudioReceipt"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
   "/api/candidate/snapshot": {
    "post": {
     "tags": [
@@ -2736,19 +2715,6 @@
     ],
     "title": "AudioInfo"
    },
-   "AudioReceipt": {
-    "properties": {
-     "audioHash": {
-      "type": "string",
-      "title": "Audiohash"
-     }
-    },
-    "type": "object",
-    "required": [
-     "audioHash"
-    ],
-    "title": "AudioReceipt"
-   },
    "CandidateExam": {
     "properties": {
      "id": {
@@ -2959,6 +2925,11 @@
      "voiceWarnings": {
       "type": "integer",
       "title": "Voicewarnings"
+     },
+     "joins": {
+      "type": "integer",
+      "title": "Joins",
+      "default": 1
      }
     },
     "type": "object",
@@ -2977,7 +2948,8 @@
      "startedAt",
      "deadline",
      "verified",
-     "voiceWarnings"
+     "voiceWarnings",
+     "joins"
     ],
     "title": "CandidateStatus"
    },
@@ -3293,7 +3265,8 @@
       "type": "string",
       "enum": [
        "audio",
-       "student"
+       "student",
+       "exam"
       ],
       "title": "What"
      },
@@ -5689,6 +5662,27 @@
        }
       ],
       "title": "Spoofscore"
+     },
+     "secondVoice": {
+      "type": "string",
+      "enum": [
+       "none",
+       "suspected",
+       "unchecked"
+      ],
+      "title": "Secondvoice",
+      "default": "unchecked"
+     },
+     "secondVoiceSeconds": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Secondvoiceseconds"
      }
     },
     "type": "object",
@@ -5696,7 +5690,9 @@
      "speaker",
      "similarity",
      "recording",
-     "spoofScore"
+     "spoofScore",
+     "secondVoice",
+     "secondVoiceSeconds"
     ],
     "title": "SentenceVoice",
     "description": "Voice checks on the clips behind a sentence. Flags only: they never change `status`."
@@ -6973,6 +6969,11 @@
      "spoofThreshold": {
       "type": "number",
       "title": "Spoofthreshold"
+     },
+     "secondVoiceThreshold": {
+      "type": "number",
+      "title": "Secondvoicethreshold",
+      "default": 0.5
      }
     },
     "type": "object",
@@ -6984,7 +6985,8 @@
      "enrolSpoofScore",
      "warnings",
      "matchThreshold",
-     "spoofThreshold"
+     "spoofThreshold",
+     "secondVoiceThreshold"
     ],
     "title": "VoiceProfile"
    },

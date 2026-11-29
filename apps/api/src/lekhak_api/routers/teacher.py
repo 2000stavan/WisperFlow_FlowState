@@ -10,7 +10,7 @@ from fastapi import APIRouter, Query, Request, Response
 from sqlalchemy import select
 from sse_starlette.sse import EventSourceResponse
 
-from ..deps import ApiError, State, StoreDep, TeacherDep, rate_limit
+from ..deps import MAX_IMPORT_BYTES, ApiError, State, StoreDep, TeacherDep, rate_limit, read_upload
 from ..models import DeletionRow, ExamRow, ExamSessionRow
 from ..schemas import (
     LANGUAGES,
@@ -204,7 +204,7 @@ async def import_paper(
     """Scanned paper → Sarvam Vision (text) → AI (questions). Runs in the background; poll the import."""
     rate_limit(state.ai_limiter, f"teacher:{teacher.id}")
     content_type = request.headers.get("content-type", "").split(";")[0].strip()
-    data = await request.body()
+    data = await read_upload(request, MAX_IMPORT_BYTES, "file")
     if content_type not in UPLOAD_TYPES or not data:
         raise ApiError(400, "Upload a PDF, PNG, JPEG or WebP file.")
     if language is not None and language not in LANGUAGES:
@@ -482,9 +482,15 @@ async def list_deletions(teacher: TeacherDep, store: StoreDep) -> list[DeletionR
 
 
 @router.delete("/exams/{exam_id}")
-async def delete_exam(exam_id: str, teacher: TeacherDep, store: StoreDep) -> Ok:
-    if not await store.delete_exam(teacher.id, _uuid(exam_id, "Exam")):
+async def delete_exam(exam_id: str, teacher: TeacherDep, store: StoreDep, state: State) -> Ok:
+    """Deletes the exam with every candidate's answers, logs and audio files, and logs the deletion.
+    Refused while the exam is open and has candidates: close it first, so no one is writing into it."""
+    exam = await store.exam(_uuid(exam_id, "Exam"))
+    if not exam or exam.teacher_id != teacher.id:
         raise ApiError(404, "Exam not found.")
+    if exam.status == "open" and await store.sessions_for_exam(exam.id):
+        raise ApiError(409, "Close the exam before deleting it: students are still writing.")
+    await student_data.delete_exam(store.db, state.settings.data_dir, teacher.id, exam)
     return Ok()
 
 

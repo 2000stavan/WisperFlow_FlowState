@@ -262,17 +262,6 @@ async def test_passwords_emails_and_validation(client: httpx.AsyncClient):
     assert (await client.get("/api/auth/me")).status_code == 401
 
 
-async def test_audio_must_match_its_fingerprint(new_client):
-    async with new_client() as teacher, new_client() as student:
-        await signup(teacher)
-        exam = await open_exam(teacher)
-        await join(student, exam["joinCode"])
-        r = await student.post(
-            "/api/candidate/audio", content=b"x", headers={"content-type": "audio/wav", "x-audio-hash": "a" * 64}
-        )
-        assert r.status_code == 400
-
-
 async def test_stt_uses_paper_vocabulary_and_the_student_voice_profile(new_client, sarvam: FakeSarvam):
     async with new_client() as teacher, new_client() as student:
         await signup(teacher)
@@ -423,8 +412,11 @@ async def test_ai_command_guard(reply, expected):
 def test_text_guards():
     assert closest_phrase("rulers after Agba", SENTENCES) == "rulers after Akbar"
     assert closest_phrase("emperor", SENTENCES) is None
-    assert comes_from_speech("Aurangzeb", "replace agba with aurangzib")
+    # New words must be exactly what was said: no spelling "corrections" (they would fail attestation).
+    assert comes_from_speech("Aurangzeb", "replace agba with Aurangzeb")
+    assert not comes_from_speech("Aurangzeb", "replace agba with aurangzib")
     assert not comes_from_speech("Shah Jahan", "replace agba with aurangzib")
+    assert comes_from_speech("प्रकाश संश्लेषण", "बदलो प्रकाश को प्रकाश संश्लेषण से")
     assert (
         repair_latex(json.loads('"6CO_2 \\rightarrow x \\frac{1}{2} \\times 3"'))
         == "6CO_2 \\rightarrow x \\frac{1}{2} \\times 3"

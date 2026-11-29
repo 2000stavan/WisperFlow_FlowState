@@ -4,7 +4,18 @@ from typing import Literal
 
 from fastapi import APIRouter, Request, Response
 
-from ..deps import ApiError, State, StoreDep, client_ip, is_signed_in, rate_limit
+from ..deps import (
+    CANDIDATE_COOKIE,
+    MAX_CLIP_BYTES,
+    TEACHER_COOKIE,
+    ApiError,
+    State,
+    StoreDep,
+    client_ip,
+    is_signed_in,
+    rate_limit,
+    read_upload,
+)
 from ..schemas import (
     LANGUAGES,
     CleanupRequest,
@@ -33,6 +44,9 @@ async def speech(body: SpeechRequest, request: Request, state: State, store: Sto
     """Text-to-speech with a disk cache. Anonymous use (study mode) is rate-limited by address."""
     if not await is_signed_in(request, store):
         rate_limit(state.public_limiter, f"speech:{client_ip(request)}")
+    else:  # signed in: limited per sign-in (hashed), so one account can't spend the speech budget
+        cookie = request.cookies.get(CANDIDATE_COOKIE) or request.cookies.get(TEACHER_COOKIE) or ""
+        rate_limit(state.speech_limiter, f"speech:{sha256_hex(cookie)}")
     settings = state.settings
     speaker = body.speaker or settings.sarvam_tts_speaker
     pace = body.pace or 1.0
@@ -53,7 +67,7 @@ async def study_stt(
     rate_limit(state.public_limiter, f"study:{client_ip(request)}")
     if lang != "unknown" and lang not in LANGUAGES:
         raise ApiError(400, "Unknown language.")
-    data = await request.body()
+    data = await read_upload(request, MAX_CLIP_BYTES, "clip")
     if not data:
         raise ApiError(400, "Send the audio as an audio/wav body.")
     return await state.sarvam.stt(data, mode=mode, language_code=lang, keyterms=[])
