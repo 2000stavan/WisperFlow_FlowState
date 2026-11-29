@@ -22,6 +22,7 @@ from ..schemas import (
     CleanupResult,
     Health,
     PublicKey,
+    RetiredKey,
     SealCheck,
     SealCheckRequest,
     SpeechRequest,
@@ -30,6 +31,7 @@ from ..schemas import (
 from ..services.files import read_bytes, write_once
 from ..services.hashing import sha256_hex
 from ..services.seals import check_seal
+from ..services.signing import b64u
 
 router = APIRouter(prefix="/api", tags=["public"])
 
@@ -98,7 +100,12 @@ async def study_cleanup(body: CleanupRequest, request: Request, state: State, st
 @router.get("/public-key")
 async def public_key(state: State) -> PublicKey:
     """The key that signs receipts and answer sheets (TASKS 6.1); anyone may check signatures with it."""
-    return PublicKey(algorithm="Ed25519", key_id=state.signer.key_id, public_key=state.signer.public_key)
+    return PublicKey(
+        algorithm="Ed25519",
+        key_id=state.signer.key_id,
+        public_key=state.signer.public_key,
+        previous=[RetiredKey(key_id=k, public_key=b64u(raw)) for k, raw in state.signer.retired.items()],
+    )
 
 
 @router.post("/verify-seal")

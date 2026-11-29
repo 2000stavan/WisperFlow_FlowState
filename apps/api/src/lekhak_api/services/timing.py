@@ -25,6 +25,28 @@ def deadline_iso(session: ExamSessionRow) -> str:
     return iso(effective_deadline(session))
 
 
+#: The clock starts when the student starts, but never later than this after joining, so set-up (consent,
+#: voiceprint, microphone) can't be stretched to gain time.
+CLOCK_START_GRACE = timedelta(minutes=10)
+
+
+def start_clock(session: ExamSessionRow, now: datetime | None = None) -> bool:
+    """Starts the exam time when the student starts writing, not when they joined (audit B2).
+
+    The deadline (and any extra time already given) moves forward by the time spent on set-up, capped
+    at CLOCK_START_GRACE. Returns True the first time only.
+    """
+    if session.clock_started_at or session.submitted_at:
+        return False
+    now = now or datetime.now(UTC)
+    joined = parse_iso(session.started_at)
+    start = min(now, joined + CLOCK_START_GRACE)
+    if start > joined:
+        session.deadline = iso(parse_iso(session.deadline) + (start - joined))
+    session.clock_started_at = iso(start)
+    return True
+
+
 class TimerError(ValueError):
     pass
 

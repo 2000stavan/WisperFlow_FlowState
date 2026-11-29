@@ -4,7 +4,9 @@
 
 Point it at a server with a **fresh data folder** (it creates a teacher, a class and an exam) and, to
 measure the witness rather than speech recognition, run that server with `ML_MODELS=` and no Sarvam key:
-candidates type (keyboard entries), so no audio is sent. Each candidate:
+candidates type (keyboard entries), so no audio is sent. With `--clips DIR` (audit B11) each sentence is
+a .wav clip from DIR sent through /api/candidate/stt instead (start the server with a Sarvam key:
+`node e2e/server.mjs --with-sarvam --port 8798`), so recognition latency is measured too. Each candidate:
 
   join → session → session_start → for every sentence: an insert entry (hash-chained, with its layout),
   and an autosave every 5 sentences → submit with its chain.
@@ -15,11 +17,13 @@ whether every submission verified. One teacher watches the live feed (SSE) the w
 
 import argparse
 import asyncio
+import hashlib
 import random
 import statistics
 import sys
 import time
 from collections import defaultdict
+from pathlib import Path
 
 import httpx
 
@@ -91,7 +95,16 @@ def document(session_id: str, paper_id: str, sentences: dict[str, str]) -> dict:
     }
 
 
-async def candidate(base: str, code: str, roll: str, paper_id: str, n: int, rec: Recorder, pause: float = 0.0) -> bool:
+async def candidate(
+    base: str,
+    code: str,
+    roll: str,
+    paper_id: str,
+    n: int,
+    rec: Recorder,
+    pause: float = 0.0,
+    clips: list[bytes] | None = None,
+) -> bool:
     async with browser(base) as c:
         await c.get("/api/health")
         joined = await rec.call("join", c.post("/api/candidate/join", json={"joinCode": code, "rollNumber": roll}))
@@ -123,15 +136,36 @@ async def candidate(base: str, code: str, roll: str, paper_id: str, n: int, rec:
             if pause:  # a student speaking: a sentence every few seconds, not all at once
                 await asyncio.sleep(random.uniform(0.5 * pause, 1.5 * pause))
             sid = f"q1-s{i}"
-            sentences[sid] = f"Candidate {roll} wrote sentence number {i} about the Mughal empire."
-            doc = document(session_id, paper_id, sentences)
-            await log(
-                op="insert",
-                sentenceId=sid,
-                textHash=hash_text(sentences[sid]),
-                source="keyboard",
-                layoutHash=hash_layout(doc),
-            )
+            if clips:  # speech (B11): the clip goes through recognition; the sentence is what the server heard
+                clip = clips[(i - 1) % len(clips)]
+                heard = await rec.call(
+                    "stt",
+                    c.post("/api/candidate/stt?mode=dictation", content=clip, headers={"content-type": "audio/wav"}),
+                )
+                text = heard.json().get("text", "").strip() if heard.status_code == 200 else ""
+                if not text:
+                    continue
+                sentences[sid] = text
+                doc = document(session_id, paper_id, sentences)
+                await log(
+                    op="insert",
+                    sentenceId=sid,
+                    textHash=hash_text(text),
+                    audioHash=hashlib.sha256(clip).hexdigest(),
+                    source="voice",
+                    transcriptId=heard.json()["transcriptId"],
+                    layoutHash=hash_layout(doc),
+                )
+            else:
+                sentences[sid] = f"Candidate {roll} wrote sentence number {i} about the Mughal empire."
+                doc = document(session_id, paper_id, sentences)
+                await log(
+                    op="insert",
+                    sentenceId=sid,
+                    textHash=hash_text(sentences[sid]),
+                    source="keyboard",
+                    layoutHash=hash_layout(doc),
+                )
             if i % 5 == 0:
                 await rec.call("snapshot", c.post("/api/candidate/snapshot", json={"document": doc}))
         submitted = await rec.call(
@@ -158,7 +192,9 @@ def pct(values: list[float], p: float) -> float:
     return ordered[min(len(ordered) - 1, int(round(p / 100 * (len(ordered) - 1))))]
 
 
-async def main(base: str, n_candidates: int, n_sentences: int, pause: float = 0.0) -> int:
+async def main(
+    base: str, n_candidates: int, n_sentences: int, pause: float = 0.0, clips: list[bytes] | None = None
+) -> int:
     rec = Recorder()
     teacher = browser(base)
     await teacher.get("/api/health")
@@ -192,7 +228,7 @@ async def main(base: str, n_candidates: int, n_sentences: int, pause: float = 0.
     start = time.perf_counter()
     results = await asyncio.gather(
         *(
-            candidate(base, exam["joinCode"], str(i), paper["id"], n_sentences, rec, pause)
+            candidate(base, exam["joinCode"], str(i), paper["id"], n_sentences, rec, pause, clips)
             for i in range(1, n_candidates + 1)
         ),
         return_exceptions=True,
@@ -210,7 +246,7 @@ async def main(base: str, n_candidates: int, n_sentences: int, pause: float = 0.
     out.write(f"\n{n_candidates} candidates × {n_sentences} sentences{pace}, against {base}\n")
     out.write(f"finished in {elapsed:.1f} s · {requests} requests · {requests / elapsed:.0f} requests/s\n\n")
     out.write(f"{'request':10} {'count':>6} {'median':>9} {'p95':>9} {'p99':>9} {'worst':>9}  errors\n")
-    for name in ("join", "session", "log", "snapshot", "submit"):
+    for name in ("join", "session", "stt", "log", "snapshot", "submit"):
         t = rec.times.get(name, [])
         if not t:
             continue
@@ -235,5 +271,7 @@ if __name__ == "__main__":
     parser.add_argument("--candidates", type=int, default=100)
     parser.add_argument("--sentences", type=int, default=20)
     parser.add_argument("--pause", type=float, default=0.0, help="seconds between a candidate's sentences (0: burst)")
+    parser.add_argument("--clips", help="a folder of .wav clips to dictate through speech recognition (B11)")
     args = parser.parse_args()
-    sys.exit(asyncio.run(main(args.url, args.candidates, args.sentences, args.pause)))
+    clips = [p.read_bytes() for p in sorted(Path(args.clips).glob("*.wav"))] if args.clips else None
+    sys.exit(asyncio.run(main(args.url, args.candidates, args.sentences, args.pause, clips)))

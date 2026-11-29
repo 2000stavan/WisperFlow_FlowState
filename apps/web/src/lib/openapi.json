@@ -2116,6 +2116,28 @@
     }
    }
   },
+  "/api/candidate/start": {
+   "post": {
+    "tags": [
+     "candidate"
+    ],
+    "summary": "Start",
+    "description": "The student pressed Start: the exam time begins now, not when they joined (audit B2).",
+    "operationId": "start_api_candidate_start_post",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ClockStart"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/candidate/log": {
    "post": {
     "tags": [
@@ -2243,7 +2265,7 @@
      "candidate"
     ],
     "summary": "Pulse",
-    "description": "Polled by the exam page: the clock (paused or extended by the invigilator) and new announcements.",
+    "description": "Polled by the exam page: the clock (paused or extended by the invigilator) and new announcements.\n\nIt also says how much the page hasn't got to the server yet, so the invigilator can see who is offline or\nnot syncing (audit B3). The live view is told when that changes or when a page comes back after a gap.",
     "operationId": "pulse_api_candidate_pulse_get",
     "parameters": [
      {
@@ -2254,6 +2276,17 @@
        "type": "integer",
        "default": 0,
        "title": "After"
+      }
+     },
+     {
+      "name": "unsynced",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Unsynced"
       }
      }
     ],
@@ -2930,6 +2963,22 @@
       "type": "integer",
       "title": "Joins",
       "default": 1
+     },
+     "lastSeenAt": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Lastseenat"
+     },
+     "unsynced": {
+      "type": "integer",
+      "title": "Unsynced",
+      "default": 0
      }
     },
     "type": "object",
@@ -2949,7 +2998,9 @@
      "deadline",
      "verified",
      "voiceWarnings",
-     "joins"
+     "joins",
+     "lastSeenAt",
+     "unsynced"
     ],
     "title": "CandidateStatus"
    },
@@ -3042,6 +3093,32 @@
      "text"
     ],
     "title": "CleanupResult"
+   },
+   "ClockStart": {
+    "properties": {
+     "deadline": {
+      "type": "string",
+      "title": "Deadline"
+     },
+     "clockStartedAt": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Clockstartedat"
+     }
+    },
+    "type": "object",
+    "required": [
+     "deadline",
+     "clockStartedAt"
+    ],
+    "title": "ClockStart",
+    "description": "The exam time began (audit B2): the new deadline, and when the clock started."
    },
    "CommandOutcome": {
     "properties": {
@@ -3906,6 +3983,18 @@
       "maxLength": 40,
       "minLength": 1,
       "title": "Rollnumber"
+     },
+     "pin": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 8
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pin"
      }
     },
     "type": "object",
@@ -4630,13 +4719,22 @@
      "publicKey": {
       "type": "string",
       "title": "Publickey"
+     },
+     "previous": {
+      "items": {
+       "$ref": "#/components/schemas/RetiredKey"
+      },
+      "type": "array",
+      "title": "Previous",
+      "default": []
      }
     },
     "type": "object",
     "required": [
      "algorithm",
      "keyId",
-     "publicKey"
+     "publicKey",
+     "previous"
     ],
     "title": "PublicKey"
    },
@@ -5098,6 +5196,24 @@
      "audioRetentionDays"
     ],
     "title": "RetentionRequest"
+   },
+   "RetiredKey": {
+    "properties": {
+     "keyId": {
+      "type": "string",
+      "title": "Keyid"
+     },
+     "publicKey": {
+      "type": "string",
+      "title": "Publickey"
+     }
+    },
+    "type": "object",
+    "required": [
+     "keyId",
+     "publicKey"
+    ],
+    "title": "RetiredKey"
    },
    "ReviewExam": {
     "properties": {
@@ -6351,6 +6467,11 @@
      "createdAt": {
       "type": "string",
       "title": "Createdat"
+     },
+     "hasPin": {
+      "type": "boolean",
+      "title": "Haspin",
+      "default": false
      }
     },
     "type": "object",
@@ -6361,7 +6482,8 @@
      "needs",
      "keyterms",
      "id",
-     "createdAt"
+     "createdAt",
+     "hasPin"
     ],
     "title": "Student"
    },
@@ -6412,6 +6534,18 @@
       "maxItems": 50,
       "title": "Keyterms",
       "default": []
+     },
+     "pin": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^(\\d{4,8})?$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pin"
      }
     },
     "type": "object",

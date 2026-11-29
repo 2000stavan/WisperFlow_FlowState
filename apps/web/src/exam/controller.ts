@@ -11,6 +11,7 @@ import {
   sha256Hex,
   type AttestedSttResult,
   type CandidateSession,
+  type ClockStart,
   type EditAction,
   type FormulaResult,
   type LogEntry,
@@ -47,9 +48,25 @@ import {
 } from './model';
 import { emphasise } from './emphasis';
 import { HELP_TEXT, parseCommand, repeatRequest } from './parser';
+import { MESSAGES, SPEECH_LANG, feedbackLang, type FeedbackLang } from './messages';
 import { advance, exercisesFor, instruction, practiceCommand, skip, startPractice, type Exercise, type PracticeEvent, type PracticeState } from './practice';
 
 export type InputState = 'off' | 'listening' | 'command' | 'processing';
+
+/** A clip worth keeping for later: no connection, the server busy, or speech recognition briefly unreachable.
+ *  Not when recognition isn't set up at all (it would never succeed) or the clip was refused. */
+function worthResending(err: unknown): boolean {
+  if (!(err instanceof ApiError) || !err.retryable) return false;
+  return err.body.code !== 'not_configured';
+}
+
+interface WaitingClip {
+  mode: CapturedSegment['mode'];
+  wav: ArrayBuffer;
+  audioHash: string;
+  audioId: string;
+  question: number;
+}
 
 type Pending =
   | { kind: 'submit' }
@@ -84,6 +101,8 @@ export interface ExamView {
   announcement: string | null;
   /** Guided exercises on a practice paper (TASKS 9.1); null in a real exam. */
   practice: PracticeState | null;
+  /** Clips spoken while the server couldn't be reached, waiting to be sent in order (audit A9). */
+  waitingClips: number;
 }
 
 interface LocalCopy {
@@ -128,8 +147,13 @@ export class ExamController {
     paused: false,
     announcement: null,
     practice: null,
+    waitingClips: 0,
   };
   private exercises: Exercise[] = [];
+  /** Clips that couldn't be sent yet, oldest first (A9). Kept in memory: a reload while offline can't recover the page anyway. */
+  private waiting: WaitingClip[] = [];
+  private resendTimer?: ReturnType<typeof setTimeout>;
+  private resendDelay = 3000;
   /** Said once when the student presses Start after a recovery (A5). */
   private restored: string | null = null;
   /** The last thing Lekhak said, for "repeat that" (A6). */
@@ -256,6 +280,7 @@ export class ExamController {
     stopSpeaking();
     if (this.timer) clearInterval(this.timer);
     if (this.pulseTimer) clearInterval(this.pulseTimer);
+    if (this.resendTimer) clearTimeout(this.resendTimer);
     document.removeEventListener('visibilitychange', this.onVisibility);
     window.removeEventListener('blur', this.onBlur);
     document.removeEventListener('fullscreenchange', this.onFullscreen);
@@ -276,7 +301,7 @@ export class ExamController {
         if (remainingMs <= minutes * 60_000 && remainingMs > (minutes - 1) * 60_000 && !this.warned.has(minutes)) {
           this.warned.add(minutes);
           earcon('warning');
-          void this.say(`${minutes} ${minutes === 1 ? 'minute' : 'minutes'} left.`);
+          void this.sayIn('minutesLeft', minutes);
         }
       }
       if (remainingMs <= 0) void this.enqueue(() => this.doSubmit(true));
@@ -291,7 +316,8 @@ export class ExamController {
     const poll = async () => {
       if (this.disposed || this.state.phase !== 'ready') return;
       try {
-        const pulse = await api.get<Pulse>(`/api/candidate/pulse?after=${this.lastAnnouncement}`);
+        const unsynced = this.state.log.filter((i) => !i.receipt).length + this.waiting.length;
+        const pulse = await api.get<Pulse>(`/api/candidate/pulse?after=${this.lastAnnouncement}&unsynced=${unsynced}`);
         await this.applyPulse(pulse);
       } catch {
         // Offline for a moment: the clock keeps running locally; the next poll catches up.
@@ -315,14 +341,14 @@ export class ExamController {
       this.set({ paused: pulse.paused });
       await this.logSystem(pulse.paused ? 'paused' : 'resumed');
       earcon('warning');
-      await this.say(pulse.paused ? 'The invigilator has paused your exam. Your time is stopped.' : 'Your exam has resumed.');
-      if (!pulse.paused) await this.say(this.formatRemaining());
+      await (pulse.paused ? this.sayIn('paused') : this.sayIn('resumed'));
+      if (!pulse.paused) await this.speakLocal(this.formatRemaining());
     } else if (!pulse.paused && added >= 30_000) {
       const minutes = Math.round(added / 60_000);
       for (const m of [...this.warned]) if (Date.parse(pulse.deadline) - Date.now() > m * 60_000) this.warned.delete(m);
       await this.logSystem(`extra_time:${minutes}`);
       earcon('warning');
-      await this.say(`The invigilator gave you ${minutes} more ${minutes === 1 ? 'minute' : 'minutes'}. ${this.formatRemaining()}`);
+      await this.speakLocal(`${this.tr('extraTime', minutes)} ${this.formatRemaining()}`);
     }
     for (const a of pulse.announcements) {
       this.lastAnnouncement = a.id;
@@ -330,7 +356,7 @@ export class ExamController {
       this.set({ announcement: a.text });
       await this.logSystem(`announcement:${a.id}`);
       earcon('warning');
-      await this.say(`Announcement from the invigilator: ${a.text}`);
+      await this.sayIn('announcement', a.text);
     }
   }
 
@@ -352,8 +378,31 @@ export class ExamController {
   }
 
   private formatRemaining(): string {
-    const minutes = Math.ceil(this.state.remainingMs / 60_000);
-    return minutes > 1 ? `${minutes} minutes left.` : 'Less than a minute left.';
+    return this.tr('minutesLeft', Math.ceil(this.state.remainingMs / 60_000));
+  }
+
+  // ── Feedback in the question's language (audit A3) ───
+
+  private get feedback(): FeedbackLang {
+    const { editor, session } = this.state;
+    return editor && session ? feedbackLang(currentQuestion(editor.doc, session.paper).lang) : 'en';
+  }
+
+  private get speechLang(): (typeof SPEECH_LANG)[FeedbackLang] {
+    return SPEECH_LANG[this.feedback];
+  }
+
+  private tr<K extends keyof typeof MESSAGES>(key: K, ...args: Parameters<(typeof MESSAGES)[K]>): string {
+    return (MESSAGES[key] as (...a: unknown[]) => Record<FeedbackLang, string>)(...args)[this.feedback];
+  }
+
+  private sayIn<K extends keyof typeof MESSAGES>(key: K, ...args: Parameters<(typeof MESSAGES)[K]>): Promise<void> {
+    return this.say(this.tr(key, ...args), this.speechLang);
+  }
+
+  /** Text already in the feedback language (or made from translated parts), spoken with the matching voice. */
+  private speakLocal(text: string): Promise<void> {
+    return this.say(text, this.speechLang);
   }
 
   // ── Locked screen: leaving the exam is recorded in the chain ──
@@ -407,15 +456,22 @@ export class ExamController {
     }
     this.set({ input: 'listening' });
     earcon('start');
+    // The exam time starts now, not when the student joined (audit B2); set-up didn't cost them minutes.
+    try {
+      const clock = await api.post<ClockStart>('/api/candidate/start');
+      if (this.state.session) this.set({ session: { ...this.state.session, deadline: clock.deadline } });
+    } catch {
+      // offline: the server starts the clock with the first change it receives
+    }
     const q = currentQuestion(editor.doc, session.paper);
     const practice = this.state.practice;
     const intro = this.restored
       ? `${this.restored} Hold the space bar to give a command. `
       : practice
       ? 'This is a practice paper. Lekhak will talk you through each command once. To move on, hold the space bar and say skip; to hear the exercise again, say what should I do. '
-      : 'Exam started. Hold the space bar to give a command, or say help while holding it. ';
+      : this.tr('examStarted');
     this.restored = null;
-    await this.say(intro);
+    await this.speakLocal(intro);
     await this.say(questionIntro(q), q.lang);
     if (practice) await this.say(instruction(practice, this.exercises));
   }
@@ -444,41 +500,110 @@ export class ExamController {
     const { session, editor } = this.state;
     if (!session || !editor || this.state.phase !== 'ready') return;
     if (this.state.paused) {
-      await this.say('Your exam is paused. Please wait for the invigilator.');
+      await this.sayIn('pausedWait');
       return;
     }
     const wav = encodeWav(segment.pcm, SAMPLE_RATE);
     const audioHash = await sha256Hex(wav);
     const audioId = `a${Date.now().toString(36)}-${++this.segments}`;
+    const clip: WaitingClip = { mode: segment.mode, wav, audioHash, audioId, question: editor.doc.currentQuestion };
+    // Clips already waiting for the network go first, so sentences stay in the order they were spoken (A9).
+    if (this.waiting.length) {
+      this.queueClip(clip);
+      return;
+    }
     const back = this.state.input === 'off' ? 'off' : 'listening';
     this.set({ input: 'processing' });
 
     // The server transcribes the clip, keeps it (encrypted, for the teacher to replay) and records
     // what it heard. The log then points at that record, so it can't claim words that weren't said.
     try {
-      const result = await api.upload<AttestedSttResult>(
-        `/api/candidate/stt?mode=${segment.mode}&question=${editor.doc.currentQuestion}`,
-        wav,
-        'audio/wav',
-      );
-      const text = result.text.trim();
-      const offline = isLocalProvider(result.provider);
-      if (offline !== this.state.offlineRecognition) this.set({ offlineRecognition: offline });
-      if (!text) return;
-      this.set({ heard: `${segment.mode === 'command' ? 'Command' : 'Heard'}${offline ? ' (offline)' : ''}: ${text}` });
-      if (segment.mode === 'dictation') {
-        const words = session.exam.rules.strictMode ? strictTranscript(text) : text;
-        await this.dictate(words, { source: 'voice', audioId }, audioHash, result.transcriptId);
-        // The second engine finishes after this; its doubts arrive without the student asking (TASKS 5.3).
-        if (result.secondOpinion) void this.checkSecondOpinion(result.transcriptId, [...this.state.recentIds]);
-      } else {
-        await this.runCommand(text, audioHash, audioId, result.transcriptId);
-      }
+      const result = await this.sendClip(clip);
+      await this.useClip(clip, result, false);
     } catch (err) {
+      if (worthResending(err)) {
+        this.queueClip(clip); // no connection (or the server is busy): keep it and send it later
+        return;
+      }
       earcon('error');
-      await this.say(`I couldn't hear that clearly (${errorMessage(err)}). Please say it again.`);
+      await this.sayIn('couldntHear', errorMessage(err));
     } finally {
       if (this.state.input === 'processing') this.set({ input: back });
+    }
+  }
+
+  private sendClip(clip: WaitingClip): Promise<AttestedSttResult> {
+    return api.upload<AttestedSttResult>(`/api/candidate/stt?mode=${clip.mode}&question=${clip.question}`, clip.wav, 'audio/wav');
+  }
+
+  private queueClip(clip: WaitingClip): void {
+    const first = this.waiting.length === 0;
+    this.waiting.push(clip);
+    this.set({ waitingClips: this.waiting.length });
+    if (first) {
+      earcon('warning');
+      void this.sayIn('offlineQueued');
+      this.resendDelay = 3000;
+      this.scheduleResend();
+    }
+  }
+
+  private scheduleResend(): void {
+    if (this.resendTimer || this.disposed) return;
+    this.resendTimer = setTimeout(() => {
+      this.resendTimer = undefined;
+      void this.enqueue(() => this.resendWaiting());
+    }, this.resendDelay);
+  }
+
+  /** Sends waiting clips oldest first; stops at the first that still can't be sent and tries again later. */
+  private async resendWaiting(): Promise<void> {
+    let sent = 0;
+    while (this.waiting.length && !this.disposed) {
+      const clip = this.waiting[0]!;
+      let result: AttestedSttResult;
+      try {
+        result = await this.sendClip(clip);
+      } catch (err) {
+        if (worthResending(err)) {
+          this.resendDelay = Math.min(30_000, this.resendDelay * 2);
+          this.scheduleResend();
+          return;
+        }
+        this.waiting.shift(); // refused for good (e.g. the exam ended): say so and move on
+        this.set({ waitingClips: this.waiting.length });
+        earcon('error');
+        await this.say(`A recording made while offline could not be used (${errorMessage(err)}).`);
+        continue;
+      }
+      this.waiting.shift();
+      this.set({ waitingClips: this.waiting.length });
+      sent += 1;
+      await this.useClip(clip, result, true);
+    }
+    if (sent) await this.sayIn('connectionBack', sent);
+  }
+
+  /** What the server heard in a clip, written into the answer (dictation) or run (a command). */
+  private async useClip(clip: WaitingClip, result: AttestedSttResult, late: boolean): Promise<void> {
+    const session = this.state.session;
+    if (!session) return;
+    const { mode, audioHash, audioId } = clip;
+    const text = result.text.trim();
+    const offline = isLocalProvider(result.provider);
+    if (offline !== this.state.offlineRecognition) this.set({ offlineRecognition: offline });
+    if (!text) return;
+    this.set({ heard: `${mode === 'command' ? 'Command' : 'Heard'}${offline ? ' (offline)' : ''}: ${text}` });
+    if (mode === 'dictation') {
+      const words = session.exam.rules.strictMode ? strictTranscript(text) : text;
+      await this.dictate(words, { source: 'voice', audioId }, audioHash, result.transcriptId);
+      // The second engine finishes after this; its doubts arrive without the student asking (TASKS 5.3).
+      if (result.secondOpinion) void this.checkSecondOpinion(result.transcriptId, [...this.state.recentIds]);
+    } else if (late) {
+      // Run late, "delete that" could hit a different sentence than the student meant: ask again instead.
+      await this.sayIn('lateCommand', text);
+    } else {
+      await this.runCommand(text, audioHash, audioId, result.transcriptId);
     }
   }
 
@@ -507,7 +632,7 @@ export class ExamController {
     if (this.speech.verbosity !== 'brief') {
       const words = found.map((f) => f.word).join(', ');
       void this.enqueue(() =>
-        this.say(`${found.length} ${found.length === 1 ? 'word' : 'words'} to check: ${words}. Hold the key and say check words, or replace.`),
+        this.sayIn('wordsToCheck', found.length, words),
       );
     }
   }
@@ -652,7 +777,7 @@ export class ExamController {
   private async runCommand(text: string, audioHash: string | null, audioId: string | null, transcriptId: string | null): Promise<void> {
     if (await this.practiceWords(text)) return;
     if (repeatRequest(text)) {
-      await (this.lastSaid ? this.say(this.lastSaid.text, this.lastSaid.lang) : this.say('Nothing to repeat yet.'));
+      await (this.lastSaid ? this.say(this.lastSaid.text, this.lastSaid.lang) : this.sayIn('nothingToRepeat'));
       return;
     }
     const ruled = parseCommand(text);
@@ -661,7 +786,7 @@ export class ExamController {
       if (handled || ruled.action !== 'replace') return;
     }
     // Rules didn't understand it, or a replace couldn't find its words (often misheard): ask the AI.
-    await this.say('Let me check that.', 'en-IN', false);
+    await this.say(this.tr('letMeCheck'), this.speechLang, false);
     const editor = this.state.editor!;
     const session = this.state.session!;
     try {
@@ -681,7 +806,7 @@ export class ExamController {
       await this.run(outcome.action, audioHash, audioId, transcriptId);
     } catch (err) {
       earcon('error');
-      await this.say(`Sorry, I couldn't understand that command. ${errorMessage(err)}`);
+      await this.sayIn('notUnderstood', errorMessage(err));
     }
   }
 
@@ -698,12 +823,12 @@ export class ExamController {
 
     if (action.action === 'confirm' || action.action === 'cancel') {
       if (!pending) {
-        await this.say('There is nothing to confirm.');
+        await this.sayIn('nothingToConfirm');
         return true;
       }
       this.set({ pending: null });
       if (action.action === 'cancel') {
-        await this.say('Cancelled.');
+        await this.sayIn('cancelled');
         return true;
       }
       if (pending.kind === 'submit') {
@@ -718,7 +843,7 @@ export class ExamController {
         audioHash: pending.audioHash,
         transcriptId: pending.transcriptId,
       });
-      await this.say('Formula added.');
+      await this.sayIn('formulaAdded');
       return true;
     }
     if (pending) this.set({ pending: null });
@@ -727,7 +852,7 @@ export class ExamController {
       case 'undo': {
         const previous = this.history.pop();
         if (!previous) {
-          await this.say('Nothing to undo.');
+          await this.sayIn('nothingToUndo');
           return true;
         }
         const restored: EditorState = {
@@ -736,13 +861,13 @@ export class ExamController {
           cursors: structuredClone(previous.cursors),
         };
         await this.commit(restored, { source: 'command', audioHash, transcriptId, detail: 'undo' }, false);
-        await this.say('Undone.');
+        await this.sayIn('undone');
         return true;
       }
       case 'submit': {
         const answered = editor.doc.answers.filter((a) => a.paragraphs.some((p) => p.sentences.length)).length;
         this.set({ pending: { kind: 'submit' } });
-        await this.say(`${answered} of ${session.paper.questions.length} questions answered. Submit now? Hold the key and say yes, or no.`);
+        await this.sayIn('submitAsk', answered, session.paper.questions.length);
         return true;
       }
       case 'write_formula': {
@@ -776,7 +901,7 @@ export class ExamController {
         return true;
       }
       case 'time_left':
-        await this.say(this.formatRemaining());
+        await this.speakLocal(this.formatRemaining());
         return true;
       case 'help':
         await this.say(HELP_TEXT);
@@ -797,7 +922,7 @@ export class ExamController {
           const lost = allSentences(editor.doc).length - allSentences(outcome.state.doc).length;
           this.set({ pending: { kind: 'delete', action, audioHash, audioId, transcriptId } });
           earcon('warning');
-          await this.say(`Delete this paragraph and its ${lost} ${lost === 1 ? 'sentence' : 'sentences'}? Hold the key and say yes, or no.`);
+          await this.sayIn('deleteParagraphAsk', lost);
           return true;
         }
         if (outcome.kind === 'changed') {
@@ -945,12 +1070,11 @@ export class ExamController {
       await del(localKey(final.doc.sessionId)).catch(() => undefined);
       if (document.fullscreenElement) await document.exitFullscreen().catch(() => undefined);
       earcon('saved');
-      this.set({ message: timeUp ? 'Time is up. Your answers were submitted.' : 'Submitted. Your teacher has your answers.' });
-      await this.say(this.state.message);
+      await (timeUp ? this.sayIn('timeUpSubmitted') : this.sayIn('submitted'));
     } catch (err) {
       this.set({ phase: 'ready' });
       earcon('error');
-      await this.say(`Could not submit (${errorMessage(err)}). Your work is safe; try again.${drained ? '' : ' Some changes are still waiting for the network.'}`);
+      await this.speakLocal(`${this.tr('couldNotSubmit', errorMessage(err))}${drained ? '' : ' Some changes are still waiting for the network.'}`);
     }
   }
 

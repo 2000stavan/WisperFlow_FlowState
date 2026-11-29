@@ -61,6 +61,8 @@ async def candidate_status(
         verified=verify.ok if verify else None,
         voice_warnings=count_warnings(await store.transcripts(session.id), policy),
         joins=session.joins or 1,
+        last_seen_at=session.last_seen_at,
+        unsynced=session.unsynced or 0,
     )
 
 

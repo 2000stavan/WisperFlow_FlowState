@@ -370,7 +370,7 @@ class ResetPasswordRequest(Model):
     password: Annotated[str, StringConstraints(min_length=8, max_length=200)]
 
 
-class StudentInput(Model):
+class StudentBase(Model):
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
     roll_number: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
     language: Language
@@ -378,9 +378,16 @@ class StudentInput(Model):
     keyterms: Annotated[list[Term], Field(max_length=50)] = []
 
 
-class Student(StudentInput):
+class StudentInput(StudentBase):
+    #: Joining PIN (audit B1): 4 to 8 digits sets it, "" removes it, absent keeps it.
+    pin: Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^(\d{4,8})?$")] | None = None
+
+
+class Student(StudentBase):
     id: str
     created_at: str
+    #: The student needs a PIN to join (the PIN itself is never sent back).
+    has_pin: bool = False
 
 
 # ── Papers ────────────────────────────────────────────────
@@ -591,6 +598,8 @@ class StatusRequest(Model):
 class JoinRequest(Model):
     join_code: Annotated[str, StringConstraints(strip_whitespace=True, to_upper=True, min_length=4, max_length=12)]
     roll_number: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
+    #: Only for students whose teacher set a joining PIN (audit B1).
+    pin: Annotated[str, StringConstraints(strip_whitespace=True, max_length=8)] | None = None
 
 
 class CandidateExam(Model):
@@ -650,6 +659,13 @@ class VoiceEnrolment(Model):
     enrolled: bool
 
 
+class ClockStart(Model):
+    """The exam time began (audit B2): the new deadline, and when the clock started."""
+
+    deadline: str
+    clock_started_at: str | None
+
+
 class CandidateSession(Model):
     session_id: str
     exam: CandidateExam
@@ -687,6 +703,10 @@ class CandidateStatus(Model):
     voice_warnings: int
     #: Times the exam was opened; each join signs the previous device out (more than 1: reopened elsewhere).
     joins: int = 1
+    #: When the exam page last checked in (every 5 s while open) (audit B3).
+    last_seen_at: str | None = None
+    #: Changes and recordings the page had not yet got to the server at its last check-in.
+    unsynced: int = 0
 
 
 class LiveSnapshot(Model):
@@ -787,11 +807,18 @@ class SubmitResponse(Model):
     sealed: SealedSubmission | None = None
 
 
+class RetiredKey(Model):
+    key_id: str
+    public_key: str
+
+
 class PublicKey(Model):
     algorithm: Literal["Ed25519"]
     key_id: str
     #: The raw 32-byte public key, base64url.
     public_key: str
+    #: Keys used before a rotation: sheets printed with them still verify (audit B7).
+    previous: list[RetiredKey] = []
 
 
 class SealCheckRequest(Model):

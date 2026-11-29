@@ -38,7 +38,13 @@ export type SubmissionSeal = z.infer<typeof SubmissionSeal>;
 export const SealedSubmission = z.object({ seal: SubmissionSeal, signature: z.string(), payload: z.string() });
 export type SealedSubmission = z.infer<typeof SealedSubmission>;
 
-export const PublicKey = z.object({ algorithm: z.literal('Ed25519'), keyId: z.string(), publicKey: z.string() });
+export const PublicKey = z.object({
+  algorithm: z.literal('Ed25519'),
+  keyId: z.string(),
+  publicKey: z.string(),
+  /** Keys used before a rotation: sheets printed with them still verify (audit B7). */
+  previous: z.array(z.object({ keyId: z.string(), publicKey: z.string() })).default([]),
+});
 export type PublicKey = z.infer<typeof PublicKey>;
 
 export const SealCheck = z.object({
@@ -119,8 +125,9 @@ export function parsePayload(payload: string): { seal: SubmissionSeal; message: 
 export async function checkPayload(payload: string, key: PublicKey): Promise<{ valid: boolean; reason: string | null; seal: SubmissionSeal | null }> {
   const parsed = parsePayload(payload);
   if (!parsed) return { valid: false, reason: "This isn't a Lekhak answer-sheet code.", seal: null };
-  if (parsed.seal.keyId !== key.keyId) return { valid: false, reason: "Signed with a key this server doesn't use.", seal: parsed.seal };
-  const ok = await verifySignature(key.publicKey, parsed.message, parsed.signature);
+  const publicKey = parsed.seal.keyId === key.keyId ? key.publicKey : key.previous?.find((k) => k.keyId === parsed.seal.keyId)?.publicKey;
+  if (!publicKey) return { valid: false, reason: "Signed with a key this server doesn't use.", seal: parsed.seal };
+  const ok = await verifySignature(publicKey, parsed.message, parsed.signature);
   return ok
     ? { valid: true, reason: null, seal: parsed.seal }
     : { valid: false, reason: "The signature doesn't match: the code was changed.", seal: parsed.seal };

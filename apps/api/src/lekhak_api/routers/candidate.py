@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query, Request, Response
@@ -25,6 +26,7 @@ from ..schemas import (
     Announcement,
     AttestedSttResult,
     CandidateSession,
+    ClockStart,
     CommandOutcome,
     CommandRequest,
     FormulaRequest,
@@ -45,7 +47,7 @@ from ..schemas import (
     VoiceEnrolment,
     VoiceSetup,
 )
-from ..security import decrypt, encrypt, encrypt_json, now_iso
+from ..security import decrypt, encrypt, encrypt_json, now_iso, parse_iso, verify_password
 from ..services import asr, attest, voice, witness
 from ..services.files import write_once
 from ..services.hashing import sha256_hex
@@ -53,9 +55,12 @@ from ..services.sarvam import SarvamError
 from ..services.sessions import candidate_session, document_stats, live_status, speech_settings
 from ..services.store import Store, exam_paper, exam_rules
 from ..services.submission import finalise
-from ..services.timing import deadline_iso
+from ..services.timing import deadline_iso, start_clock
 
 log = logging.getLogger("lekhak.stt")
+
+#: A page that hasn't checked in for this long is shown as offline to the invigilator (audit B3).
+OFFLINE_AFTER = timedelta(seconds=20)
 
 router = APIRouter(prefix="/api/candidate", tags=["candidate"])
 
@@ -64,6 +69,17 @@ async def _publish(state, store: Store, session_id: str) -> None:
     message = await live_status(store, session_id, voice.Policy.of(state.settings))
     if message:
         state.live.publish(*message)
+
+
+def _publish_soon(state, session_id: str) -> None:
+    """For the busiest routes (every sentence, every autosave): one live update per student per half second,
+    built from a fresh database session when it is sent (audit B10)."""
+
+    async def send() -> None:
+        async with state.sessions() as db:
+            await _publish(state, Store(db), session_id)
+
+    state.live_batch.schedule(session_id, send)
 
 
 @router.post("/join")
@@ -81,6 +97,9 @@ async def join(
     student = await store.student_by_roll(exam.teacher_id, body.roll_number)
     if not student:
         raise ApiError(404, "That roll number is not on this exam’s class list.")
+    if student.pin_hash and not verify_password(body.pin or "", student.pin_hash):
+        # Same answer for a missing and a wrong PIN; the per-seat join limit stops guessing (audit B1).
+        raise ApiError(403, "This roll number needs its joining PIN. Ask your teacher.")
     await store.write_lock()
     session = await store.session_for(exam.id, student.id)
     if not session:
@@ -168,12 +187,24 @@ async def leave(request: Request, response: Response, store: StoreDep) -> Ok:
     return Ok()
 
 
+@router.post("/start")
+async def start(candidate: CandidateDep, store: StoreDep, state: State) -> ClockStart:
+    """The student pressed Start: the exam time begins now, not when they joined (audit B2)."""
+    await store.write_lock()
+    if start_clock(candidate.session):
+        await store.commit()
+        await _publish(state, store, candidate.session.id)
+    return ClockStart(deadline=deadline_iso(candidate.session), clock_started_at=candidate.session.clock_started_at)
+
+
 @router.post("/log", status_code=201)
 async def append_log(entry: LogEntry, candidate: CandidateDep, store: StoreDep, state: State):
     if candidate.exam.status == "closed":
         raise ApiError(409, "This exam has been closed by the teacher.")
     if candidate.session.paused_at and entry.op != "event":
         raise ApiError(409, "Your exam is paused by the invigilator.")
+    if entry.op not in ("session_start", "event"):
+        start_clock(candidate.session)  # writing before pressing Start (keyboard) starts the time too (B2)
     result = await witness.append(
         store,
         candidate.session.id,
@@ -186,7 +217,7 @@ async def append_log(entry: LogEntry, candidate: CandidateDep, store: StoreDep, 
     if not result.duplicate:
         candidate.session.last_activity_at = now_iso()
         await store.commit()
-        await _publish(state, store, candidate.session.id)
+        _publish_soon(state, candidate.session.id)
     assert result.receipt is not None
     r = result.receipt
     signed = r.model_copy(
@@ -219,7 +250,7 @@ async def save_snapshot(body: SnapshotRequest, candidate: CandidateDep, store: S
     session.questions_answered, session.words = document_stats(body.document)
     session.last_activity_at = now_iso()
     await store.commit()
-    await _publish(state, store, session.id)
+    _publish_soon(state, session.id)
     return Ok()
 
 
@@ -238,9 +269,23 @@ async def submit(body: SubmitRequest, candidate: CandidateDep, store: StoreDep, 
 
 
 @router.get("/pulse")
-async def pulse(candidate: CandidateDep, store: StoreDep, after: int = 0) -> Pulse:
-    """Polled by the exam page: the clock (paused or extended by the invigilator) and new announcements."""
+async def pulse(
+    candidate: CandidateDep, store: StoreDep, state: State, after: int = 0, unsynced: Annotated[int, Query(ge=0)] = 0
+) -> Pulse:
+    """Polled by the exam page: the clock (paused or extended by the invigilator) and new announcements.
+
+    It also says how much the page hasn't got to the server yet, so the invigilator can see who is offline or
+    not syncing (audit B3). The live view is told when that changes or when a page comes back after a gap.
+    """
     session = candidate.session
+    before_seen, before_unsynced = session.last_seen_at, session.unsynced or 0
+    session.last_seen_at, session.unsynced = now_iso(), unsynced
+    came_back = before_seen is None or datetime.now(UTC) - parse_iso(before_seen) > OFFLINE_AFTER
+    if came_back or (before_unsynced > 0) != (unsynced > 0):
+        await store.commit()
+        await _publish(state, store, session.id)
+    else:
+        await store.commit()
     return Pulse(
         server_time=now_iso(),
         deadline=deadline_iso(session),

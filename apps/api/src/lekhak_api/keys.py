@@ -3,6 +3,7 @@
     python -m lekhak_api.keys status   # which master key is current, what each key still protects
     python -m lekhak_api.keys rotate   # new master key; the old one moves to data/retired-keys/; then rewrap
     python -m lekhak_api.keys rewrap   # re-wrap every data key with the current master key, and move data
+    python -m lekhak_api.keys rotate-signing   # new answer-sheet signing key; old sheets still verify (B7)
                                        # from before Phase 8 under its session's (or student's) data key
 
 Rotation re-wraps the data keys (32 bytes each), not the answers and audio they protect. Data saved before
@@ -26,6 +27,7 @@ from .config import Settings, get_settings, write_private
 from .db import create_engine, session_factory, upgrade_database
 from .models import AudioClipRow, ExamSessionRow, StudentRow, TranscriptRow
 from .services.keys import Vault, is_legacy, key_id
+from .services.signing import rotate_signing_key
 
 
 def _rewrite_file(path: str, transform) -> bool:
@@ -140,6 +142,11 @@ def main(argv: list[str]) -> None:
         for k, v in asyncio.run(rewrap(settings)).items():
             print(f"{k}: {v}")
         print("done")
+    elif command == "rotate-signing":
+        old, new = rotate_signing_key(settings.data_dir / "signing.key")
+        print(
+            f"signing key {old} retired (its public key kept in data/retired-signing/); new key {new}. Restart the API."
+        )
     elif command == "rotate":
         print(f"new master key {rotate(settings)}; old key kept in {settings.retired_keys_dir}")
         for k, v in asyncio.run(rewrap(Settings())).items():

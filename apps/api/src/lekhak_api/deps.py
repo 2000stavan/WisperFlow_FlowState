@@ -13,7 +13,7 @@ from .ml.manager import ModelManager
 from .models import ExamRow, ExamSessionRow, StudentRow, TeacherRow
 from .services.ai import Ai
 from .services.keys import Vault
-from .services.live import LiveHub, RateLimiter
+from .services.live import Coalescer, LiveHub, RateLimiter
 from .services.sarvam import Sarvam
 from .services.signing import Signer
 from .services.store import Store
@@ -44,6 +44,8 @@ class AppState:
     #: Data keys per session and student, wrapped by the master key (TASKS 8.2).
     vault: Vault
     live: LiveHub = field(default_factory=LiveHub)
+    #: One live update per student per half second on the busiest routes (audit B10).
+    live_batch: Coalescer = field(default_factory=Coalescer)
     ai_limiter: RateLimiter = field(default_factory=lambda: RateLimiter(60, 60))
     public_limiter: RateLimiter = field(default_factory=lambda: RateLimiter(30, 60))
     #: Speech-to-text per exam session: dictation makes a clip every few seconds; this stops a script, not a student.

@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { Exam, ExamRules, Paper, RulesProfile } from '@lekhak/contracts';
 import { api, errorMessage } from '../../lib/api';
+import { BUILT_IN_PRESETS } from '../../exam/presets';
 import { useLoad } from './Layout';
 
 const DEFAULT_RULES: ExamRules = {
@@ -30,6 +31,7 @@ export function ExamNew() {
   const [paperId, setPaperId] = useState('');
   const [rules, setRules] = useState<ExamRules>(DEFAULT_RULES);
   const [presetName, setPresetName] = useState('');
+  const [presetNote, setPresetNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -105,24 +107,43 @@ export function ExamNew() {
         <section className="card stack">
           <div className="spread">
             <h2>Rules</h2>
-            {profiles.data && profiles.data.length > 0 && (
-              <label className="field" style={{ minWidth: 220 }}>
-                <span>Load a preset</span>
-                <select className="select" defaultValue="" onChange={(e) => {
-                  const preset = profiles.data?.find((p) => p.id === e.target.value);
-                  if (preset) setRules(preset.rules);
-                }}>
-                  <option value="" disabled>
-                    Choose…
-                  </option>
-                  {profiles.data.map((p) => (
+            <label className="field" style={{ minWidth: 220 }}>
+              <span>Load a preset</span>
+              <select className="select" defaultValue="" onChange={(e) => {
+                const builtIn = BUILT_IN_PRESETS.find((p) => p.id === e.target.value);
+                if (builtIn) {
+                  setRules(builtIn.apply(rules));
+                  setPresetNote(builtIn.note);
+                  return;
+                }
+                const preset = profiles.data?.find((p) => p.id === e.target.value);
+                if (preset) {
+                  setRules(preset.rules);
+                  setPresetNote(null);
+                }
+              }}>
+                <option value="" disabled>
+                  Choose…
+                </option>
+                <optgroup label="Built in">
+                  {BUILT_IN_PRESETS.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}
                     </option>
                   ))}
-                </select>
-              </label>
-            )}
+                </optgroup>
+                {profiles.data && profiles.data.length > 0 && (
+                  <optgroup label="Saved by you">
+                    {profiles.data.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+              </select>
+              {presetNote && <span className="hint">{presetNote}</span>}
+            </label>
           </div>
           <div className="form-grid">
             <label className="field">

@@ -101,6 +101,25 @@ def from_speech(sentence: str, transcripts: Iterable[str]) -> bool:
     return uses_only(words(sentence), pool)
 
 
+def overused(dictated: Iterable[tuple[str, str, str]], transcripts: dict) -> set[str]:
+    """Sentences dictated in one go whose transcript was used for more words than it holds (B5).
+
+    dictated: (sentence id, transcript id, text). Returns the sentence ids sharing an over-used transcript.
+    """
+    groups: dict[str, list[tuple[str, str]]] = {}
+    for sentence_id, transcript_id, text in dictated:
+        groups.setdefault(transcript_id, []).append((sentence_id, text))
+    bad: set[str] = set()
+    for transcript_id, items in groups.items():
+        t = transcripts.get(transcript_id)
+        if t is None or len(items) < 2:
+            continue
+        used = Counter(w for _, text in items for w in words(text))
+        if used - Counter(words(t.text)):
+            bad.update(sentence_id for sentence_id, _ in items)
+    return bad
+
+
 @dataclass
 class Transcript:
     id: str

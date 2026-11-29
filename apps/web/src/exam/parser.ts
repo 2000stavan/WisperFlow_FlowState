@@ -12,6 +12,8 @@ const NUMBER_WORDS: Record<string, number> = {
   ninth: 9, tenth: 10, to: 2, too: 2, for: 4, won: 1,
   एक: 1, दो: 2, तीन: 3, चार: 4, पांच: 5, पाँच: 5, छह: 6, सात: 7, आठ: 8, नौ: 9, दस: 10,
   पहला: 1, पहले: 1, दूसरा: 2, दूसरे: 2, तीसरा: 3, तीसरे: 3, चौथा: 4, चौथे: 4, पांचवां: 5, पाँचवाँ: 5,
+  // Marathi (A3): दोन, पाच, सहा, नऊ, दहा differ from Hindi; पहिला, दुसरा, तिसरा are the ordinals
+  दोन: 2, पाच: 5, सहा: 6, नऊ: 9, दहा: 10, पहिला: 1, पहिले: 1, पहिल्या: 1, दुसरा: 2, दुसरे: 2, दुसऱ्या: 2, तिसरा: 3, तिसरे: 3, तिसऱ्या: 3,
 };
 
 /** "3", "३", "three", "third", "तीसरा" → 3. Also the usual mishearings ("to", "for"). */
@@ -53,6 +55,8 @@ const GO_HI = '(?:पर\\s+|में\\s+)?(?:जाओ|चलो|जाइए)
 const DELETE_HI = '(?:हटाओ|हटा\\s+दो|मिटाओ|डिलीट\\s+करो)';
 const PARA_HI = '(?:पैराग्राफ|पैरा|अनुच्छेद)';
 const hi = (pattern: string) => new RegExp(`^${pattern}$`, 'u');
+const mr = hi;
+const DELETE_MR = '(?:काढा|पुसा|काढून\\s+टाका|डिलीट\\s+करा)';
 
 const BOX_HI = '(?:बॉक्स|डिब्बा)';
 
@@ -180,6 +184,31 @@ const RULES: Rule[] = [
   [hi('(?:इसके|इस\\s+वाक्य\\s+के)\\s+बाद\\s+(?:लिखो|जोड़ो|जोडो|लिखना\\s+है)'), () => act({ action: 'insert_after_this' })],
   [hi('(?:(?:यह|ये|इस)\\s+)?(?:वाक्य\\s+)?(?:को\\s+)?(ऊपर|नीचे)\\s+(?:करो|ले\\s+जाओ|खिसकाओ|कर\\s+दो)'), (m) =>
     act({ action: 'move_sentence', direction: m[1] === 'ऊपर' ? 'up' : 'down' })],
+  // Marathi (audit A3): the same everyday commands, so Marathi-medium students don't depend on the AI fallback
+  [/^(.+?)\s+(?:च्या\s+)?ऐवजी\s+(.+?)\s+(?:लिहा|टाका|ठेवा)$/u, (m) => act({ action: 'replace', find: m[1]!, replaceWith: m[2]! })],
+  [mr(`(?:हे|हा|या)\\s+वाक्य\\s+${DELETE_MR}`), () => act({ action: 'delete', target: { kind: 'sentence', ref: 'this' } })],
+  [mr(`(?:शेवटचे|शेवटचा|मागचे)\\s+वाक्य\\s+${DELETE_MR}`), () => act({ action: 'delete', target: { kind: 'sentence', ref: 'last' } })],
+  [mr(`वाक्य\\s+(?:क्रमांक\\s+)?(\\S+)\\s+${DELETE_MR}`), (m) => numbered(m[1], (n) => ({ action: 'delete', target: { kind: 'sentence', ref: String(n) } }))],
+  [mr(`(?:हा|हे)\\s+परिच्छेद\\s+${DELETE_MR}`), () => act({ action: 'delete', target: { kind: 'paragraph', ref: 'this' } })],
+  [/^नवीन\s+परिच्छेद$/u, () => act({ action: 'new_paragraph' })],
+  [/^(?:पूर्ववत\s+करा|अनडू\s+करा)$/u, () => act({ action: 'undo' })],
+  [/^(?:पुढचा|पुढील)\s+प्रश्न$/u, () => act({ action: 'next_question' })],
+  [/^(?:मागचा|मागील)\s+प्रश्न$/u, () => act({ action: 'previous_question' })],
+  [mr('प्रश्न\\s+(?:क्रमांक\\s+)?(\\S+)\\s+(?:वर\\s+)?(?:जा|उघडा)'), (m) => numbered(m[1], (n) => ({ action: 'go_to_question', number: n }))],
+  [/^(?:माझे\s+)?उत्तर\s+(?:वाचा|वाचून\s+दाखवा)$/u, () => act({ action: 'read', target: { kind: 'answer' } })],
+  [/^प्रश्न\s+(?:पुन्हा\s+)?(?:वाचा|वाचून\s+दाखवा)$/u, () => act({ action: 'read_question' })],
+  [/^(?:किती\s+)?वेळ\s+(?:किती\s+)?(?:बाकी|उरला|शिल्लक)(?:\s+आहे)?$/u, () => act({ action: 'time_left' })],
+  [/^(?:सबमिट|जमा)\s+करा$/u, () => act({ action: 'submit' })],
+  [/^(?:होय|हो)$/u, () => act({ action: 'confirm' })],
+  [/^(?:नाही|रद्द\s+करा)$/u, () => act({ action: 'cancel' })],
+  [mr('वाक्य\\s+(?:क्रमांक\\s+)?(\\S+)\\s+(?:वर\\s+)?जा'), (m) => numbered(m[1], (n) => ({ action: 'go_to_sentence', number: n }))],
+  [/^(?:सुरुवातीला|सुरुवातीस)\s+जा$/u, () => act({ action: 'go_to', place: 'start' })],
+  [/^(?:शेवटी|शेवटाला)\s+जा$/u, () => act({ action: 'go_to', place: 'end' })],
+  [/^(?:पुढचे|पुढील)\s+वाक्य$/u, () => act({ action: 'go_to', place: 'next' })],
+  [/^(?:मागचे|मागील)\s+वाक्य$/u, () => act({ action: 'go_to', place: 'previous' })],
+  [/^(?:मी\s+कुठे\s+आहे|मी\s+कुठे)$/u, () => act({ action: 'where_am_i' })],
+  [/^(?:मदत|मदत\s+करा)$/u, () => act({ action: 'help' })],
+  [mr(`(?:बॉक्स|डबा)\\s+(?:जोडा|बनवा)\\s+(.+)`), (m) => act({ action: 'diagram', op: 'add_box', label: m[1]! })],
   // Hindi: voice settings
   [hi('(?:तेज़|तेज|जल्दी)\\s+(?:बोलो|पढ़ो|पढो|बोलिए)'), () => act({ action: 'set_voice', change: 'faster' })],
   [hi('(?:धीरे|धीमे|धीमा)\\s+(?:बोलो|पढ़ो|पढो|बोलिए)'), () => act({ action: 'set_voice', change: 'slower' })],

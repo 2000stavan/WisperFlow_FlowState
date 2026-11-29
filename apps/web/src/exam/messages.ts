@@ -1,0 +1,115 @@
+/**
+ * What the exam page says, in the language of the question being answered (audit A3): Hindi and Marathi
+ * as well as English. Editing feedback built in the editor model ("Replaced. …", landmarks) is still English.
+ */
+
+export type FeedbackLang = 'en' | 'hi' | 'mr';
+
+/** Hindi or Marathi questions get Hindi or Marathi feedback; every other language gets English. */
+export function feedbackLang(questionLang: string | undefined): FeedbackLang {
+  if (questionLang?.startsWith('hi')) return 'hi';
+  if (questionLang?.startsWith('mr')) return 'mr';
+  return 'en';
+}
+
+export const SPEECH_LANG = { en: 'en-IN', hi: 'hi-IN', mr: 'mr-IN' } as const;
+
+type Table = Record<FeedbackLang, string>;
+const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+
+export const MESSAGES = {
+  minutesLeft: (n: number): Table =>
+    n > 1
+      ? { en: `${n} minutes left.`, hi: `${n} मिनट बाकी हैं।`, mr: `${n} मिनिटे बाकी आहेत.` }
+      : { en: 'Less than a minute left.', hi: 'एक मिनट से कम समय बाकी है।', mr: 'एका मिनिटापेक्षा कमी वेळ बाकी आहे.' },
+  examStarted: (): Table => ({
+    en: 'Exam started. Hold the space bar to give a command, or say help while holding it. ',
+    hi: 'परीक्षा शुरू। आदेश देने के लिए स्पेस बार दबाए रखिए, या दबाकर मदद कहिए। ',
+    mr: 'परीक्षा सुरू. आज्ञा देण्यासाठी स्पेस बार दाबून ठेवा, किंवा दाबून मदत म्हणा. ',
+  }),
+  paused: (): Table => ({
+    en: 'The invigilator has paused your exam. Your time is stopped.',
+    hi: 'निरीक्षक ने आपकी परीक्षा रोक दी है। आपका समय रुका हुआ है।',
+    mr: 'निरीक्षकांनी तुमची परीक्षा थांबवली आहे. तुमचा वेळ थांबला आहे.',
+  }),
+  resumed: (): Table => ({ en: 'Your exam has resumed.', hi: 'आपकी परीक्षा फिर से शुरू हो गई है।', mr: 'तुमची परीक्षा पुन्हा सुरू झाली आहे.' }),
+  extraTime: (n: number): Table => ({
+    en: `The invigilator gave you ${n} more ${plural(n, 'minute', 'minutes')}.`,
+    hi: `निरीक्षक ने आपको ${n} मिनट और दिए।`,
+    mr: `निरीक्षकांनी तुम्हाला आणखी ${n} मिनिटे दिली.`,
+  }),
+  announcement: (text: string): Table => ({
+    en: `Announcement from the invigilator: ${text}`,
+    hi: `निरीक्षक की घोषणा: ${text}`,
+    mr: `निरीक्षकांची सूचना: ${text}`,
+  }),
+  pausedWait: (): Table => ({
+    en: 'Your exam is paused. Please wait for the invigilator.',
+    hi: 'आपकी परीक्षा रुकी हुई है। कृपया निरीक्षक का इंतज़ार कीजिए।',
+    mr: 'तुमची परीक्षा थांबलेली आहे. कृपया निरीक्षकांची वाट पाहा.',
+  }),
+  couldntHear: (reason: string): Table => ({
+    en: `I couldn't hear that clearly (${reason}). Please say it again.`,
+    hi: `मैं ठीक से सुन नहीं पाया (${reason})। कृपया फिर से बोलिए।`,
+    mr: `मला नीट ऐकू आले नाही (${reason}). कृपया पुन्हा बोला.`,
+  }),
+  offlineQueued: (): Table => ({
+    en: 'No connection to the exam server. Keep speaking: your words are kept and will be written as soon as the connection is back.',
+    hi: 'परीक्षा सर्वर से संपर्क नहीं है। बोलते रहिए: आपके शब्द सुरक्षित हैं और कनेक्शन लौटते ही लिख दिए जाएँगे।',
+    mr: 'परीक्षा सर्व्हरशी संपर्क नाही. बोलत राहा: तुमचे शब्द जपून ठेवले आहेत आणि कनेक्शन परत आल्यावर लगेच लिहिले जातील.',
+  }),
+  connectionBack: (n: number): Table => ({
+    en: `The connection is back. ${n} ${plural(n, 'recording was', 'recordings were')} written.`,
+    hi: `कनेक्शन वापस आ गया। ${n} रिकॉर्डिंग लिख दी गईं।`,
+    mr: `कनेक्शन परत आले. ${n} रेकॉर्डिंग लिहिल्या गेल्या.`,
+  }),
+  lateCommand: (text: string): Table => ({
+    en: `A command you gave while offline was not run: ${text}. Please say it again if you still want it.`,
+    hi: `ऑफ़लाइन रहते दिया गया आदेश नहीं चलाया गया: ${text}। ज़रूरत हो तो फिर से बोलिए।`,
+    mr: `ऑफलाइन असताना दिलेली आज्ञा चालवली नाही: ${text}. हवी असल्यास पुन्हा सांगा.`,
+  }),
+  wordsToCheck: (n: number, words: string): Table => ({
+    en: `${n} ${plural(n, 'word', 'words')} to check: ${words}. Hold the key and say check words, or replace.`,
+    hi: `${n} शब्द जाँचने लायक हैं: ${words}।`,
+    mr: `${n} शब्द तपासण्यासारखे आहेत: ${words}.`,
+  }),
+  letMeCheck: (): Table => ({ en: 'Let me check that.', hi: 'एक पल, जाँच रहा हूँ।', mr: 'थोडं थांबा, तपासतो.' }),
+  notUnderstood: (reason: string): Table => ({
+    en: `Sorry, I couldn't understand that command. ${reason}`,
+    hi: `माफ़ कीजिए, वह आदेश समझ नहीं आया। ${reason}`,
+    mr: `माफ करा, ती आज्ञा समजली नाही. ${reason}`,
+  }),
+  nothingToConfirm: (): Table => ({ en: 'There is nothing to confirm.', hi: 'पुष्टि करने के लिए कुछ नहीं है।', mr: 'खात्री करण्यासाठी काही नाही.' }),
+  cancelled: (): Table => ({ en: 'Cancelled.', hi: 'रद्द किया।', mr: 'रद्द केले.' }),
+  formulaAdded: (): Table => ({ en: 'Formula added.', hi: 'सूत्र जोड़ दिया।', mr: 'सूत्र जोडले.' }),
+  nothingToUndo: (): Table => ({ en: 'Nothing to undo.', hi: 'वापस लेने के लिए कुछ नहीं है।', mr: 'पूर्ववत करण्यासारखे काही नाही.' }),
+  undone: (): Table => ({ en: 'Undone.', hi: 'वापस ले लिया।', mr: 'पूर्ववत केले.' }),
+  submitAsk: (answered: number, total: number): Table => ({
+    en: `${answered} of ${total} questions answered. Submit now? Hold the key and say yes, or no.`,
+    hi: `${total} में से ${answered} प्रश्नों के उत्तर दिए हैं। अभी जमा करें? बटन दबाकर हाँ या नहीं कहिए।`,
+    mr: `${total} पैकी ${answered} प्रश्नांची उत्तरे दिली आहेत. आता सबमिट करायचे? बटण दाबून होय किंवा नाही म्हणा.`,
+  }),
+  deleteParagraphAsk: (n: number): Table => ({
+    en: `Delete this paragraph and its ${n} ${plural(n, 'sentence', 'sentences')}? Hold the key and say yes, or no.`,
+    hi: `यह अनुच्छेद और उसके ${n} वाक्य हटाएँ? बटन दबाकर हाँ या नहीं कहिए।`,
+    mr: `हा परिच्छेद आणि त्यातील ${n} वाक्ये काढायची? बटण दाबून होय किंवा नाही म्हणा.`,
+  }),
+  submitted: (): Table => ({
+    en: 'Submitted. Your teacher has your answers.',
+    hi: 'जमा हो गया। आपके उत्तर शिक्षक तक पहुँच गए हैं।',
+    mr: 'सबमिट झाले. तुमची उत्तरे शिक्षकांकडे पोहोचली आहेत.',
+  }),
+  timeUpSubmitted: (): Table => ({
+    en: 'Time is up. Your answers were submitted.',
+    hi: 'समय समाप्त। आपके उत्तर जमा कर दिए गए।',
+    mr: 'वेळ संपली. तुमची उत्तरे सबमिट केली.',
+  }),
+  couldNotSubmit: (reason: string): Table => ({
+    en: `Could not submit (${reason}). Your work is safe; try again.`,
+    hi: `जमा नहीं हो सका (${reason})। आपका काम सुरक्षित है; फिर कोशिश कीजिए।`,
+    mr: `सबमिट होऊ शकले नाही (${reason}). तुमचे काम सुरक्षित आहे; पुन्हा प्रयत्न करा.`,
+  }),
+  nothingToRepeat: (): Table => ({ en: 'Nothing to repeat yet.', hi: 'अभी दोहराने के लिए कुछ नहीं है।', mr: 'अजून पुन्हा सांगण्यासारखे काही नाही.' }),
+} satisfies Record<string, (...args: never[]) => Table>;
+
+export type MessageKey = keyof typeof MESSAGES;

@@ -151,6 +151,12 @@ function ExamView({ controller }: { controller: ExamController }) {
             <span className="dot" />
             {state.saveState === 'offline' ? 'Offline: saved on this device' : pending ? `Saving ${pending}…` : 'Saved to server'}
           </span>
+          {state.waitingClips > 0 && (
+            <span className="pill pill-warn" title="Spoken while the exam server couldn't be reached; sent in order when it's back">
+              <span className="dot" />
+              {state.waitingClips} {state.waitingClips === 1 ? 'recording' : 'recordings'} waiting for the network
+            </span>
+          )}
           {state.offlineRecognition && (
             <span className="pill pill-warn" role="status" title="Sarvam can't be reached; speech is recognised on the exam server itself">
               <span className="dot" />
