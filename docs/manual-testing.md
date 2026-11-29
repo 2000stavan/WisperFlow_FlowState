@@ -170,3 +170,21 @@ Notes:
 | 9.6 | Reload the exam page mid-exam: "Welcome back" says where you are and the time left | ☐ |
 | 9.7 | Study mode: dictate, tidy with AI, read aloud, download | ☐ |
 | 9.8 | Join a new student: before Start the question text is hidden ("The questions appear when you press Start…"); Start, or Keyboard, shows it and starts the time | ☐ |
+
+## 10. Survey features (S2, S3, S5, S6, S10, S13)
+
+| # | Check | Expected | Pass |
+| --- | --- | --- | --- |
+| 10.1 | Dictate three sentences, hold Space and say "rewrite sentence 2", then say a new sentence | "Say the new sentence 2 now…", then "Sentence 2 rewritten."; sentence 2 replaced in place; the review shows **Verified** | ☐ |
+| 10.2 | Same in Hindi ("वाक्य 2 फिर से लिखो") and Marathi ("वाक्य 2 पुन्हा लिहा") | Same, with the messages in Hindi or Marathi | ☐ |
+| 10.3 | "Rewrite sentence 2", then "cancel" | "Cancelled."; the sentence is kept | ☐ |
+| 10.4 | After "check words" finds words, say "read flagged words" | Each word with its sentence number and text, then how to fix it | ☐ |
+| 10.5 | Say "skim" on a two-paragraph answer | "Paragraph 1. 1: The later rulers were… 2: …" | ☐ |
+| 10.6 | Submit; wait for the rating question; press 4 | The question is spoken after "Submitted" (not over it); "Thank you. You gave 4 out of 5."; the teacher's review shows it | ☐ |
+| 10.7 | Submit; "Speak a comment"; say "Two. The fan was too loud." | Rating 2 and the comment reach the teacher | ☐ |
+| 10.8 | A Hindi and a Marathi speaker read the request letter on `/rights` and the new spoken messages | Natural and correct; note any wording to change | ☐ |
+| 10.9 | Print the letter from `/rights` | Only the letter prints, on one page | ☐ |
+| 10.10 | Teacher: Exams → "Create a sample mock exam", open it, join as a student | Practice mode walks the student through the commands; the first question asks for about 50 words | ☐ |
+| 10.11 | New exam → preset "Competitive or entrance exam (DEPwD guidelines, 1 Aug 2025)" on a 2-hour exam | 40 minutes extra; the note says it's for job and professional-course exams and was on hold | ☐ |
+
+Notes:
