@@ -153,6 +153,12 @@ code,
   border-radius: 4px;
 }
 
+/* The real file input is visually hidden, so show its keyboard focus on the button around it. */
+.file-btn:focus-within {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
 .skip-link {
   position: absolute;
   left: 8px;
@@ -293,6 +299,7 @@ code,
 }
 
 .field > span,
+.field > label,
 .label {
   font-weight: 700;
   font-size: 0.9rem;
@@ -301,6 +308,11 @@ code,
 .hint {
   font-size: 0.84rem;
   color: var(--muted);
+}
+
+/* A hint under a field is not a second label. */
+.field > span.hint {
+  font-weight: 400;
 }
 
 .input,
@@ -484,6 +496,13 @@ code,
   color: var(--muted);
   padding: 10px 12px;
   border-bottom: 1.5px solid var(--line);
+}
+
+/* A row's heading cell (time per question) looks like the cells beside it. */
+.table tbody th {
+  border-bottom: 1px solid var(--line);
+  padding: 12px;
+  vertical-align: middle;
 }
 
 .table td {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { checkPayload, type PublicKey, type SealCheck, type SubmissionSeal } from '@lekhak/contracts';
-import { Brand } from '../components/ui';
+import { Brand, useTitle } from '../components/ui';
 import { api, errorMessage } from '../lib/api';
 import { DisplayControls } from '../lib/prefs';
 
@@ -29,6 +29,7 @@ async function check(payload: string): Promise<Outcome> {
 }
 
 export function VerifyPage() {
+  useTitle('Check an answer sheet');
   const [payload, setPayload] = useState(() => decodeURIComponent(window.location.hash.slice(1)));
   const [typed, setTyped] = useState('');
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -108,14 +109,17 @@ export function VerifyPage() {
           className="stack"
           onSubmit={(e) => {
             e.preventDefault();
-            if (typed.trim()) {
-              window.location.hash = typed.trim().slice(typed.lastIndexOf('#') + 1);
-              setPayload(typed.trim());
+            // A whole link or just the code after the # both work.
+            const text = typed.trim();
+            const code = text.slice(text.lastIndexOf('#') + 1);
+            if (code) {
+              window.location.hash = code;
+              setPayload(code);
             }
           }}
         >
           <label htmlFor="payload">Or paste the code’s text</label>
-          <textarea id="payload" rows={3} value={typed} onChange={(e) => setTyped(e.target.value)} />
+          <textarea id="payload" className="textarea" rows={3} value={typed} onChange={(e) => setTyped(e.target.value)} />
           <button className="btn" type="submit">
             Check
           </button>

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Brand } from '../../components/ui';
+import { Brand, useTitle } from '../../components/ui';
 import { api, errorMessage } from '../../lib/api';
 import { DisplayControls } from '../../lib/prefs';
 
@@ -10,6 +10,7 @@ export function TeacherAuth() {
   const [form, setForm] = useState({ name: '', school: '', email: '', password: '' });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useTitle(mode === 'sign-in' ? 'Teacher sign in' : 'Create a teacher account');
   const update = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value });
 
   const submit = async (e: FormEvent) => {
@@ -89,6 +90,7 @@ export function TeacherAuth() {
 /** Opened from a one-time link an administrator made (`python -m lekhak_api.admin reset-link`, TASKS 8.4). */
 export function ResetPassword() {
   const navigate = useNavigate();
+  useTitle('Reset your password');
   // The token is in the #fragment, so it never reaches the server's logs or another site.
   const [token] = useState(() => window.location.hash.slice(1));
   const [password, setPassword] = useState('');

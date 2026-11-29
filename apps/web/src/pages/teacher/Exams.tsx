@@ -28,7 +28,16 @@ export function Exams() {
         </Link>
       </header>
       <section className="card">
-        {error && <p className="error-text">{error}</p>}
+        {error && (
+          <p className="error-text" role="alert">
+            {error}
+          </p>
+        )}
+        {!exams && !error && (
+          <p className="empty" role="status">
+            Loading…
+          </p>
+        )}
         {exams?.length ? (
           <div className="table-wrap">
             <table className="table">
@@ -69,7 +78,7 @@ export function Exams() {
             </table>
           </div>
         ) : (
-          exams && <p className="empty">No exams yet.</p>
+          exams && <p className="empty">No exams yet. Use “New exam” to set one up.</p>
         )}
       </section>
     </main>

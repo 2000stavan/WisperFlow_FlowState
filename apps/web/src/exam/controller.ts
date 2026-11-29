@@ -318,10 +318,15 @@ export class ExamController {
   // ── The invigilator: pause, extra time, announcements (Phase 7) ──
 
   private startPulse(): void {
+    let pendingBefore = new Set<number>();
     const poll = async () => {
       if (this.disposed || this.state.phase !== 'ready') return;
       try {
-        const unsynced = this.state.log.filter((i) => !i.receipt).length + this.waiting.length;
+        // A change still on its way isn't "not synced": count only those already waiting at the last check,
+        // or the invigilator is warned every time a check lands in the middle of a normal save.
+        const pending = this.state.log.filter((i) => !i.receipt).map((i) => i.entry.seq);
+        const unsynced = pending.filter((seq) => pendingBefore.has(seq)).length + this.waiting.length;
+        pendingBefore = new Set(pending);
         const pulse = await api.get<Pulse>(`/api/candidate/pulse?after=${this.lastAnnouncement}&unsynced=${unsynced}`);
         await this.applyPulse(pulse);
       } catch {

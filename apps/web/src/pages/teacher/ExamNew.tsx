@@ -67,6 +67,7 @@ export function ExamNew() {
     return (
       <main className="page">
         <div className="card empty">
+          <h1>New exam</h1>
           <p>Create a question paper first.</p>
           <Link className="btn btn-primary" to="/teacher/papers/new" style={{ marginTop: 16 }}>
             New paper
@@ -176,9 +177,9 @@ export function ExamNew() {
           </div>
         </section>
 
-        {error && (
+        {(error || papers.error) && (
           <p className="error-text" role="alert">
-            {error}
+            {error ?? papers.error}
           </p>
         )}
         <div>

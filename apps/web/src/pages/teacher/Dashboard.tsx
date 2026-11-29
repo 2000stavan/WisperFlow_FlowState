@@ -49,7 +49,13 @@ export function Dashboard() {
         </div>
       </section>
 
-      {steps.some((s) => !s.done) && (
+      {[exams, papers, students].some((l) => l.error) && (
+        <p className="banner banner-bad" role="alert">
+          Couldn’t load everything: {exams.error ?? papers.error ?? students.error}
+        </p>
+      )}
+
+      {exams.data && papers.data && students.data && steps.some((s) => !s.done) && (
         <section className="card stack-sm">
           <h2>Getting started</h2>
           <ol className="stack-sm" style={{ paddingLeft: 20, margin: 0 }}>
@@ -98,7 +104,9 @@ export function Dashboard() {
             </table>
           </div>
         ) : (
-          <p className="empty">No exams yet.</p>
+          <p className="empty" role="status">
+            {exams.data ? 'No exams yet. Use “New exam” to set one up.' : exams.error ? 'Exams couldn’t be loaded.' : 'Loading…'}
+          </p>
         )}
       </section>
 

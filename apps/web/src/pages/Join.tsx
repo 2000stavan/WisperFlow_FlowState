@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Brand } from '../components/ui';
+import { Brand, useTitle } from '../components/ui';
 import { api, errorMessage } from '../lib/api';
 import { DisplayControls } from '../lib/prefs';
 
 export function JoinPage() {
+  useTitle('Join your exam');
   const navigate = useNavigate();
   const [joinCode, setJoinCode] = useState('');
   const [rollNumber, setRollNumber] = useState('');

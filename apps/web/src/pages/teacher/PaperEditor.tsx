@@ -98,8 +98,12 @@ export function PaperEditor() {
 
   const remove = async () => {
     if (!id || !window.confirm('Delete this paper? Exams already created from it keep their own copy.')) return;
-    await api.del(`/api/teacher/papers/${id}`);
-    navigate('/teacher/papers');
+    try {
+      await api.del(`/api/teacher/papers/${id}`);
+      navigate('/teacher/papers');
+    } catch (err) {
+      setError(`The paper was not deleted. ${errorMessage(err)}`);
+    }
   };
 
   const scanning = scan && (scan.status === 'reading' || scan.status === 'structuring');
@@ -164,7 +168,7 @@ export function PaperEditor() {
                 <button type="button" className="btn btn-sm" disabled={index === draft.questions.length - 1} onClick={() => move(index, 1)} aria-label={`Move question ${index + 1} down`}>
                   ↓
                 </button>
-                <button type="button" className="btn btn-sm btn-danger" disabled={draft.questions.length === 1} onClick={() => setDraft({ ...draft, questions: draft.questions.filter((_, i) => i !== index) })}>
+                <button type="button" className="btn btn-sm btn-danger" disabled={draft.questions.length === 1} aria-label={`Remove question ${index + 1}`} onClick={() => setDraft({ ...draft, questions: draft.questions.filter((_, i) => i !== index) })}>
                   Remove
                 </button>
               </div>

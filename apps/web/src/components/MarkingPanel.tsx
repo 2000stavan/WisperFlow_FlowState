@@ -131,9 +131,13 @@ export function MarkingPanel({ review, onSaved }: { review: SessionReview; onSav
         <span className="small">
           Total {given} / {total}
         </span>
-        {saved && <span className="small muted">Saved.</span>}
+        <span className="small muted" role="status">{saved ? 'Saved.' : ''}</span>
       </div>
-      {error && <p className="error-text">{error}</p>}
+      {error && (
+        <p className="error-text" role="alert">
+          {error}
+        </p>
+      )}
     </section>
   );
 }
