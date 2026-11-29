@@ -200,6 +200,11 @@ export type FeedbackRequest = z.infer<typeof FeedbackRequest>;
 export const Feedback = z.object({ rating: z.number().int().nullable(), comment: z.string(), at: z.string() });
 export type Feedback = z.infer<typeof Feedback>;
 
+/** Audit C9: a word the student corrected; the right word joins their voice profile if it was a mishearing. */
+export const CorrectionRequest = z.object({ heard: z.string().max(64).default(''), meant: z.string().min(1).max(64) });
+export const CorrectionLearned = z.object({ added: z.boolean() });
+export type CorrectionLearned = z.infer<typeof CorrectionLearned>;
+
 export const PhraseCheck = z.object({
   term: z.string(),
   /** What speech recognition heard, without any hints. */

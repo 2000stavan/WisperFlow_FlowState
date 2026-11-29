@@ -1014,6 +1014,11 @@ export class ExamController {
           return true;
         }
         if (outcome.kind === 'changed') {
+          // Audit C9: a misheard word the student fixed by voice joins their voice profile (the server decides).
+          if (audioHash && (action.action === 'replace' || action.action === 'spell')) {
+            const correction = action.action === 'replace' ? { heard: action.find, meant: action.replaceWith } : { heard: '', meant: action.letters };
+            void api.post('/api/candidate/voice/learn', correction).catch(() => undefined);
+          }
           await this.commit(outcome.state, {
             source: 'command',
             audioHash,

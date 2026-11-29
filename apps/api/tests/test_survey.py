@@ -91,3 +91,28 @@ async def test_feedback_only_after_submit_and_never_touches_the_signed_sheet(new
     async with student._transport.app.state.lekhak.sessions() as db:  # type: ignore[attr-defined]
         row = await db.get(ExamSessionRow, w.session_id)
         assert row.feedback_enc and b"fan was too loud" not in row.feedback_enc
+
+
+# ── C9: the voice profile learns from the student's corrections ──
+
+
+def test_only_a_mishearing_counts_as_a_correction():
+    from lekhak_api.routers.candidate import is_mishearing
+
+    assert is_mishearing("Agba", "Akbar")
+    assert is_mishearing("Plasy", "Plassey")
+    assert is_mishearing("", "Aurangzeb")  # spelled out
+    assert not is_mishearing("weak", "feeble")  # a change of wording
+    assert not is_mishearing("Akbar", "akbar")
+
+
+async def test_a_corrected_word_joins_the_voice_profile(new_client, sarvam: FakeSarvam):
+    teacher, student, w = await sitting(new_client)
+    learn = lambda **b: student.post("/api/candidate/voice/learn", json=b)  # noqa: E731
+    assert (await learn(heard="Agba", meant="Akbar")).json() == {"added": True}
+    assert (await learn(heard="Agba", meant="Akbar")).json() == {"added": False}  # already there
+    assert (await learn(heard="weak", meant="feeble")).json() == {"added": False}
+    assert (await learn(heard="", meant="Aurangzeb")).json() == {"added": True}
+    students = (await teacher.get("/api/teacher/students")).json()
+    keyterms = next(s for s in students if s["rollNumber"] == "12")["keyterms"]
+    assert "Akbar" in keyterms and "Aurangzeb" in keyterms and "feeble" not in keyterms

@@ -720,6 +720,19 @@ class VoiceSetup(Model):
     guardian_needed: bool = False
 
 
+class CorrectionRequest(Model):
+    """Audit C9: a word the student corrected. heard: what recognition wrote ("" when the word was spelled out);
+    meant: the student's word."""
+
+    heard: Annotated[str, StringConstraints(strip_whitespace=True, max_length=64)] = ""
+    meant: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
+
+
+class CorrectionLearned(Model):
+    #: The word joined the student's voice profile (recognition favours it from now on).
+    added: bool
+
+
 class PhraseCheck(Model):
     """One subject word said by the student before the exam (audit C6)."""
 

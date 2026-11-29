@@ -795,6 +795,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/candidate/voice/learn": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Voice Learn
+         * @description Audit C9, the part that fits a hackathon: the voice profile learns from the student's own corrections.
+         *     When recognition mishears a word and the student fixes it by voice (replace, or spelling it out), the right
+         *     word joins their voice profile, so recognition favours it in this exam and the next. It only steers what
+         *     recognition listens for: it never changes what was heard or what verifies. (Models trained on one student's
+         *     speech are future research.)
+         */
+        post: operations["voice_learn_api_candidate_voice_learn_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/candidate/voice/settings": {
         parameters: {
             query?: never;
@@ -1309,6 +1333,25 @@ export interface components {
             questionNumber: number;
             /** Questioncount */
             questionCount: number;
+        };
+        /** CorrectionLearned */
+        CorrectionLearned: {
+            /** Added */
+            added: boolean;
+        };
+        /**
+         * CorrectionRequest
+         * @description Audit C9: a word the student corrected. heard: what recognition wrote ("" when the word was spelled out);
+         *     meant: the student's word.
+         */
+        CorrectionRequest: {
+            /**
+             * Heard
+             * @default
+             */
+            heard: string;
+            /** Meant */
+            meant: string;
         };
         /** DeleteAction */
         DeleteAction: {
@@ -4371,6 +4414,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PhraseCheck"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    voice_learn_api_candidate_voice_learn_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorrectionLearned"];
                 };
             };
             /** @description Validation Error */
