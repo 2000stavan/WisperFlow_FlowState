@@ -50,3 +50,22 @@ test('subject words: up to 10, each once, names and longer terms first (C6)', as
   assert.equal(words[0]!.term, 'Aurangzeb');
   assert.equal(words.filter((w) => w.term.toLowerCase() === 'aurangzeb').length, 1);
 });
+
+test('the live view says what changed, for invigilators using a screen reader (C8)', async () => {
+  const { alertsFor, isOffline } = await import('../src/lib/live-alerts');
+  const base = {
+    sessionId: 's1', studentName: 'Aarti', rollNumber: '12', state: 'writing', voiceWarnings: 0, integrityEvents: 0, joins: 1,
+    verified: null, unsynced: 0, submittedBy: null, lastSeenAt: new Date(0).toISOString(),
+  } as unknown as Parameters<typeof alertsFor>[1];
+  assert.deepEqual(alertsFor(undefined, base), []);
+  assert.deepEqual(alertsFor(base, base), []);
+  assert.deepEqual(alertsFor(base, { ...base, voiceWarnings: 1, integrityEvents: 2 }), [
+    'Aarti (roll 12): voice warning. Listen to that sentence.',
+    'Aarti (roll 12) left the exam screen.',
+  ]);
+  assert.deepEqual(alertsFor(base, { ...base, state: 'submitted', submittedBy: 'server' }), ['Aarti (roll 12): time ran out, answers submitted.']);
+  assert.deepEqual(alertsFor(base, { ...base, unsynced: 3 }), ['Aarti (roll 12): changes are waiting to sync.']);
+  assert.equal(isOffline(base, 30_000), true);
+  assert.equal(isOffline(base, 10_000), false);
+  assert.equal(isOffline({ ...base, state: 'submitted' }, 30_000), false);
+});

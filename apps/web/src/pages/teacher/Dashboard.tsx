@@ -72,10 +72,10 @@ export function Dashboard() {
             <table className="table">
               <thead>
                 <tr>
-                  <th>Exam</th>
-                  <th>Status</th>
-                  <th>Code</th>
-                  <th>Submitted</th>
+                  <th scope="col">Exam</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Code</th>
+                  <th scope="col">Submitted</th>
                 </tr>
               </thead>
               <tbody>

@@ -135,12 +135,14 @@ export function Students() {
             <table className="table">
               <thead>
                 <tr>
-                  <th>Roll</th>
-                  <th>Name</th>
-                  <th>Language</th>
-                  <th>Needs</th>
-                  <th>Voice profile</th>
-                  <th />
+                  <th scope="col">Roll</th>
+                  <th scope="col">Name</th>
+                  <th scope="col">Language</th>
+                  <th scope="col">Needs</th>
+                  <th scope="col">Voice profile</th>
+                  <th scope="col">
+                    <span className="sr-only">Actions</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>

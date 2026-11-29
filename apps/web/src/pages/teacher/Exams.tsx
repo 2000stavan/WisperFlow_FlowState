@@ -34,11 +34,11 @@ export function Exams() {
             <table className="table">
               <thead>
                 <tr>
-                  <th>Exam</th>
-                  <th>Status</th>
-                  <th>Join code</th>
-                  <th>Time</th>
-                  <th>Submitted</th>
+                  <th scope="col">Exam</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Join code</th>
+                  <th scope="col">Time</th>
+                  <th scope="col">Submitted</th>
                 </tr>
               </thead>
               <tbody>
