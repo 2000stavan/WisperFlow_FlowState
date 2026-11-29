@@ -149,3 +149,30 @@ test('every spoken message exists in English, Hindi and Marathi (A3)', async () 
   }
   assert.equal(MESSAGES.deleteParagraphAsk(2).mr, 'हा परिच्छेद आणि त्यातील 2 वाक्ये काढायची? बटण दाबून होय किंवा नाही म्हणा.');
 });
+
+test('"how many words" counts the answer against the word guide (C1)', async () => {
+  const { wordCountText, wordGuide, questionIntro } = await import('../src/exam/model');
+  for (const said of ['how many words', 'How many words have I written?', 'word count', 'कितने शब्द हुए', 'किती शब्द झाले']) {
+    assert.equal(parseCommand(said)?.action, 'word_count', said);
+  }
+  const q = { ...PAPER.questions[0]!, words: 10 };
+  assert.equal(wordGuide({ ...PAPER.questions[0]!, text: 'Explain photosynthesis in about 150 words.' }), 150);
+  assert.equal(wordGuide({ ...PAPER.questions[0]!, text: 'प्रकाश संश्लेषण १०० शब्दों में समझाइए।' }), 100);
+  assert.equal(wordGuide(PAPER.questions[0]!), null);
+  assert.match(questionIntro(q), /About 10 words\.$/);
+  let state = appendText(createEditorState('s1', PAPER), 'Akbar ruled well. The empire was rich.', voice);
+  assert.equal(wordCountText(q, state.doc.answers[0]!), '7 words in this answer. Question 1 asks for about 10: about 3 to go.');
+  const outcome = applyEdit(state, parseCommand('how many words') as EditorAction, { ...PAPER, questions: [q, PAPER.questions[1]!] }, voice);
+  assert.ok(outcome.kind === 'say' && outcome.say.startsWith('7 words'));
+  state = appendText(state, 'It fell after Aurangzeb died in seventeen hundred and seven.', voice);
+  assert.match(wordCountText(q, state.doc.answers[0]!), /17 words.*7 over/);
+});
+
+test('"read all questions" reads the whole paper with its marks (C2)', () => {
+  for (const said of ['read all questions', 'Read all the questions.', 'read the paper', 'सारे प्रश्न पढ़ो', 'सगळे प्रश्न वाचा']) {
+    assert.equal(parseCommand(said)?.action, 'read_all_questions', said);
+  }
+  const outcome = applyEdit(createEditorState('s1', PAPER), parseCommand('read all questions') as EditorAction, PAPER, voice);
+  assert.ok(outcome.kind === 'say');
+  assert.match(outcome.say, /^2 questions, 3 marks in all\. Question 1\. Give two reasons.*प्रश्न 2\./);
+});

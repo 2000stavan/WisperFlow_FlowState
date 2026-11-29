@@ -140,7 +140,9 @@ async def _with_terms(state, questions: list[QuestionInput], subject: str, gener
                 terms = await state.ai.terms_for(q.text, subject, q.lang)
             except Exception:  # vocabulary is a nice-to-have; never fail the save over it
                 terms = []
-        return Question(id=f"q{i + 1}", number=i + 1, text=q.text, marks=q.marks, lang=q.lang, terms=terms)
+        return Question(
+            id=f"q{i + 1}", number=i + 1, text=q.text, marks=q.marks, lang=q.lang, terms=terms, words=q.words
+        )
 
     return list(await asyncio.gather(*(one(i, q) for i, q in enumerate(questions))))
 

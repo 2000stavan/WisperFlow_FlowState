@@ -25,7 +25,7 @@ export function PaperEditor() {
     if (!id) return;
     api
       .get<Paper>(`/api/teacher/papers/${id}`)
-      .then((p) => setDraft({ title: p.title, subject: p.subject, questions: p.questions.map(({ text, marks, lang, terms }) => ({ text, marks, lang, terms })) }))
+      .then((p) => setDraft({ title: p.title, subject: p.subject, questions: p.questions.map(({ text, marks, lang, terms, words }) => ({ text, marks, lang, terms, words })) }))
       .catch((err) => setError(errorMessage(err)));
   }, [id]);
 
@@ -73,7 +73,7 @@ export function PaperEditor() {
     try {
       const body = { ...draft, generateTerms: true };
       const saved = id ? await api.put<Paper>(`/api/teacher/papers/${id}`, body) : await api.post<Paper>('/api/teacher/papers', body);
-      setDraft({ title: saved.title, subject: saved.subject, questions: saved.questions.map(({ text, marks, lang, terms }) => ({ text, marks, lang, terms })) });
+      setDraft({ title: saved.title, subject: saved.subject, questions: saved.questions.map(({ text, marks, lang, terms, words }) => ({ text, marks, lang, terms, words })) });
       if (!id) navigate(`/teacher/papers/${saved.id}`, { replace: true });
       setBusy('Saved.');
       setTimeout(() => setBusy(null), 1500);
@@ -88,7 +88,7 @@ export function PaperEditor() {
     setBusy('Asking AI for subject vocabulary…');
     try {
       const saved = await api.post<Paper>(`/api/teacher/papers/${id}/terms`);
-      setDraft({ ...draft, questions: saved.questions.map(({ text, marks, lang, terms }) => ({ text, marks, lang, terms })) });
+      setDraft({ ...draft, questions: saved.questions.map(({ text, marks, lang, terms, words }) => ({ text, marks, lang, terms, words })) });
       setBusy(null);
     } catch (err) {
       setError(errorMessage(err));
@@ -177,6 +177,23 @@ export function PaperEditor() {
               <label className="field">
                 <span>Marks</span>
                 <input className="input" type="number" min={0} step={0.5} value={q.marks} onChange={(e) => setQuestion(index, { marks: Number(e.target.value) })} />
+              </label>
+              <label className="field">
+                <span>Words (about)</span>
+                <input
+                  className="input"
+                  type="number"
+                  min={1}
+                  max={5000}
+                  step={10}
+                  value={q.words ?? ''}
+                  placeholder="Optional"
+                  onChange={(e) => setQuestion(index, { words: e.target.value ? Math.round(Number(e.target.value)) : null })}
+                  aria-describedby={`words-hint-${index}`}
+                />
+                <span className="hint" id={`words-hint-${index}`}>
+                  Read out with the question; the student can ask how many words they have.
+                </span>
               </label>
               <label className="field">
                 <span>Language</span>

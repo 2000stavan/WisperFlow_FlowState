@@ -5,6 +5,7 @@ import { MarkingPanel } from '../../components/MarkingPanel';
 import { Qr } from '../../components/Qr';
 import { AnswerView } from '../../components/ui';
 import { verifyLink } from '../Verify';
+import { answerTime, minutesText } from '../../lib/answer-time';
 import { useLoad } from './Layout';
 
 const STATUS_TEXT: Record<SentenceVerdict['status'], string> = {
@@ -235,6 +236,8 @@ export function Review() {
         </section>
       )}
 
+      <TimePanel review={review} />
+
       <MarkingPanel review={review} onSaved={() => void reload()} />
 
       <section className="card stack no-print">
@@ -316,5 +319,57 @@ export function Review() {
         </article>
       )}
     </main>
+  );
+}
+
+/** Time and edits per question from the witness log (audit C3): was the extra time enough? */
+function TimePanel({ review }: { review: SessionReview }) {
+  const time = useMemo(
+    () =>
+      answerTime(
+        review.records.map((r) => ({ seq: r.entry.seq, op: r.entry.op, sentenceId: r.entry.sentenceId, receivedAt: r.receipt.receivedAt })),
+        review.paper.questions.map((q) => q.number),
+      ),
+    [review],
+  );
+  if (!time.startedAt || !time.lastAt) return null;
+  const { durationMinutes, extraTimeMinutes } = review.exam.rules;
+  const extended = review.timerLog.filter((e) => e.action === 'extend').reduce((n, e) => n + (e.minutes ?? 0), 0);
+  const allowed = durationMinutes + extraTimeMinutes + extended;
+  const used = Math.round(time.usedMs / 60_000);
+  return (
+    <section className="card stack-sm no-print" aria-labelledby="time-heading">
+      <h2 id="time-heading">Time per question</h2>
+      <p className="small">
+        Worked for about {used} of {allowed} minutes
+        {extraTimeMinutes + extended > 0 && ` (${durationMinutes} + ${extraTimeMinutes + extended} extra)`}
+        {used >= allowed - 2 ? ': used nearly all the time, so more extra time may be needed.' : '.'}
+      </p>
+      <table className="table">
+        <caption className="small muted">
+          From the server&rsquo;s timestamps on each change. Pauses longer than 3 minutes count as 3, so these are estimates.
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Question</th>
+            <th scope="col">Changes</th>
+            <th scope="col">Time spent</th>
+            <th scope="col">First and last change</th>
+          </tr>
+        </thead>
+        <tbody>
+          {time.questions.map((q) => (
+            <tr key={q.number}>
+              <th scope="row">{q.number}</th>
+              <td>{q.edits}</td>
+              <td>{minutesText(q.ms)}</td>
+              <td className="small">
+                {q.firstAt ? `${new Date(q.firstAt).toLocaleTimeString()} – ${new Date(q.lastAt!).toLocaleTimeString()}` : 'Not answered'}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
   );
 }

@@ -245,9 +245,55 @@ export function insertsInMiddle(state: EditorState): boolean {
 
 export function questionIntro(q: Question): string {
   const devanagari = q.lang === 'hi-IN' || q.lang === 'mr-IN';
+  const words = q.words ? (devanagari ? ` लगभग ${q.words} शब्द.` : ` About ${q.words} words.`) : '';
   return devanagari
-    ? `प्रश्न ${q.number}. ${q.text} ${q.marks} अंक.`
-    : `Question ${q.number}. ${q.text} ${q.marks} ${q.marks === 1 ? 'mark' : 'marks'}.`;
+    ? `प्रश्न ${q.number}. ${q.text} ${q.marks} अंक.${words}`
+    : `Question ${q.number}. ${q.text} ${q.marks} ${q.marks === 1 ? 'mark' : 'marks'}.${words}`;
+}
+
+/** Words written in an answer (text sentences; formulas and diagrams aren't counted). */
+export function wordsIn(answer: QuestionAnswer): number {
+  return answer.paragraphs
+    .flatMap((p) => p.sentences)
+    .filter((s) => s.kind === 'text')
+    .reduce((n, s) => n + s.text.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length, 0);
+}
+
+/**
+ * About how many words a question asks for (audit C1): the teacher's word guide, or a limit stated in the
+ * question ("in about 150 words", "not more than 200 words", "१५० शब्दों में", "150 शब्दांत"). null: none.
+ */
+export function wordGuide(q: Question): number | null {
+  if (q.words) return q.words;
+  const text = q.text.replace(/[०-९]/gu, (d) => String(d.charCodeAt(0) - 0x966));
+  const m = text.match(/(\d{2,4})\s*(?:(?:-|–|to)\s*\d{2,4}\s*)?(?:words?\b|शब्द)/iu);
+  return m ? Number(m[1]) : null;
+}
+
+/** "92 words in this answer. Question 3 asks for about 150: about 58 to go." */
+export function wordCountText(q: Question, answer: QuestionAnswer): string {
+  const n = wordsIn(answer);
+  const guide = wordGuide(q);
+  if (q.lang === 'mr-IN') {
+    const have = `या उत्तरात ${n} शब्द आहेत.`;
+    return guide ? `${have} प्रश्न ${q.number} साठी सुमारे ${guide} शब्द अपेक्षित आहेत${n < guide ? `: अजून सुमारे ${guide - n}.` : '.'}` : have;
+  }
+  if (q.lang === 'hi-IN') {
+    const have = `इस उत्तर में ${n} शब्द हैं।`;
+    return guide ? `${have} प्रश्न ${q.number} में लगभग ${guide} शब्द चाहिए${n < guide ? `: लगभग ${guide - n} और।` : '।'}` : have;
+  }
+  const have = `${n} ${n === 1 ? 'word' : 'words'} in this answer.`;
+  if (!guide) return have;
+  if (n < guide) return `${have} Question ${q.number} asks for about ${guide}: about ${guide - n} to go.`;
+  if (n > guide * 1.25) return `${have} Question ${q.number} asks for about ${guide}, so this is ${n - guide} over.`;
+  return `${have} Question ${q.number} asks for about ${guide}, so that's about right.`;
+}
+
+/** Every question with its marks (audit C2): what a sighted student gets by glancing over the paper. */
+export function allQuestionsText(paper: QuestionPaper): string {
+  const total = paper.questions.reduce((n, q) => n + q.marks, 0);
+  const head = `${paper.questions.length} ${paper.questions.length === 1 ? 'question' : 'questions'}, ${total} marks in all.`;
+  return [head, ...paper.questions.map(questionIntro), 'Say question and a number to go to one.'].join(' ');
 }
 
 export function answerText(answer: QuestionAnswer): string {
@@ -459,6 +505,12 @@ export function applyEdit(
 
     case 'read_question':
       return { kind: 'say', say: questionIntro(q), lang: q.lang };
+
+    case 'word_count':
+      return { kind: 'say', say: wordCountText(q, currentAnswer(state.doc)), lang: q.lang };
+
+    case 'read_all_questions':
+      return { kind: 'say', say: allQuestionsText(paper), lang: q.lang };
 
     case 'go_to_question':
     case 'next_question':

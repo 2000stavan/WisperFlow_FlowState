@@ -3185,6 +3185,7 @@
           "next_question": "#/components/schemas/SimpleAction",
           "previous_question": "#/components/schemas/SimpleAction",
           "read": "#/components/schemas/ReadAction",
+          "read_all_questions": "#/components/schemas/SimpleAction",
           "read_from_here": "#/components/schemas/SimpleAction",
           "read_question": "#/components/schemas/SimpleAction",
           "replace": "#/components/schemas/ReplaceAction",
@@ -3194,6 +3195,7 @@
           "time_left": "#/components/schemas/SimpleAction",
           "undo": "#/components/schemas/SimpleAction",
           "where_am_i": "#/components/schemas/SimpleAction",
+          "word_count": "#/components/schemas/SimpleAction",
           "write_formula": "#/components/schemas/FormulaAction"
          }
         }
@@ -4833,6 +4835,19 @@
       "type": "array",
       "maxItems": 50,
       "title": "Terms"
+     },
+     "words": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 5000.0,
+        "exclusiveMinimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Words"
      }
     },
     "type": "object",
@@ -4842,7 +4857,8 @@
      "text",
      "marks",
      "lang",
-     "terms"
+     "terms",
+     "words"
     ],
     "title": "Question"
    },
@@ -4939,6 +4955,19 @@
       "maxItems": 50,
       "title": "Terms",
       "default": []
+     },
+     "words": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 5000.0,
+        "exclusiveMinimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Words"
      }
     },
     "type": "object",
@@ -4988,6 +5017,19 @@
       "maxItems": 50,
       "title": "Terms",
       "default": []
+     },
+     "words": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 5000.0,
+        "exclusiveMinimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Words"
      }
     },
     "type": "object",
@@ -4995,7 +5037,8 @@
      "text",
      "marks",
      "lang",
-     "terms"
+     "terms",
+     "words"
     ],
     "title": "QuestionInput"
    },
@@ -6056,7 +6099,9 @@
        "confirm",
        "cancel",
        "read_from_here",
-       "insert_after_this"
+       "insert_after_this",
+       "word_count",
+       "read_all_questions"
       ],
       "title": "Action"
      }
