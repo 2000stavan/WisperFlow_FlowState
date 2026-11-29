@@ -456,3 +456,27 @@ export const QuestionMark = z.object({
   outOf: z.number(),
 });
 export type QuestionMark = z.infer<typeof QuestionMark>;
+
+// ── Offline exam box (audit B8) ──────────────────────────────
+
+export const BoxResult = z.object({
+  name: z.string(),
+  rollNumber: z.string(),
+  submittedAt: z.string(),
+  submittedBy: z.string().nullable().default(null),
+  verified: z.boolean().nullable().default(null),
+  payload: z.string(),
+  document: AnswerDocument,
+});
+export type BoxResult = z.infer<typeof BoxResult>;
+export const BoxImportSummary = z.object({
+  id: z.string(),
+  examTitle: z.string(),
+  keyId: z.string(),
+  importedAt: z.string(),
+  exportedAt: z.string(),
+  results: z.number().int(),
+});
+export type BoxImportSummary = z.infer<typeof BoxImportSummary>;
+export const BoxImportDetail = BoxImportSummary.extend({ paper: QuestionPaper, rows: z.array(BoxResult) });
+export type BoxImportDetail = z.infer<typeof BoxImportDetail>;

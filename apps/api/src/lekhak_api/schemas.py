@@ -925,6 +925,54 @@ class SealedSubmission(Model):
     payload: str
 
 
+class BoxResult(Model):
+    """One submitted answer in an exam-box bundle (audit B8)."""
+
+    name: str
+    roll_number: str
+    submitted_at: str
+    submitted_by: str | None = None
+    #: The exam box's own verification at submission (its witness log stays on the box).
+    verified: bool | None = None
+    #: The signed seal, as printed in the QR code.
+    payload: str
+    document: AnswerDocument
+
+
+class ExamBoxBundle(Model):
+    """Audit B8: a hall server's ("exam box") signed results, to carry to the school's server."""
+
+    format: Literal["lekhak-exam-box/1"]
+    exported_at: str
+    key_id: str
+    #: The exam box's Ed25519 public key, base64url.
+    public_key: str
+    exam_title: str
+    rules: "ExamRules"
+    paper: QuestionPaper
+    results: Annotated[list[BoxResult], Field(max_length=2000)]
+
+
+class BoxImportRequest(Model):
+    bundle: ExamBoxBundle
+    #: Read off the exam box's screen: the trust anchor for its signatures.
+    expected_key_id: Annotated[str, StringConstraints(strip_whitespace=True, min_length=4, max_length=64)]
+
+
+class BoxImportSummary(Model):
+    id: str
+    exam_title: str
+    key_id: str
+    imported_at: str
+    exported_at: str
+    results: int
+
+
+class BoxImportDetail(BoxImportSummary):
+    paper: QuestionPaper
+    rows: list[BoxResult]
+
+
 class SubmitResponse(Model):
     submitted_at: str | None
     sealed: SealedSubmission | None = None

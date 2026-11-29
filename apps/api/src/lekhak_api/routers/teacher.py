@@ -11,15 +11,20 @@ from sqlalchemy import select
 from sse_starlette.sse import EventSourceResponse
 
 from ..deps import MAX_IMPORT_BYTES, ApiError, State, StoreDep, TeacherDep, rate_limit, read_upload
-from ..models import DeletionRow, ExamRow, ExamSessionRow
+from ..models import BoxImportRow, DeletionRow, ExamRow, ExamSessionRow
 from ..schemas import (
     LANGUAGES,
     Announcement,
     AnnouncementInput,
     AudioInfo,
+    BoxImportDetail,
+    BoxImportRequest,
+    BoxImportSummary,
+    BoxResult,
     CandidateStatus,
     DeletionRecord,
     Exam,
+    ExamBoxBundle,
     ExamDetail,
     ExamInput,
     Feedback,
@@ -52,8 +57,8 @@ from ..schemas import (
     TimerEvent,
     VerifyRequest,
 )
-from ..security import decrypt, now_iso
-from ..services import student_data, witness
+from ..security import decrypt, new_id, now_iso
+from ..services import exambox, student_data, witness
 from ..services.ai import suggest_mark
 from ..services.braille import to_braille, to_brf
 from ..services.files import read_bytes
@@ -365,6 +370,101 @@ async def import_students(body: RosterImportRequest, teacher: TeacherDep, store:
             await store.save_student(teacher.id, student)
             created += 1
     return RosterImport(rows=rows, created=created)
+
+
+@router.get("/exams/{exam_id}/box-export")
+async def exam_box_export(exam_id: str, teacher: TeacherDep, store: StoreDep, state: State) -> Response:
+    """Audit B8: this server as the hall's exam box: every submitted answer with its signed seal, for the school."""
+    exam = await _owned_exam(store, teacher.id, exam_id)
+    results: list[BoxResult] = []
+    for session in await store.sessions_for_exam(exam.id):
+        student = await store.student(teacher.id, session.student_id)
+        document = document_of(state.vault.session(session), session)
+        if not student or not session.sealed or not session.submitted_at or not document:
+            continue
+        results.append(
+            BoxResult(
+                name=student.name,
+                roll_number=student.roll_number,
+                submitted_at=session.submitted_at,
+                submitted_by=session.submitted_by,
+                verified=(session.verify or {}).get("ok"),
+                payload=session.sealed["payload"],
+                document=document,
+            )
+        )
+    if not results:
+        raise ApiError(409, "No submitted answers to export yet.")
+    bundle = ExamBoxBundle(
+        format="lekhak-exam-box/1",
+        exported_at=now_iso(),
+        key_id=state.signer.key_id,
+        public_key=state.signer.public_key,
+        exam_title=exam.title,
+        rules=exam_rules(exam),
+        paper=exam_paper(exam),
+        results=results,
+    )
+    name = "".join(c if c.isalnum() else "-" for c in exam.title)[:60] or "exam"
+    return Response(
+        json.dumps(bundle.wire(), ensure_ascii=False),
+        media_type="application/json",
+        headers={"content-disposition": f'attachment; filename="{name}.lekhak-box.json"'},
+    )
+
+
+@router.post("/box-imports", status_code=201)
+async def exam_box_import(
+    body: BoxImportRequest, teacher: TeacherDep, store: StoreDep, state: State
+) -> BoxImportSummary:
+    """Audit B8: imports an exam box's bundle on the school's server after checking every seal."""
+    problems = exambox.check_bundle(body.bundle, body.expected_key_id)
+    if problems:
+        raise ApiError(400, " ".join(problems[:5]) + (f" (and {len(problems) - 5} more)" if len(problems) > 5 else ""))
+    row = BoxImportRow(
+        id=new_id(),
+        teacher_id=teacher.id,
+        key_id=body.bundle.key_id,
+        exam_title=body.bundle.exam_title,
+        imported_at=now_iso(),
+        exported_at=body.bundle.exported_at,
+        results=len(body.bundle.results),
+        bundle_enc=b"",
+    )
+    row.bundle_enc = state.vault.box_import(row).encrypt(json.dumps(body.bundle.wire()).encode("utf-8"))
+    store.db.add(row)
+    await store.commit()
+    return _box_summary(row)
+
+
+def _box_summary(row: BoxImportRow) -> BoxImportSummary:
+    return BoxImportSummary(
+        id=row.id,
+        exam_title=row.exam_title,
+        key_id=row.key_id,
+        imported_at=row.imported_at,
+        exported_at=row.exported_at,
+        results=row.results,
+    )
+
+
+@router.get("/box-imports")
+async def exam_box_imports(teacher: TeacherDep, store: StoreDep) -> list[BoxImportSummary]:
+    rows = (
+        await store.db.execute(
+            select(BoxImportRow).where(BoxImportRow.teacher_id == teacher.id).order_by(BoxImportRow.imported_at.desc())
+        )
+    ).scalars()
+    return [_box_summary(r) for r in rows]
+
+
+@router.get("/box-imports/{import_id}")
+async def exam_box_import_detail(import_id: str, teacher: TeacherDep, store: StoreDep, state: State) -> BoxImportDetail:
+    row = await store.db.get(BoxImportRow, _uuid(import_id, "import"))
+    if not row or row.teacher_id != teacher.id:
+        raise ApiError(404, "Import not found.")
+    bundle = ExamBoxBundle.model_validate(json.loads(state.vault.box_import(row).decrypt(row.bundle_enc)))
+    return BoxImportDetail(**_box_summary(row).model_dump(), paper=bundle.paper, rows=bundle.results)
 
 
 @router.get("/exams/{exam_id}/export")
