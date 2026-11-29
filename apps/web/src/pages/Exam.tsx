@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { LANGUAGE_NAMES, type Sentence, type UnsureWord } from '@lekhak/contracts';
+import { LANGUAGE_NAMES, allSentences, type Sentence, type UnsureWord } from '@lekhak/contracts';
 import { AnswerView, Brand, CommandIcon, Formula, MicIcon, SpeakerIcon, formatDuration } from '../components/ui';
 import { ExamController, type InputState } from '../exam/controller';
 import { currentQuestion } from '../exam/model';
 import { exercisesFor } from '../exam/practice';
 import { DisplayControls, useScreenReader } from '../lib/prefs';
+import { MicCheckScreen } from './MicCheck';
 import { VoiceSetupScreen } from './VoiceSetup';
 
 const COMMAND_KEYS = new Set(['Space', 'F13']);
@@ -46,6 +47,17 @@ function ExamView({ controller }: { controller: ExamController }) {
   const [typed, setTyped] = useState('');
   const [showTyping, setShowTyping] = useState(false);
   const [voiceSetupDone, setVoiceSetupDone] = useState(false);
+  /** The microphone check (audit C4) runs once per exam on this device; a voiceprint recording also proves the mic. */
+  const sessionId = state.session?.sessionId;
+  const [micChecked, setMicChecked] = useState(false);
+  const micDone = useCallback(() => {
+    setMicChecked(true);
+    try {
+      if (sessionId) sessionStorage.setItem(`lekhak.mic.${sessionId}`, '1');
+    } catch {
+      // private window: the check may run again after a reload, which is harmless
+    }
+  }, [sessionId]);
   const typer = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -102,6 +114,21 @@ function ExamView({ controller }: { controller: ExamController }) {
   if (needsVoiceSetup) {
     return <VoiceSetupScreen setup={voice} onChange={(v) => controller.setVoice(v)} onFinish={() => setVoiceSetupDone(true)} />;
   }
+  const micCheckedBefore = (() => {
+    try {
+      return sessionStorage.getItem(`lekhak.mic.${session.sessionId}`) === '1';
+    } catch {
+      return false;
+    }
+  })();
+  const needsMicCheck =
+    !micChecked &&
+    !micCheckedBefore &&
+    !voice.enrolled &&
+    state.phase === 'ready' &&
+    state.input === 'off' &&
+    allSentences(editor.doc).length === 0;
+  if (needsMicCheck) return <MicCheckScreen onFinish={micDone} allowKeyboard={session.exam.rules.allowKeyboard} />;
 
   const rules = session.exam.rules;
   // Lekhak's own voice says every message; with "my screen reader" chosen, the status line is announced instead,

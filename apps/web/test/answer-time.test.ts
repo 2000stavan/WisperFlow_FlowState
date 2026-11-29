@@ -25,3 +25,13 @@ test('time and edits per question come from the server timestamps, with long pau
   assert.equal(minutesText(20_000), 'under 1 min');
   assert.equal(minutesText(150_000), '3 min');
 });
+
+test('the microphone check says what is wrong in words the student can act on (C4)', async () => {
+  const { micProblem, peakDb } = await import('../src/lib/audio/mic');
+  assert.match(micProblem(null, false), /https/);
+  assert.match(micProblem(new DOMException('no', 'NotAllowedError'), true), /blocked the microphone/);
+  assert.match(micProblem(new DOMException('no', 'NotFoundError'), true), /No microphone was found/);
+  assert.match(micProblem(new DOMException('busy', 'NotReadableError'), true), /Another program/);
+  assert.equal(peakDb(new Float32Array(100)), -Infinity);
+  assert.ok(Math.abs(peakDb(Float32Array.from([0.1, -0.5, 0.2])) - 20 * Math.log10(0.5)) < 1e-9);
+});
