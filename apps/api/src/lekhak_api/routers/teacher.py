@@ -142,7 +142,14 @@ async def _with_terms(state, questions: list[QuestionInput], subject: str, gener
             except Exception:  # vocabulary is a nice-to-have; never fail the save over it
                 terms = []
         return Question(
-            id=f"q{i + 1}", number=i + 1, text=q.text, marks=q.marks, lang=q.lang, terms=terms, words=q.words
+            id=f"q{i + 1}",
+            number=i + 1,
+            text=q.text,
+            marks=q.marks,
+            lang=q.lang,
+            terms=terms,
+            words=q.words,
+            options=q.options,
         )
 
     return list(await asyncio.gather(*(one(i, q) for i, q in enumerate(questions))))
@@ -564,6 +571,7 @@ async def review_session(session_id: str, teacher: TeacherDep, store: StoreDep, 
             key=state.vault.session(session),
             allow_keyboard=exam_rules(exam).allow_keyboard,
             policy=Policy.of(state.settings),
+            options=witness.paper_options(exam_paper(exam)),
         )
         if document
         else None

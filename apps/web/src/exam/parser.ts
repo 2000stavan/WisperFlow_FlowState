@@ -60,7 +60,33 @@ const DELETE_MR = '(?:काढा|पुसा|काढून\\s+टाका|
 
 const BOX_HI = '(?:बॉक्स|डिब्बा)';
 
+/** "b", "bee", "बी", "2", "two", "दो" → "B" (survey S1). */
+const OPTION_WORDS: Record<string, string> = {
+  a: 'A', ay: 'A', ए: 'A', b: 'B', bee: 'B', be: 'B', बी: 'B', c: 'C', see: 'C', sea: 'C', सी: 'C', d: 'D', dee: 'D', डी: 'D',
+  e: 'E', ई: 'E', f: 'F', एफ: 'F', g: 'G', जी: 'G', h: 'H', एच: 'H',
+};
+function optionLetter(word: string): string | null {
+  const w = word.toLowerCase();
+  if (OPTION_WORDS[w]) return OPTION_WORDS[w]!;
+  const n = toNumber(w);
+  return n && n <= 8 ? String.fromCharCode(64 + n) : null;
+}
+const choose = (word: string | undefined) => {
+  const letter = word ? optionLetter(word) : null;
+  return letter ? act({ action: 'choose', option: letter }) : null;
+};
+
+const OPT = String.raw`([a-h]|ay|bee|be|see|sea|dee|[1-8]|one|two|three|four|five|six|seven|eight|first|second|third|fourth|ए|बी|सी|डी|ई|एफ|जी|एच|एक|दो|तीन|चार|दोन|पाच|पांच|[१-८])`;
+
 const RULES: Rule[] = [
+  // Multiple choice (survey S1): before the other rules, so "option two" isn't read as something else
+  [new RegExp(String.raw`^(?:(?:my\s+)?answer(?:\s+is)?|option|choose|choice|select|pick|tick)\s+(?:option\s+|letter\s+)?${OPT}$`, 'iu'), (m) => choose(m[1])],
+  [new RegExp(String.raw`^change\s+(?:my\s+)?(?:answer\s+|choice\s+)?to\s+(?:option\s+)?${OPT}$`, 'iu'), (m) => choose(m[1])],
+  [new RegExp(String.raw`^(?:उत्तर|विकल्प|ऑप्शन|पर्याय)\s+${OPT}(?:\s+(?:है|चुनो|आहे|निवडा))?$`, 'u'), (m) => choose(m[1])],
+  [/^(?:which|what)\s+questions?\s+(?:are\s+|is\s+|have\s+i\s+)?(?:still\s+)?(?:unanswered|left|not\s+answered|empty)(?:\s+yet)?$|^unanswered(?:\s+questions)?$/iu, () =>
+    act({ action: 'unanswered' })],
+  [/^(?:कौन\s+से|कौनसे)\s+(?:प्रश्न|सवाल)\s+(?:बाकी|छूटे|खाली)(?:\s+हैं)?$/u, () => act({ action: 'unanswered' })],
+  [/^कोणते\s+प्रश्न\s+(?:बाकी|राहिले|रिकामे)(?:\s+आहेत)?$/u, () => act({ action: 'unanswered' })],
   // Diagrams (Phase 9): before the delete rules, so "remove box Sun" is a diagram command
   [/^(?:add|draw|make|put)\s+(?:a\s+)?box\s+(?:called\s+|named\s+|for\s+|saying\s+)?(.+)$/iu, (m) => act({ action: 'diagram', op: 'add_box', label: m[1]! })],
   [/^(?:add\s+|draw\s+)?(?:an\s+)?arrow\s+(?:from\s+(.+?)\s+)?to\s+(.+?)(?:\s+(?:labelled|labeled|saying|marked|called)\s+(.+))?$/iu, (m) =>
@@ -266,7 +292,7 @@ export function parseCommand(text: string): EditAction | null {
 export const HELP_TEXT =
   'Hold the command key and say: delete that, replace a word with another, spell it, new paragraph, undo, ' +
   'read my answer, skim, read the question, read all questions, how many words, repeat that, next question, question two, check words, read flagged words, ' +
-  'rewrite sentence two, formula followed by the maths, ' +
+  'rewrite sentence two, answer B on a multiple-choice question, which questions are unanswered, formula followed by the maths, ' +
   'how much time is left, where am I, or submit. To move around: go to sentence two, go to paragraph one, ' +
   'next sentence, previous sentence, go to the start or end, read from here, insert after this, ' +
   'move this sentence up or down, delete sentence three. Say speak faster, slower, change voice, or be brief.';

@@ -1077,7 +1077,7 @@ export class ExamController {
               textHash: await hashText(change.sentence.text),
               audioHash: meta.audioHash,
               source: meta.source,
-              detail: change.sentence.kind === 'formula' || change.sentence.kind === 'diagram' ? change.sentence.kind : null,
+              detail: change.sentence.kind === 'formula' || change.sentence.kind === 'diagram' || change.sentence.kind === 'choice' ? change.sentence.kind : null,
               layoutHash,
               // The server's record of the words behind this change (absent when typed).
               ...(meta.transcriptId ? { transcriptId: meta.transcriptId } : {}),

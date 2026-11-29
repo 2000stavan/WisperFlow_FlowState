@@ -95,6 +95,13 @@ class DeleteAction(_Action):
     target: Annotated[SentenceRef | ParagraphRef, Field(discriminator="kind")]
 
 
+class ChooseAction(_Action):
+    """Survey S1: "answer B" on a multiple-choice question."""
+
+    action: Literal["choose"]
+    option: Annotated[str, StringConstraints(pattern=r"^[A-H]$")]
+
+
 class RewriteAction(_Action):
     """Survey S3: the next dictation replaces this sentence (a delete plus an insert from the new transcript)."""
 
@@ -132,7 +139,7 @@ class SimpleAction(_Action):
     action: Literal[
         "new_paragraph", "undo", "read_question", "next_question", "previous_question", "where_am_i",
         "time_left", "check_unsure", "help", "submit", "confirm", "cancel", "read_from_here", "insert_after_this",
-        "word_count", "read_all_questions", "read_flagged", "skim",
+        "word_count", "read_all_questions", "read_flagged", "skim", "unanswered",
     ]  # fmt: skip
 
 
@@ -184,6 +191,7 @@ class DiagramAction(_Action):
 EditAction = Annotated[
     DeleteAction
     | RewriteAction
+    | ChooseAction
     | ReplaceAction
     | SpellAction
     | FormulaAction
@@ -206,7 +214,8 @@ class Sentence(Model):
     id: str
     text: str
     #: "diagram": Mermaid flowchart source built by voice (TASKS 9.2).
-    kind: Literal["text", "formula", "diagram"] = "text"
+    #: "choice" (survey S1): the letter of the chosen option of a multiple-choice question.
+    kind: Literal["text", "formula", "diagram", "choice"] = "text"
     source: Literal["voice", "keyboard"]
     audio_id: str | None
 
@@ -242,6 +251,14 @@ class Question(Model):
     terms: Annotated[list[Annotated[str, StringConstraints(max_length=64)]], Field(max_length=50)]
     #: About how many words the answer should be (audit C1); None: not stated.
     words: Annotated[int, Field(gt=0, le=5000)] | None = None
+    #: Multiple choice (survey S1): the options, read out as A, B, C…; None for a written answer.
+    options: (
+        Annotated[
+            list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]],
+            Field(min_length=2, max_length=8),
+        ]
+        | None
+    ) = None
 
 
 class QuestionPaper(Model):
@@ -439,6 +456,14 @@ class QuestionInput(Model):
     lang: Language
     terms: Annotated[list[Term], Field(max_length=50)] = []
     words: Annotated[int, Field(gt=0, le=5000)] | None = None
+    #: Multiple choice (survey S1): the options, read out as A, B, C…; None for a written answer.
+    options: (
+        Annotated[
+            list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]],
+            Field(min_length=2, max_length=8),
+        ]
+        | None
+    ) = None
 
 
 class PaperDraft(Model):

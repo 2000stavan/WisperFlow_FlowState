@@ -360,6 +360,7 @@ async def test_scanned_paper_import_runs_in_the_background(new_client, sarvam: F
             "lang": "en-IN",
             "terms": [],
             "words": None,
+            "options": None,
         }
 
 
