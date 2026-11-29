@@ -14,7 +14,7 @@ type Step = 'checking-server' | 'ready' | 'listening' | 'heard' | 'quiet' | 'fai
  * Microphone check before the exam (audit C4), for students who don't record a voiceprint: say your name
  * for a few seconds, with a level meter, then a clear answer. Skipped when speech recognition is off.
  */
-export function MicCheckScreen({ onFinish, allowKeyboard }: { onFinish: () => void; allowKeyboard: boolean }) {
+export function MicCheckScreen({ onFinish, allowKeyboard }: { onFinish: (speechOn: boolean) => void; allowKeyboard: boolean }) {
   const [step, setStep] = useState<Step>('checking-server');
   const [level, setLevel] = useState(0);
   const [problem, setProblem] = useState<string | null>(null);
@@ -27,7 +27,7 @@ export function MicCheckScreen({ onFinish, allowKeyboard }: { onFinish: () => vo
       .then((h) => {
         if (gone) return;
         if (h.sarvam) setStep('ready');
-        else onFinish(); // no speech recognition in this exam: nothing to check
+        else onFinish(false); // no speech recognition in this exam: nothing to check
       })
       .catch(() => !gone && setStep('ready'));
     return () => {
@@ -120,7 +120,7 @@ export function MicCheckScreen({ onFinish, allowKeyboard }: { onFinish: () => vo
           )}
           <div className="row">
             {step === 'heard' ? (
-              <button ref={primary} className="btn btn-primary btn-lg" onClick={onFinish}>
+              <button ref={primary} className="btn btn-primary btn-lg" onClick={() => onFinish(true)}>
                 Go to the exam
               </button>
             ) : (
@@ -129,7 +129,7 @@ export function MicCheckScreen({ onFinish, allowKeyboard }: { onFinish: () => vo
               </button>
             )}
             {step !== 'heard' && (
-              <button className="btn btn-lg" disabled={step === 'listening'} onClick={onFinish}>
+              <button className="btn btn-lg" disabled={step === 'listening'} onClick={() => onFinish(step !== 'failed')}>
                 {step === 'failed' && allowKeyboard ? 'Type instead' : 'Continue anyway'}
               </button>
             )}

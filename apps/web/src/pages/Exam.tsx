@@ -7,6 +7,7 @@ import { currentQuestion } from '../exam/model';
 import { exercisesFor } from '../exam/practice';
 import { DisplayControls, useScreenReader } from '../lib/prefs';
 import { MicCheckScreen } from './MicCheck';
+import { SubjectWordsScreen } from './SubjectWords';
 import { VoiceSetupScreen } from './VoiceSetup';
 
 const COMMAND_KEYS = new Set(['Space', 'F13']);
@@ -50,12 +51,24 @@ function ExamView({ controller }: { controller: ExamController }) {
   /** The microphone check (audit C4) runs once per exam on this device; a voiceprint recording also proves the mic. */
   const sessionId = state.session?.sessionId;
   const [micChecked, setMicChecked] = useState(false);
-  const micDone = useCallback(() => {
+  const [speechOn, setSpeechOn] = useState(false);
+  const micDone = useCallback((speech: boolean) => {
     setMicChecked(true);
+    setSpeechOn(speech);
     try {
       if (sessionId) sessionStorage.setItem(`lekhak.mic.${sessionId}`, '1');
     } catch {
       // private window: the check may run again after a reload, which is harmless
+    }
+  }, [sessionId]);
+  /** Subject words (audit C6): offered once per exam on this device, after the microphone check. */
+  const [wordsPractised, setWordsPractised] = useState(false);
+  const wordsDone = useCallback(() => {
+    setWordsPractised(true);
+    try {
+      if (sessionId) sessionStorage.setItem(`lekhak.words.${sessionId}`, '1');
+    } catch {
+      // private window: offered again after a reload, which is harmless
     }
   }, [sessionId]);
   const typer = useRef<HTMLInputElement>(null);
@@ -129,6 +142,18 @@ function ExamView({ controller }: { controller: ExamController }) {
     state.input === 'off' &&
     allSentences(editor.doc).length === 0;
   if (needsMicCheck) return <MicCheckScreen onFinish={micDone} allowKeyboard={session.exam.rules.allowKeyboard} />;
+  const wordsBefore = (() => {
+    try {
+      return sessionStorage.getItem(`lekhak.words.${session.sessionId}`) === '1';
+    } catch {
+      return false;
+    }
+  })();
+  // Only after a microphone check that ran here (it found speech recognition on), or a fresh voiceprint.
+  const needsWords =
+    !wordsPractised && !wordsBefore && (speechOn || (voiceSetupDone && voice.enrolled)) && !session.exam.rules.practice &&
+    state.phase === 'ready' && state.input === 'off' && allSentences(editor.doc).length === 0;
+  if (needsWords) return <SubjectWordsScreen paper={session.paper} onFinish={wordsDone} />;
 
   const rules = session.exam.rules;
   // Lekhak's own voice says every message; with "my screen reader" chosen, the status line is announced instead,

@@ -684,6 +684,18 @@ class VoiceSetup(Model):
     guardian_needed: bool = False
 
 
+class PhraseCheck(Model):
+    """One subject word said by the student before the exam (audit C6)."""
+
+    term: str
+    #: What speech recognition heard, without any hints.
+    heard: str
+    #: Recognition got the word right on its own.
+    matched: bool
+    #: It didn't, so the word was added to the student's voice profile (recognition favours it from now on).
+    added: bool
+
+
 class VoiceConsentRequest(Model):
     accepted: bool
     version: Annotated[str, StringConstraints(max_length=32)]

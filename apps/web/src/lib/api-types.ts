@@ -773,6 +773,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/candidate/voice/phrase": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Voice Phrase
+         * @description Before answering (audit C6): the student says one subject word from this paper, and recognition hears it
+         *     with no hints. If it gets the word wrong, the word joins the student's voice profile, so recognition favours
+         *     it in this exam and the next. The clip isn't kept and makes no transcript: it can't be used as an answer.
+         */
+        post: operations["voice_phrase_api_candidate_voice_phrase_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/candidate/voice/settings": {
         parameters: {
             query?: never;
@@ -1835,6 +1857,20 @@ export interface components {
             kind: "paragraph";
             /** Ref */
             ref: string;
+        };
+        /**
+         * PhraseCheck
+         * @description One subject word said by the student before the exam (audit C6).
+         */
+        PhraseCheck: {
+            /** Term */
+            term: string;
+            /** Heard */
+            heard: string;
+            /** Matched */
+            matched: boolean;
+            /** Added */
+            added: boolean;
         };
         /** PublicKey */
         PublicKey: {
@@ -4210,6 +4246,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VoiceSetup"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    voice_phrase_api_candidate_voice_phrase_post: {
+        parameters: {
+            query: {
+                term: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhraseCheck"];
                 };
             };
             /** @description Validation Error */
