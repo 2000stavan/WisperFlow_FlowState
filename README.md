@@ -3,6 +3,11 @@
 Students who can't use a pen write their own exam answers by voice, without a human scribe, and every word is provably theirs.
 Teachers run the whole exam: class roster, question papers (typed or scanned), exams with join codes, a live invigilator view, and a verification page with the student's own voice behind every sentence.
 
+**Try it live: [lekhak-scribe.duckdns.org](https://lekhak-scribe.duckdns.org)**
+- Teachers: [/teacher](https://lekhak-scribe.duckdns.org/teacher) (sign up, add a class, open an exam)
+- Students: [/join](https://lekhak-scribe.duckdns.org/join) with the exam code, or [/lesson](https://lekhak-scribe.duckdns.org/lesson) with a lesson code
+- Use Chrome or Edge and allow the microphone.
+
 ![A student's exam page: the question, the answer with each sentence saved to the server, and the voice controls](docs/images/student-exam.png)
 
 ## Features
@@ -29,7 +34,7 @@ npm run dev          # FastAPI on :8787 + web app on :5173
 
 Open http://localhost:5173. API docs: http://localhost:8787/api/docs.
 
-**Online with HTTPS** (the live link): one script on a fresh Ubuntu server, no domain needed. See [docs/deploy-live.md](docs/deploy-live.md).
+**Online with HTTPS** (the live link): one script on a fresh Ubuntu server, no domain needed. See [docs/deploy-live.md](docs/deploy-live.md). The live link above runs this way on an Oracle Cloud free-tier server.
 
 From a fresh clone: `npm run setup` installs several GB of voice-model libraries, and the first start downloads about 1 GB of model weights. For a quick start without them, run `npm ci` and `uv --directory apps/api sync --no-group ml`, and put `ML_MODELS=` in `apps/api/.env`. (`npm run dev` uses `uv run`, which installs the libraries anyway; the empty `ML_MODELS` stops the weight download.)
 
