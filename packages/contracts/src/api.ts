@@ -530,3 +530,14 @@ export type LessonAnswer = z.infer<typeof LessonAnswer>;
 /** A question a student asked about a lesson, kept for the teacher without any name. */
 export const LessonQuestion = z.object({ question: z.string(), section: z.number().int(), covered: z.boolean(), createdAt: z.string() });
 export type LessonQuestion = z.infer<typeof LessonQuestion>;
+
+/** "Quiz me" in lesson mode: short questions, each from one lesson sentence (checked by the server). */
+export const QuizQuestion = z.object({ question: z.string(), answer: z.string(), quote: z.string(), section: z.number().int() });
+export type QuizQuestion = z.infer<typeof QuizQuestion>;
+export const LessonQuiz = z.object({ questions: z.array(QuizQuestion) });
+export type LessonQuiz = z.infer<typeof LessonQuiz>;
+export const QuizVerdict = z.object({ verdict: z.enum(['right', 'partly', 'wrong']), feedback: z.string() });
+export type QuizVerdict = z.infer<typeof QuizVerdict>;
+/** How a class did on one section's quiz questions; no names. */
+export const LessonQuizStat = z.object({ section: z.number().int(), answered: z.number().int(), right: z.number().int(), partly: z.number().int() });
+export type LessonQuizStat = z.infer<typeof LessonQuizStat>;

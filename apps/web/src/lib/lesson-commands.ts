@@ -8,6 +8,7 @@ import { normalizeCommand, toNumber } from '../exam/parser';
 export type LessonCommand =
   | { kind: 'next' | 'previous' | 'repeat' | 'pause' | 'play' | 'faster' | 'slower' | 'start' | 'list' | 'where' | 'help' }
   | { kind: 'section'; number: number }
+  | { kind: 'quiz'; whole: boolean }
   | { kind: 'ask'; question: string };
 
 const RULES: Array<[RegExp, LessonCommand['kind']]> = [
@@ -26,14 +27,42 @@ const RULES: Array<[RegExp, LessonCommand['kind']]> = [
 
 const SECTION = /^(?:go\s+to\s+)?(?:section|part|भाग)\s+(\S+)(?:\s+(?:पर\s+जाओ|वर\s+जा))?$/iu;
 
+/** "Quiz me": on the section the student is on, or with "whole lesson", on all of it. */
+const QUIZ =
+  /^(?:quiz\s+me|test\s+me|quiz|quiz\s+me\s+on\s+this(?:\s+section)?|ask\s+me\s+(?:some\s+)?questions|मुझसे\s+सवाल\s+पूछो|मुझसे\s+प्रश्न\s+पूछो|मेरा\s+टेस्ट\s+लो|मेरी\s+परीक्षा\s+लो|क्विज़|क्विज|मला\s+प्रश्न\s+विचारा|माझी\s+परीक्षा\s+घ्या|माझी\s+चाचणी\s+घ्या)$/iu;
+const QUIZ_WHOLE =
+  /^(?:(?:quiz|test)\s+me\s+on\s+(?:the\s+)?(?:whole|full|entire)\s+lesson|(?:quiz|test)\s+me\s+on\s+everything|पूरे\s+पाठ\s+(?:से|पर)\s+(?:सवाल|प्रश्न)\s+पूछो|पूरे\s+पाठ\s+का\s+टेस्ट\s+लो|पूर्ण\s+धड्यावर\s+प्रश्न\s+विचारा|पूर्ण\s+धड्याची\s+(?:परीक्षा|चाचणी)\s+घ्या)$/iu;
+
 export function parseLessonCommand(text: string): LessonCommand | null {
   const said = normalizeCommand(text);
   if (!said) return null;
   for (const [pattern, kind] of RULES) if (pattern.test(said)) return { kind } as LessonCommand;
+  if (QUIZ_WHOLE.test(said)) return { kind: 'quiz', whole: true };
+  if (QUIZ.test(said)) return { kind: 'quiz', whole: false };
   const m = said.match(SECTION);
   const n = m ? toNumber(m[1]!) : null;
   if (n) return { kind: 'section', number: n };
   return { kind: 'ask', question: text.trim() };
+}
+
+/**
+ * During a quiz, what the student says is an answer, except for a few words that move the quiz: skip (or next),
+ * repeat, stop the quiz, help. Everything else, "I don't know" included, is the answer.
+ */
+export type QuizReply = { kind: 'skip' | 'repeat' | 'stop' | 'help' } | { kind: 'answer'; said: string };
+
+const QUIZ_RULES: Array<[RegExp, 'skip' | 'repeat' | 'stop' | 'help']> = [
+  [/^(?:skip|pass|next|next\s+question|skip\s+(?:this|the|this\s+question|the\s+question)|अगला|अगला\s+(?:सवाल|प्रश्न)|छोड़ो|छोड़ दो|पुढचा|पुढचा\s+प्रश्न|सोडा)$/iu, 'skip'],
+  [/^(?:repeat|again|repeat\s+(?:the|that|this)(?:\s+question)?|say\s+(?:that|it)\s+again|फिर\s+से|दोबारा|सवाल\s+फिर\s+से|पुन्हा|प्रश्न\s+पुन्हा(?:\s+सांगा)?)$/iu, 'repeat'],
+  [/^(?:stop|stop\s+(?:the\s+)?quiz|end\s+(?:the\s+)?quiz|quit|finish|रुको|बंद\s+करो|क्विज़?\s+बंद\s+करो|थांबा|बंद\s+करा)$/iu, 'stop'],
+  [/^(?:help|what\s+can\s+i\s+say|मदद|मदत)$/iu, 'help'],
+];
+
+export function parseQuizReply(text: string): QuizReply | null {
+  const said = normalizeCommand(text);
+  if (!said) return null;
+  for (const [pattern, kind] of QUIZ_RULES) if (pattern.test(said)) return { kind };
+  return { kind: 'answer', said: text.trim() };
 }
 
 /** The language Lekhak's own words are said in: Hindi and Marathi lessons get Hindi and Marathi; others English. */
@@ -70,6 +99,30 @@ const WORDS = {
     mr: 'हा शेवटचा भाग होता. सुरुवातीपासून म्हणा, किंवा प्रश्न विचारा.',
   }),
   first: () => ({ en: 'This is the first section.', hi: 'यह पहला भाग है।', mr: 'हा पहिला भाग आहे.' }),
+  quizMaking: () => ({ en: 'Making quiz questions…', hi: 'सवाल बना रहा हूँ…', mr: 'प्रश्न तयार करत आहे…' }),
+  quizStart: (n: number, section: number | null) => ({
+    en: `Quiz on ${section === null ? 'the whole lesson' : `section ${section}`}: ${n} ${n === 1 ? 'question' : 'questions'}. Hold the key and say your answer. Say "skip", "repeat" or "stop the quiz" at any time.`,
+    hi: `${section === null ? 'पूरे पाठ' : `भाग ${section}`} पर ${n} सवाल। बटन दबाकर अपना उत्तर बोलिए। कभी भी अगला, फिर से, या बंद करो कह सकते हैं।`,
+    mr: `${section === null ? 'पूर्ण धड्यावर' : `भाग ${section} वर`} ${n} प्रश्न. बटण दाबून तुमचे उत्तर सांगा. कधीही पुढचा, पुन्हा, किंवा थांबा म्हणू शकता.`,
+  }),
+  quizQuestion: (i: number, n: number) => ({ en: `Question ${i} of ${n}.`, hi: `सवाल ${i}, ${n} में से।`, mr: `प्रश्न ${i}, ${n} पैकी.` }),
+  right: () => ({ en: 'Right!', hi: 'सही!', mr: 'बरोबर!' }),
+  partly: () => ({ en: 'Partly right.', hi: 'आंशिक रूप से सही।', mr: 'अंशतः बरोबर.' }),
+  wrong: () => ({ en: 'Not quite.', hi: 'सही नहीं।', mr: 'बरोबर नाही.' }),
+  skipped: () => ({ en: 'Skipped.', hi: 'छोड़ दिया।', mr: 'सोडला.' }),
+  lessonSays: () => ({ en: 'The lesson says:', hi: 'पाठ में लिखा है:', mr: 'धड्यात लिहिले आहे:' }),
+  checking: () => ({ en: 'Checking your answer…', hi: 'उत्तर जाँच रहा हूँ…', mr: 'उत्तर तपासत आहे…' }),
+  score: (right: number, n: number) => ({
+    en: `Quiz done. You got ${right} of ${n} right. Say "quiz me" to try again, or "continue" to go on listening.`,
+    hi: `क्विज़ पूरा हुआ। ${n} में से ${right} सही। फिर से कोशिश के लिए मुझसे सवाल पूछो कहिए, या सुनने के लिए पढ़ो।`,
+    mr: `प्रश्नमंजुषा पूर्ण. ${n} पैकी ${right} बरोबर. पुन्हा प्रयत्नासाठी मला प्रश्न विचारा म्हणा, किंवा ऐकण्यासाठी वाचा.`,
+  }),
+  quizStopped: () => ({ en: 'Quiz stopped.', hi: 'क्विज़ बंद।', mr: 'प्रश्नमंजुषा थांबवली.' }),
+  quizHelp: () => ({
+    en: 'Hold the key and say your answer. Or say: skip, repeat the question, or stop the quiz.',
+    hi: 'बटन दबाकर उत्तर बोलिए। या कहिए: अगला, फिर से, या बंद करो।',
+    mr: 'बटण दाबून उत्तर सांगा. किंवा म्हणा: पुढचा, पुन्हा, किंवा थांबा.',
+  }),
 } satisfies Record<string, (...args: never[]) => Record<LessonLang, string>>;
 
 /** One of Lekhak's own phrases in the lesson's language. */
@@ -113,7 +166,8 @@ export function speechChunks(text: string, max = 1200): string[] {
 
 export const LESSON_HELP =
   'Hold the space bar, or the hold button, and say: next, previous, repeat, pause, continue, faster, slower, section two, ' +
-  'list the sections, where am I, or start again. Or ask any question about the lesson, like: what does this word mean?';
+  'list the sections, where am I, or start again. Say "quiz me" for a few questions on this section, or "quiz me on the whole lesson". ' +
+  'Or ask any question about the lesson, like: what does this word mean?';
 
 /** A warning when the text's script doesn't fit the language chosen (seen: English text saved as Hindi, so no
  *  student could get a translation into Hindi). Only English uses the Latin alphabet among our languages. */

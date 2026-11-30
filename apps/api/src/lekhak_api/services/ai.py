@@ -3,6 +3,8 @@
 The AI may interpret what the student said, but it can never add words they didn't say.
 """
 
+import asyncio
+import random
 import re
 import unicodedata
 from typing import TYPE_CHECKING, Literal
@@ -20,6 +22,8 @@ from ..schemas import (
     LessonSection,
     PaperDraft,
     QuestionInput,
+    QuizQuestion,
+    QuizVerdict,
     SentenceText,
     UnsureWord,
 )
@@ -249,6 +253,16 @@ class _Cleanup(BaseModel):
 class _LessonReply(BaseModel):
     quote: str
     answer: str
+
+
+class _QuizItem(BaseModel):
+    question: str
+    answer: str
+
+
+class _Check(BaseModel):
+    verdict: Literal["right", "partly", "wrong"]
+    feedback: str
 
 
 def _position(number: int | None) -> str:
@@ -663,6 +677,171 @@ class Ai:
                 raise SarvamError("I couldn't explain that just now. Please ask again.", 502, "bad_ai_output")
             return LessonAnswer(answer=section.text[:1500], covered=True)
         return LessonAnswer(answer=text[:1500], covered=True)
+
+    async def lesson_quiz(
+        self, title: str, sections: list[LessonSection], section: int | None, count: int, language: str
+    ) -> list[QuizQuestion]:
+        """Lesson mode, "quiz me": short questions on one section (or the whole lesson), each from one lesson sentence.
+
+        The server picks the sentences (ones with facts: numbers and names first, different ones each time) and asks
+        the AI for one question per sentence. Asked for several questions at once, it failed 4 times in 5 (broken JSON,
+        an empty list, or questions on made-up quotes). An answer must be words of its sentence; when the AI fails, the
+        question is the sentence with a gap to fill. So a quiz always works and never tests what the lesson doesn't say.
+        """
+        chosen = [section] if section is not None else list(range(len(sections)))
+        picked = _quiz_sentences(sections, chosen, count)
+        lang = LANGUAGE_NAMES.get(language, language)
+
+        async def one(at: int, sentence: str) -> QuizQuestion:
+            try:
+                result = await self.sarvam.chat_json(
+                    "lesson_quiz",
+                    {
+                        "type": "object",
+                        "additionalProperties": False,
+                        "required": ["question", "answer"],
+                        "properties": {"question": {"type": "string"}, "answer": {"type": "string"}},
+                    },
+                    [
+                        {
+                            "role": "system",
+                            "content": f"Write one short quiz question in {lang} for a blind student who has just listened "
+                            "to a lesson. The answer must be in the sentence given: a name, a year, a place, a cause or what "
+                            'something means. Ask about the most important fact, not always the year. Put the answer in "answer": '
+                            "a few words copied from the sentence. The question must not contain the answer. It is read aloud: plain words, no markdown, no multiple choice.",
+                        },
+                        {"role": "user", "content": f"Lesson: {title}\nSentence: {sentence}"},
+                    ],
+                    _QuizItem,
+                    250,
+                )
+                # Seen live: "Question: After Aurangzeb died…"; the label is dropped.
+                question = re.sub(r"^\s*(?:question|q|प्रश्न|सवाल)\s*[:.]\s*", "", result.question, flags=re.I).strip()
+                answer = result.answer.strip()
+                if (
+                    question
+                    and _plain(answer)
+                    and _from_sentence(answer, sentence)
+                    and not _from_sentence(answer, question)
+                ):
+                    return QuizQuestion(question=question[:500], answer=answer[:300], quote=sentence, section=at)
+            except SarvamError:
+                pass
+            return _gap_question(sentence, at, language)
+
+        return list(await asyncio.gather(*(one(at, sentence) for at, sentence in picked)))
+
+    async def quiz_check(self, question: str, expected: str, quote: str, said: str, language: str) -> QuizVerdict:
+        """Is the student's spoken answer right? Judged on meaning (speech recognition slips don't count); if the AI
+        can't be reached, by the answer's key words. The feedback adds nothing beyond the lesson sentence."""
+        if not _plain(said):
+            return QuizVerdict(verdict="wrong", feedback="")
+        if _plain(expected) and _plain(expected) in _plain(said):
+            return QuizVerdict(verdict="right", feedback="")  # the expected answer, said: no need to ask the AI
+        lang = LANGUAGE_NAMES.get(language, language)
+        try:
+            result = await self.sarvam.chat_json(
+                "lesson_quiz_check",
+                {
+                    "type": "object",
+                    "additionalProperties": False,
+                    "required": ["verdict", "feedback"],
+                    "properties": {
+                        "verdict": {"type": "string", "enum": ["right", "partly", "wrong"]},
+                        "feedback": {"type": "string"},
+                    },
+                },
+                [
+                    {
+                        "role": "system",
+                        "content": "A blind student answered a quiz question about a lesson by voice; speech recognition wrote "
+                        "it down, so ignore spelling and obvious mishearings and judge the meaning. Compare it with the lesson "
+                        'sentence and the expected answer. "verdict": "right" if it means the same as the answer, in any words '
+                        '("not strong" for "weak", "Plassey" for "the Battle of Plassey"); "partly" if it gives only part of '
+                        'it; "wrong" otherwise, including "I don\'t know". "feedback": empty if right; otherwise at most one '
+                        f"short, kind sentence in {lang} saying what was missing or mixed up. Don't repeat the lesson sentence "
+                        "(it is read out after your feedback) and add nothing it doesn't say. No markdown.",
+                    },
+                    {
+                        "role": "user",
+                        "content": f"Question: {question}\nLesson sentence: {quote}\nExpected answer: {expected}\n"
+                        f"Student's answer: {said}",
+                    },
+                ],
+                _Check,
+                300,
+            )
+        except SarvamError:
+            return QuizVerdict(verdict=_by_words(expected, said), feedback="")
+        return QuizVerdict(verdict=result.verdict, feedback=result.feedback.strip()[:400])
+
+
+def _quiz_sentences(sections: list[LessonSection], chosen: list[int], count: int) -> list[tuple[int, str]]:
+    """Sentences worth a question, in the lesson's order: ones with numbers and names first, a different few each
+    time (so "quiz me" again asks new ones), spread over the sections."""
+    found: list[tuple[int, int, str]] = []
+    for at in chosen:
+        for sentence in re.split(r"(?<=[.!?।])\s+|\n+", sections[at].text):
+            sentence = sentence.strip()
+            if 25 <= len(sentence) <= 400 and len(sentence.split()) >= 5:
+                found.append((at, len(found), sentence))
+    random.shuffle(found)
+    found.sort(key=lambda f: -_fact_score(f[2]))
+    picked: list[tuple[int, int, str]] = []
+    for f in found:  # one per section first, then any
+        if f[0] not in {p[0] for p in picked} and len(picked) < count:
+            picked.append(f)
+    for f in found:
+        if f not in picked and len(picked) < count:
+            picked.append(f)
+    return [(at, sentence) for at, _, sentence in sorted(picked, key=lambda p: p[1])]
+
+
+def _fact_score(sentence: str) -> int:
+    """1 for a sentence with a number or a name in it. Only yes or no, so the shuffle decides among them: scored by
+    how many, every quiz on a history lesson asked "What year…?" (seen live)."""
+    words = sentence.split()
+    return int(any(ch.isdigit() for ch in sentence) or any(w[:1].isupper() for w in words[1:]))
+
+
+def _from_sentence(answer: str, sentence: str) -> bool:
+    """Most of the answer's words are in the sentence (first five letters, so plurals and endings count)."""
+    words = {w[:5] for w in _plain(answer).split()}
+    return bool(words) and len(words & {w[:5] for w in _plain(sentence).split()}) >= 0.75 * len(words)
+
+
+_GAP = {
+    "en": ("Fill in the gap:", "blank"),
+    "hi": ("खाली जगह भरिए:", "खाली"),
+    "mr": ("रिकामी जागा भरा:", "रिकामी जागा"),
+}
+
+
+def _gap_question(sentence: str, at: int, language: str) -> QuizQuestion:
+    """Without the AI: the sentence with one fact taken out (a number, else a name, else its longest word)."""
+    words = sentence.split()
+    stripped = [w.strip(",.;:!?।()\"'") for w in words]
+    pick = next((i for i, w in enumerate(stripped) if any(c.isdigit() for c in w)), None)
+    if pick is None:
+        pick = next((i for i, w in enumerate(stripped) if i and w[:1].isupper() and w.lower() not in _STOP), None)
+    if pick is None:
+        pick = max(range(len(words)), key=lambda i: len(stripped[i]))
+    end = pick + 1  # a name of several words ("Nadir Shah") is taken out whole
+    while end < len(words) and stripped[end][:1].isupper() and not any(c.isdigit() for c in stripped[pick]):
+        end += 1
+    answer = " ".join(stripped[pick:end])
+    lead, blank = _GAP.get(language[:2], _GAP["en"])
+    gapped = " ".join([*words[:pick], f"… {blank} …", *words[end:]])
+    return QuizQuestion(question=f"{lead} {gapped}", answer=answer, quote=sentence, section=at)
+
+
+def _by_words(expected: str, said: str) -> Literal["right", "partly", "wrong"]:
+    """Without the AI: how many of the expected answer's key words were said (first five letters, so plurals count)."""
+    keys = {w[:5] for w in _plain(expected).split() if w not in _STOP}
+    if not keys:
+        return "wrong"
+    share = len(keys & {w[:5] for w in _plain(said).split()}) / len(keys)
+    return "right" if share >= 0.6 else "partly" if share > 0 else "wrong"
 
 
 _EXPLAIN = re.compile(

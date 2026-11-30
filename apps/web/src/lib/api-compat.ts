@@ -50,6 +50,13 @@ export const apiCompat: {
   phraseCheck: Fits<S['PhraseCheck'], C.PhraseCheck>;
   boxImportSummary: Fits<S['BoxImportSummary'], C.BoxImportSummary>;
   feedback: Fits<S['Feedback'], C.Feedback>;
+  lesson: Fits<S['Lesson'], C.Lesson>;
+  publicLesson: Fits<S['PublicLesson'], C.PublicLesson>;
+  lessonAnswer: Fits<S['LessonAnswer'], C.LessonAnswer>;
+  lessonQuestion: Fits<S['LessonQuestion'], C.LessonQuestion>;
+  lessonQuiz: Fits<S['LessonQuiz'], C.LessonQuiz>;
+  quizVerdict: Fits<S['QuizVerdict'], C.QuizVerdict>;
+  lessonQuizStat: Fits<S['LessonQuizStat'], C.LessonQuizStat>;
 } = {
   teacher: true,
   student: true,
@@ -88,4 +95,11 @@ export const apiCompat: {
   phraseCheck: true,
   boxImportSummary: true,
   feedback: true,
+  lesson: true,
+  publicLesson: true,
+  lessonAnswer: true,
+  lessonQuestion: true,
+  lessonQuiz: true,
+  quizVerdict: true,
+  lessonQuizStat: true,
 };

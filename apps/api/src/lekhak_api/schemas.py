@@ -1142,6 +1142,56 @@ class LessonQuestion(Model):
     created_at: str
 
 
+class LessonQuizRequest(Model):
+    #: The section to be quizzed on (0-based); None: the whole lesson.
+    section: Annotated[int, Field(ge=0)] | None = None
+    #: The language the student listens in: questions come from the lesson in that language.
+    language: Language | None = None
+    count: Annotated[int, Field(ge=1, le=5)] = 3
+
+
+class QuizQuestion(Model):
+    question: str
+    #: The short expected answer.
+    answer: str
+    #: The lesson sentence the question comes from (checked to be in the lesson); read after each answer.
+    quote: str
+    #: The section the quote is in (0-based).
+    section: int
+
+
+class LessonQuiz(Model):
+    questions: list[QuizQuestion]
+
+
+class QuizCheckRequest(Model):
+    question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+    expected: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]
+    quote: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1500)]
+    #: What the student said (or typed) as the answer.
+    said: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)]
+    section: Annotated[int, Field(ge=0)] = 0
+    language: Language | None = None
+
+
+QuizVerdictKind = Literal["right", "partly", "wrong"]
+
+
+class QuizVerdict(Model):
+    verdict: QuizVerdictKind
+    #: One short sentence about the answer (may be empty); Lekhak adds the verdict and the lesson sentence.
+    feedback: str
+
+
+class LessonQuizStat(Model):
+    """How a class did on one section's quiz questions; no names are kept."""
+
+    section: int
+    answered: int
+    right: int
+    partly: int
+
+
 class Ok(Model):
     ok: bool = True
 

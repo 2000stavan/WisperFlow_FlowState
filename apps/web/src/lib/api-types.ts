@@ -1236,6 +1236,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/teacher/lessons/{lesson_id}/quiz": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lesson Quiz Stats
+         * @description How the class did on "quiz me", section by section: where the lesson needs going over again. No names.
+         */
+        get: operations["lesson_quiz_stats_api_teacher_lessons__lesson_id__quiz_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/lesson/{code}": {
         parameters: {
             query?: never;
@@ -1267,6 +1287,43 @@ export interface paths {
         put?: never;
         /** Ask Lesson */
         post: operations["ask_lesson_api_lesson__code__ask_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/lesson/{code}/quiz": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Quiz Lesson
+         * @description "Quiz me": a few short questions on a section (or the whole lesson), each from a lesson sentence.
+         */
+        post: operations["quiz_lesson_api_lesson__code__quiz_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/lesson/{code}/quiz/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check Quiz Answer */
+        post: operations["check_quiz_answer_api_lesson__code__quiz_check_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2120,6 +2177,37 @@ export interface components {
             /** Createdat */
             createdAt: string;
         };
+        /** LessonQuiz */
+        LessonQuiz: {
+            /** Questions */
+            questions: components["schemas"]["QuizQuestion"][];
+        };
+        /** LessonQuizRequest */
+        LessonQuizRequest: {
+            /** Section */
+            section?: number | null;
+            /** Language */
+            language?: ("en-IN" | "hi-IN" | "mr-IN" | "bn-IN" | "gu-IN" | "kn-IN" | "ml-IN" | "od-IN" | "pa-IN" | "ta-IN" | "te-IN") | null;
+            /**
+             * Count
+             * @default 3
+             */
+            count: number;
+        };
+        /**
+         * LessonQuizStat
+         * @description How a class did on one section's quiz questions; no names are kept.
+         */
+        LessonQuizStat: {
+            /** Section */
+            section: number;
+            /** Answered */
+            answered: number;
+            /** Right */
+            right: number;
+            /** Partly */
+            partly: number;
+        };
         /** LessonSection */
         LessonSection: {
             /** Heading */
@@ -2589,6 +2677,45 @@ export interface components {
             subject: string;
             /** Questions */
             questions: components["schemas"]["Question-Output"][];
+        };
+        /** QuizCheckRequest */
+        QuizCheckRequest: {
+            /** Question */
+            question: string;
+            /** Expected */
+            expected: string;
+            /** Quote */
+            quote: string;
+            /** Said */
+            said: string;
+            /**
+             * Section
+             * @default 0
+             */
+            section: number;
+            /** Language */
+            language?: ("en-IN" | "hi-IN" | "mr-IN" | "bn-IN" | "gu-IN" | "kn-IN" | "ml-IN" | "od-IN" | "pa-IN" | "ta-IN" | "te-IN") | null;
+        };
+        /** QuizQuestion */
+        QuizQuestion: {
+            /** Question */
+            question: string;
+            /** Answer */
+            answer: string;
+            /** Quote */
+            quote: string;
+            /** Section */
+            section: number;
+        };
+        /** QuizVerdict */
+        QuizVerdict: {
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "right" | "partly" | "wrong";
+            /** Feedback */
+            feedback: string;
         };
         /** ReadAction */
         ReadAction: {
@@ -5711,6 +5838,37 @@ export interface operations {
             };
         };
     };
+    lesson_quiz_stats_api_teacher_lessons__lesson_id__quiz_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lesson_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LessonQuizStat"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     open_lesson_api_lesson__code__get: {
         parameters: {
             query?: {
@@ -5766,6 +5924,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LessonAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    quiz_lesson_api_lesson__code__quiz_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LessonQuizRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LessonQuiz"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_quiz_answer_api_lesson__code__quiz_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuizCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuizVerdict"];
                 };
             };
             /** @description Validation Error */

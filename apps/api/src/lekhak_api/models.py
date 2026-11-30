@@ -108,6 +108,18 @@ class LessonQuestionRow(Base):
     created_at: Mapped[str] = mapped_column(String(32))
 
 
+class LessonQuizRow(Base):
+    """One quiz answer in lesson mode, kept so the teacher sees which sections the class finds hard. Anonymous:
+    no student, device, address or the answer itself; only the section and how it went."""
+
+    __tablename__ = "lesson_quiz_answers"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    lesson_id: Mapped[str] = mapped_column(ForeignKey("lessons.id", ondelete="CASCADE"), index=True)
+    section: Mapped[int] = mapped_column(Integer)
+    verdict: Mapped[str] = mapped_column(String(8))
+    created_at: Mapped[str] = mapped_column(String(32))
+
+
 class PaperImportRow(Base):
     __tablename__ = "paper_imports"
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
