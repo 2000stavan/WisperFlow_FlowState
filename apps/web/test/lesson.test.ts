@@ -52,3 +52,25 @@ test('the teacher is warned when the text does not fit the language chosen', asy
   assert.match(languageMismatch(hindi, 'en-IN') ?? '', /doesn't look like English/);
   assert.equal(languageMismatch('Short', 'hi-IN'), null);
 });
+
+test('"quiz me" in three languages, and quiz replies', async () => {
+  const { parseQuizReply, lessonSay } = await import('../src/lib/lesson-commands');
+  for (const s of ['quiz me', 'Test me.', 'ask me some questions', 'मुझसे सवाल पूछो', 'मेरा टेस्ट लो', 'मला प्रश्न विचारा', 'माझी परीक्षा घ्या']) {
+    assert.deepEqual(parseLessonCommand(s), { kind: 'quiz', whole: false }, s);
+  }
+  for (const s of ['quiz me on the whole lesson', 'test me on everything', 'पूरे पाठ से सवाल पूछो', 'पूर्ण धड्यावर प्रश्न विचारा']) {
+    assert.deepEqual(parseLessonCommand(s), { kind: 'quiz', whole: true }, s);
+  }
+  // During a quiz: next means skip; stop ends the quiz; anything else is the answer, "I don't know" included.
+  const kind = (said: string) => parseQuizReply(said)?.kind;
+  for (const s of ['skip', 'next', 'next question', 'अगला सवाल', 'पुढचा प्रश्न']) assert.equal(kind(s), 'skip', s);
+  for (const s of ['repeat the question', 'again', 'फिर से', 'प्रश्न पुन्हा सांगा']) assert.equal(kind(s), 'repeat', s);
+  for (const s of ['stop the quiz', 'stop', 'बंद करो', 'थांबा']) assert.equal(kind(s), 'stop', s);
+  assert.deepEqual(parseQuizReply('Nadir Shah.'), { kind: 'answer', said: 'Nadir Shah.' });
+  assert.deepEqual(parseQuizReply("I don't know"), { kind: 'answer', said: "I don't know" });
+  assert.equal(parseQuizReply('  '), null);
+  // Lekhak's quiz phrases exist in all three languages.
+  assert.equal(lessonSay('en', 'quizStart', 3, 2).startsWith('Quiz on section 2: 3 questions.'), true);
+  assert.match(lessonSay('hi', 'score', 2, 3), /3 में से 2 सही/);
+  assert.match(lessonSay('mr', 'quizStart', 3, null), /पूर्ण धड्यावर 3 प्रश्न/);
+});

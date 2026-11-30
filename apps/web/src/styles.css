@@ -2349,6 +2349,24 @@ tbody tr:hover {
   margin: 4px 0;
 }
 
+.lesson-quiz-list {
+  padding-left: 22px;
+}
+
+.lesson-quiz-list li {
+  padding: 6px 0;
+}
+
+.lesson-quiz-list p {
+  margin: 4px 0;
+}
+
+.lesson-quiz-current {
+  border-left: 3px solid var(--accent-strong);
+  padding-left: 12px !important;
+  margin-left: -15px;
+}
+
 :root[data-contrast='high'] .lesson-sections .lesson-section-current {
   background: none;
   border-color: #000;

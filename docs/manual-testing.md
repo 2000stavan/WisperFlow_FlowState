@@ -226,5 +226,8 @@ Notes:
 | 12.9 | Student signed in to a running exam opens `/lesson/CODE` | "Lesson mode is closed while you are taking an exam." | ☐ |
 | 12.9b | English lesson: **Listen in** → Hindi; Play; ask "नादिर शाह ने क्या लिया?" and "अकबर कौन था?" | Hindi text and voice, "भाग 1, 4 में से…"; an answer from the lesson; then "यह पाठ इस बारे में नहीं बताता…". A Hindi speaker judges the translation | ☐ |
 | 12.10 | Same in Hindi or Marathi (a Hindi lesson; "अगला", "पुढचा", a question in that language) | Works; a native speaker checks the reading | ☐ |
+| 12.11 | Hold Space: "quiz me"; answer question 1 by voice; say "skip"; answer question 3 in other words | 3 questions on this section; "Right!" / "Partly right" / "Not quite" with the lesson sentence; "Skipped"; at the end "You got N of 3 right" | ☐ |
+| 12.12 | "quiz me on the whole lesson" (also "मुझसे सवाल पूछो", "मला प्रश्न विचारा"); mid-quiz say "stop the quiz", then "continue" | Questions from different sections; the quiz stops; the lesson reads on | ☐ |
+| 12.13 | Teacher: Lessons → Quiz results | Answers per section, how many right; "Go over again" on a section where most were wrong; no names | ☐ |
 
 Notes:
