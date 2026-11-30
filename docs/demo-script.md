@@ -14,7 +14,7 @@ Show the landing page for a second: "Every word, yours."
 ## 2. Student: join and start (30 s)
 1. `/join` → code and roll number → **Join exam**. The recording notice is on the page; ✂ skip reading it out.
 2. **Microphone check**: say your name → "I can hear you clearly."
-3. **Start**: Lekhak says the paper's shape ("3 questions, 11 marks, 1 hour 20 minutes…") and reads Q1 with its options.
+3. **Start**: Lekhak says the paper's shape ("This paper has 2 questions, 5 marks, and 1 hour 20 minutes…") and reads Q1 with its options.
 
 ## 3. Answer by voice (70 s)
 1. Hold Space (or the phone's "Hold for a command" button): "**answer B**" → "Answer B: Shah Jahan." The option turns green.
