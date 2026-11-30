@@ -2190,7 +2190,8 @@ legend {
  */
 
 /* A label pill at the top of a stacked card sizes to its words instead of stretching across the card. */
-.stack > .pill {
+.stack > .pill,
+.stack-sm > .pill {
   align-self: flex-start;
 }
 
@@ -2269,4 +2270,93 @@ tbody tr:hover {
 :root[data-contrast='high'] .option-chosen > span,
 :root[data-contrast='high'] .option-chosen .option-button {
   box-shadow: none;
+}
+
+/* ── Lesson mode ─────────────────────────────────────────── */
+
+.lesson-layout {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.lesson-sections ol {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lesson-sections button {
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  font-size: 0.95rem;
+  color: var(--ink);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-xs);
+  padding: 8px 10px;
+  cursor: pointer;
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+}
+
+.lesson-sections button:hover {
+  background: var(--surface-2);
+  border-color: var(--line);
+}
+
+.lesson-section-number {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: var(--muted);
+  min-width: 1.4em;
+}
+
+.lesson-sections .lesson-section-current {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent-strong) 40%, transparent);
+  font-weight: 700;
+}
+
+.lesson-text {
+  font-size: 1.2rem;
+  line-height: 1.75;
+  max-width: 72ch;
+}
+
+.lesson-text h2 {
+  font-size: 1.5rem;
+  letter-spacing: -0.01em;
+}
+
+.lesson-answers {
+  list-style: none;
+  padding: 0;
+}
+
+.lesson-answers li {
+  border-left: 3px solid var(--accent-strong);
+  padding: 4px 0 4px 14px;
+}
+
+.lesson-answers p {
+  margin: 4px 0;
+}
+
+:root[data-contrast='high'] .lesson-sections .lesson-section-current {
+  background: none;
+  border-color: #000;
+  text-decoration: underline;
+}
+
+@media (max-width: 860px) {
+  .lesson-layout {
+    grid-template-columns: 1fr;
+  }
 }

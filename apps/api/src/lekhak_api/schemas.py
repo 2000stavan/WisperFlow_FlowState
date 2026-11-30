@@ -1073,6 +1073,68 @@ class SpeechRequest(Model):
     speaker: TtsSpeaker | None = None  # type: ignore[valid-type]
 
 
+# ── Lesson mode ──
+
+
+class LessonSection(Model):
+    heading: str
+    text: str
+
+
+class LessonInput(Model):
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    subject: Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)] = ""
+    language: Language
+    #: Plain text; lines starting with # are section headings, otherwise each paragraph is a section.
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100_000)]
+
+
+class Lesson(Model):
+    id: str
+    title: str
+    subject: str
+    language: Language
+    text: str
+    share_code: str | None
+    sections: list[LessonSection]
+    question_count: int
+    created_at: str
+    updated_at: str
+
+
+class LessonShareRequest(Model):
+    shared: bool
+
+
+class PublicLesson(Model):
+    """What a student gets with the lesson code: the lesson, already split into sections."""
+
+    code: str
+    title: str
+    subject: str
+    language: Language
+    sections: list[LessonSection]
+
+
+class LessonAskRequest(Model):
+    question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+    #: The section the student is on (0-based), so "this section" means something.
+    section: Annotated[int, Field(ge=0)] = 0
+
+
+class LessonAnswer(Model):
+    answer: str
+    #: False when the lesson doesn't contain the answer (the AI says so instead of guessing).
+    covered: bool
+
+
+class LessonQuestion(Model):
+    question: str
+    section: int
+    covered: bool
+    created_at: str
+
+
 class Ok(Model):
     ok: bool = True
 

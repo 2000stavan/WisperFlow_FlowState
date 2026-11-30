@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { NavLink, Navigate, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import type { Teacher } from '@lekhak/contracts';
-import { BoxIcon, ExamIcon, GuideIcon, HomeIcon, PaperIcon, UsersIcon } from '../../components/icons';
+import { BookIcon, BoxIcon, ExamIcon, GuideIcon, HomeIcon, PaperIcon, UsersIcon } from '../../components/icons';
 import { Brand } from '../../components/ui';
 import { ApiError, api, errorMessage } from '../../lib/api';
 import { DisplayControls } from '../../lib/prefs';
@@ -35,6 +35,7 @@ const PAGE_TITLES: Array<[RegExp, string]> = [
   [/^\/teacher\/papers\/new/, 'New question paper'],
   [/^\/teacher\/papers\/./, 'Edit paper'],
   [/^\/teacher\/papers/, 'Question papers'],
+  [/^\/teacher\/lessons/, 'Lessons'],
   [/^\/teacher\/exams\/new/, 'New exam'],
   [/^\/teacher\/exams\/./, 'Live view'],
   [/^\/teacher\/exams/, 'Exams'],
@@ -127,6 +128,9 @@ export function TeacherLayout() {
           </NavLink>
           <NavLink to="/teacher/papers">
             <PaperIcon /> Question papers
+          </NavLink>
+          <NavLink to="/teacher/lessons">
+            <BookIcon /> Lessons
           </NavLink>
           <NavLink to="/teacher/students">
             <UsersIcon /> Students

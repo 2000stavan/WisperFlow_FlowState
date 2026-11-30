@@ -480,3 +480,48 @@ export const BoxImportSummary = z.object({
 export type BoxImportSummary = z.infer<typeof BoxImportSummary>;
 export const BoxImportDetail = BoxImportSummary.extend({ paper: QuestionPaper, rows: z.array(BoxResult) });
 export type BoxImportDetail = z.infer<typeof BoxImportDetail>;
+
+// ── Lesson mode ──────────────────────────────────────────────
+
+export const LessonSection = z.object({ heading: z.string(), text: z.string() });
+export type LessonSection = z.infer<typeof LessonSection>;
+
+export const LessonInput = z.object({
+  title: z.string().trim().min(1).max(200),
+  subject: z.string().trim().max(120).default(''),
+  language: Language,
+  /** Plain text; lines starting with # are section headings, otherwise each paragraph is a section. */
+  text: z.string().trim().min(1).max(100_000),
+});
+export type LessonInput = z.infer<typeof LessonInput>;
+
+export const Lesson = z.object({
+  id: z.string(),
+  title: z.string(),
+  subject: z.string(),
+  language: Language,
+  text: z.string(),
+  /** The code students type at /lesson; null while it isn't shared. */
+  shareCode: z.string().nullable(),
+  sections: z.array(LessonSection),
+  questionCount: z.number().int(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type Lesson = z.infer<typeof Lesson>;
+
+export const PublicLesson = z.object({
+  code: z.string(),
+  title: z.string(),
+  subject: z.string(),
+  language: Language,
+  sections: z.array(LessonSection),
+});
+export type PublicLesson = z.infer<typeof PublicLesson>;
+
+export const LessonAnswer = z.object({ answer: z.string(), covered: z.boolean() });
+export type LessonAnswer = z.infer<typeof LessonAnswer>;
+
+/** A question a student asked about a lesson, kept for the teacher without any name. */
+export const LessonQuestion = z.object({ question: z.string(), section: z.number().int(), covered: z.boolean(), createdAt: z.string() });
+export type LessonQuestion = z.infer<typeof LessonQuestion>;

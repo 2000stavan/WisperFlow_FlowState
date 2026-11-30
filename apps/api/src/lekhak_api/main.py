@@ -16,7 +16,7 @@ from .deps import ApiError, AppState
 from .middleware import SecurityMiddleware
 from .ml import default_manager
 from .ml.manager import ModelManager
-from .routers import auth, candidate, public, teacher
+from .routers import auth, candidate, lessons, public, teacher
 from .services.ai import Ai
 from .services.keys import Vault, give_every_row_a_data_key
 from .services.retention import retention_loop
@@ -116,7 +116,7 @@ def create_app(
         log.exception("Unhandled error", exc_info=err)
         return JSONResponse({"error": "Something went wrong on the server."}, status_code=500)
 
-    for router in (public.router, auth.router, teacher.router, candidate.router):
+    for router in (public.router, auth.router, teacher.router, candidate.router, lessons.router):
         app.include_router(router)
     app.add_middleware(SecurityMiddleware, settings=settings)  # headers and CSRF (TASKS 8.5)
 

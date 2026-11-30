@@ -17,7 +17,7 @@ const NUMBER_WORDS: Record<string, number> = {
 };
 
 /** "3", "३", "three", "third", "तीसरा" → 3. Also the usual mishearings ("to", "for"). */
-function toNumber(word: string): number | null {
+export function toNumber(word: string): number | null {
   const digits = word.replace(/[०-९]/gu, (d) => String(d.charCodeAt(0) - 0x966));
   const n = Number(digits);
   if (Number.isInteger(n) && n > 0) return n;

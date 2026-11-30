@@ -16,6 +16,8 @@ from ..schemas import (
     CommandRequest,
     EditAction,
     FormulaResult,
+    LessonAnswer,
+    LessonSection,
     PaperDraft,
     QuestionInput,
     SentenceText,
@@ -242,6 +244,11 @@ class _Paper(BaseModel):
 
 class _Cleanup(BaseModel):
     text: str
+
+
+class _LessonReply(BaseModel):
+    quote: str
+    answer: str
 
 
 def _position(number: int | None) -> str:
@@ -559,6 +566,145 @@ class Ai:
             3000,
         )
         return result.text.strip() or text
+
+    async def lesson_answer(
+        self, title: str, sections: list[LessonSection], current: int, question: str, language: str
+    ) -> LessonAnswer:
+        """Lesson mode: answer a student's question from the lesson text only, never from general knowledge.
+
+        The model must copy the lesson sentence that answers the question; the server checks that sentence really
+        is in the lesson. Without one, the student hears a fixed "not in this lesson" reply, never the model's own
+        words (seen live: it answered "Who was Akbar?" from its own knowledge while saying the lesson didn't cover
+        it). "Explain this section" has no single answering sentence, so it rewrites only that section, simpler.
+        """
+        here = sections[current] if sections else LessonSection(heading="", text="")
+        if _EXPLAIN.search(question):
+            return await self._lesson_explain(here, language)
+        parts = []
+        for i, sec in enumerate(sections):
+            mark = "  <- the student is here" if i == current else ""
+            head = f": {sec.heading}" if sec.heading else ""
+            parts.append(f"[Section {i + 1}{head}]{mark}\n{sec.text}")
+        lesson = "\n\n".join(parts)[:14000]
+        lang = LANGUAGE_NAMES.get(language, language)
+        # Lesson sentences that share a key word with the question ("Diwan" / "Diwans"): if the model finds no
+        # answer but these exist, it is asked once more with them in front of it (seen live: it missed "nobles,
+        # called Diwans" when the student was in that very section).
+        hints = _sentences_about(question, sections)
+        hint = ""
+        for attempt in range(2 if hints else 1):
+            if attempt:
+                hint = " Look again: these lesson sentences mention the question's words: " + " | ".join(hints[:4])
+            result = await self.sarvam.chat_json(
+                "lesson_answer",
+                {
+                    "type": "object",
+                    "additionalProperties": False,
+                    "required": ["quote", "answer"],
+                    "properties": {"quote": {"type": "string"}, "answer": {"type": "string"}},
+                },
+                [
+                    {
+                        "role": "system",
+                        "content": "A blind student is listening to the lesson below and asks a question. First copy into "
+                        '"quote" the exact sentence from the lesson that answers it, word for word (from the section marked as '
+                        'where the student is, for questions about "this section"). A sentence that names or describes something '
+                        'answers what it means ("nobles, called Diwans" says what Diwans are). If no sentence in the lesson '
+                        'answers it, set quote to an empty string. Then write "answer": one to three short, plain sentences in '
+                        f"{lang}, for reading aloud, using only what the lesson says, never your own knowledge. No lists, no "
+                        "markdown." + hint,
+                    },
+                    {"role": "user", "content": f"Lesson: {title}\n\n{lesson}\n\nQuestion: {question}"},
+                ],
+                _LessonReply,
+                500,
+            )
+            if result.quote.strip():
+                break
+        quote = result.quote.strip()
+        if not _in_lesson(quote, sections):
+            return LessonAnswer(answer=_NOT_IN_LESSON.get(language[:2], _NOT_IN_LESSON["en"]), covered=False)
+        # The quote is the lesson's own words: if the model wrote nothing else, read the lesson sentence itself.
+        return LessonAnswer(answer=(result.answer.strip() or quote)[:1500], covered=True)
+
+    async def _lesson_explain(self, section: LessonSection, language: str) -> LessonAnswer:
+        """'Explain this section more simply': the same section in shorter, simpler sentences, adding nothing."""
+        lang = LANGUAGE_NAMES.get(language, language)
+        result = await self.sarvam.chat_json(
+            "lesson_explain",
+            {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["text"],
+                "properties": {"text": {"type": "string"}},
+            },
+            [
+                {
+                    "role": "system",
+                    "content": f"Explain this part of a lesson to a student in simpler {lang}: short sentences and everyday "
+                    "words, for reading aloud. Use only what it says; add no new facts. No lists, no markdown. Return it as "
+                    '"text".',
+                },
+                {"role": "user", "content": f"Heading: {section.heading or '(none)'}\nText to explain: {section.text}"},
+            ],
+            _Cleanup,
+            800,
+        )
+        text = result.text.strip()
+        # Seen live: only the heading came back. Too little to be an explanation: read the section itself.
+        if len(text) < min(40, len(section.text)) or _plain(text) == _plain(section.heading):
+            if not section.text.strip():
+                raise SarvamError("I couldn't explain that just now. Please ask again.", 502, "bad_ai_output")
+            return LessonAnswer(answer=section.text[:1500], covered=True)
+        return LessonAnswer(answer=text[:1500], covered=True)
+
+
+_EXPLAIN = re.compile(
+    r"\b(?:explain|simpl|summar|easier|in\s+easy\s+words)|समझा|आसान|सरल|सोप|समजाव|सारांश", re.IGNORECASE
+)
+_NOT_IN_LESSON = {
+    "en": "This lesson doesn't cover that. You could ask your teacher.",
+    "hi": "यह पाठ इस बारे में नहीं बताता। आप अपने शिक्षक से पूछ सकते हैं।",
+    "mr": "हा धडा याबद्दल सांगत नाही. तुम्ही तुमच्या शिक्षकांना विचारू शकता.",
+}
+
+
+_STOP = frozenset(
+    "what does mean means meaning who whom whose which when where why how is are was were the a an of in on to and "
+    "did do this that these those about tell me explain lesson section word".split()
+)
+
+
+def _sentences_about(question: str, sections: list[LessonSection]) -> list[str]:
+    """Lesson sentences sharing a key word with the question (matched on the first five letters, so plurals count)."""
+    keys = {w[:5] for w in _plain(question).split() if len(w) >= 4 and w not in _STOP}
+    if not keys:
+        return []
+    found = []
+    for s in sections:
+        for sentence in re.split(r"(?<=[.!?।])\s+", s.text):
+            if keys & {w[:5] for w in _plain(sentence).split()}:
+                found.append(sentence.strip())
+    return found
+
+
+def _in_lesson(quote: str, sections: list[LessonSection]) -> bool:
+    """The quote is the lesson's own words: 3 in 4 of its words are in one sentence of the lesson (the model copies
+    with small slips; a sentence it made up doesn't come close)."""
+    words = set(_plain(quote).split())
+    if len(words) < 3:
+        return bool(words) and _plain(quote) in _plain(" ".join(f"{s.heading} {s.text}" for s in sections))
+    sentences = [
+        set(_plain(part).split())
+        for s in sections
+        for part in re.split(r"(?<=[.!?।])\s+|\n+", f"{s.heading}\n{s.text}")
+    ]
+    return any(len(words & sentence) >= 0.75 * len(words) for sentence in sentences)
+
+
+def _plain(text: str) -> str:
+    """Lower case, letters and digits only, single spaces: so a quote matches the lesson despite punctuation."""
+    return re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", text.lower())).strip()
 
 
 class _Point(BaseModel):
