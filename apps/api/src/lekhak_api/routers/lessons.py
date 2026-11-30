@@ -11,7 +11,7 @@ from fastapi import APIRouter, Request
 from sqlalchemy import delete, func, select
 
 from ..deps import ApiError, State, StoreDep, TeacherDep, client_ip, rate_limit
-from ..models import ExamRow, LessonQuestionRow, LessonRow
+from ..models import ExamRow, LessonQuestionRow, LessonQuizRow, LessonRow
 from ..schemas import (
     LANGUAGES,
     Lesson,
@@ -19,11 +19,17 @@ from ..schemas import (
     LessonAskRequest,
     LessonInput,
     LessonQuestion,
+    LessonQuiz,
+    LessonQuizRequest,
+    LessonQuizStat,
     LessonShareRequest,
     Ok,
     PublicLesson,
+    QuizCheckRequest,
+    QuizVerdict,
 )
 from ..security import new_id, new_join_code, now_iso
+from ..services.ai import _in_lesson
 from ..services.lessons import normalize_code, split_sections, translated
 from ..services.sarvam import SarvamError
 from .public import _not_in_an_exam
@@ -135,6 +141,7 @@ async def update_lesson(lesson_id: str, body: LessonInput, teacher: TeacherDep, 
 async def delete_lesson(lesson_id: str, teacher: TeacherDep, store: StoreDep) -> Ok:
     row = await _own(store, teacher.id, lesson_id)
     await store.db.execute(delete(LessonQuestionRow).where(LessonQuestionRow.lesson_id == row.id))
+    await store.db.execute(delete(LessonQuizRow).where(LessonQuizRow.lesson_id == row.id))
     await store.db.delete(row)
     await store.db.commit()
     return Ok()
@@ -173,6 +180,25 @@ async def lesson_questions(lesson_id: str, teacher: TeacherDep, store: StoreDep)
     )
     return [
         LessonQuestion(question=q.question, section=q.section, covered=q.covered, created_at=q.created_at) for q in rows
+    ]
+
+
+@router.get("/teacher/lessons/{lesson_id}/quiz")
+async def lesson_quiz_stats(lesson_id: str, teacher: TeacherDep, store: StoreDep) -> list[LessonQuizStat]:
+    """How the class did on "quiz me", section by section: where the lesson needs going over again. No names."""
+    row = await _own(store, teacher.id, lesson_id)
+    counts: dict[int, dict[str, int]] = {}
+    for section, verdict, n in (
+        await store.db.execute(
+            select(LessonQuizRow.section, LessonQuizRow.verdict, func.count())
+            .where(LessonQuizRow.lesson_id == row.id)
+            .group_by(LessonQuizRow.section, LessonQuizRow.verdict)
+        )
+    ).all():
+        counts.setdefault(section, {})[verdict] = n
+    return [
+        LessonQuizStat(section=s, answered=sum(c.values()), right=c.get("right", 0), partly=c.get("partly", 0))
+        for s, c in sorted(counts.items())
     ]
 
 
@@ -236,6 +262,49 @@ async def ask_lesson(
     )
     await store.db.commit()
     return answer
+
+
+@router.post("/lesson/{code}/quiz")
+async def quiz_lesson(
+    code: str, body: LessonQuizRequest, request: Request, state: State, store: StoreDep
+) -> LessonQuiz:
+    """ "Quiz me": a few short questions on a section (or the whole lesson), each from a lesson sentence."""
+    rate_limit(state.public_limiter, f"lesson-ask:{client_ip(request)}")
+    await _not_in_an_exam(request, store, "Lesson mode")
+    row = await _shared(store, code)
+    target = _language(body.language, row.language)
+    sections = await _sections_in(state, row, target)
+    section = None if body.section is None else min(body.section, max(len(sections) - 1, 0))
+    questions = await state.ai.lesson_quiz(row.title, sections, section, body.count, target)
+    if not questions:
+        raise ApiError(400, "This part of the lesson is too short for a quiz. Try the whole lesson.")
+    return LessonQuiz(questions=questions)
+
+
+@router.post("/lesson/{code}/quiz/check")
+async def check_quiz_answer(
+    code: str, body: QuizCheckRequest, request: Request, state: State, store: StoreDep
+) -> QuizVerdict:
+    rate_limit(state.public_limiter, f"lesson-ask:{client_ip(request)}")
+    await _not_in_an_exam(request, store, "Lesson mode")
+    row = await _shared(store, code)
+    target = _language(body.language, row.language)
+    sections = await _sections_in(state, row, target)
+    # Only questions about this lesson: the quote must be one of its sentences (so this isn't a free AI checker).
+    if not _in_lesson(body.quote, sections):
+        raise ApiError(400, "That question isn't from this lesson.")
+    verdict = await state.ai.quiz_check(body.question, body.expected, body.quote, body.said, target)
+    store.db.add(
+        LessonQuizRow(
+            id=new_id(),
+            lesson_id=row.id,
+            section=min(body.section, max(len(sections) - 1, 0)),
+            verdict=verdict.verdict,
+            created_at=now_iso(),
+        )
+    )
+    await store.db.commit()
+    return verdict
 
 
 def _language(wanted: str | None, original: str) -> str:

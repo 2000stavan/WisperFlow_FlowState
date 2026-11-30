@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { LANGUAGE_NAMES, type Language, type Lesson, type LessonInput, type LessonQuestion } from '@lekhak/contracts';
+import { LANGUAGE_NAMES, type Language, type Lesson, type LessonInput, type LessonQuestion, type LessonQuizStat } from '@lekhak/contracts';
 import { api, errorMessage } from '../../lib/api';
 import { languageMismatch } from '../../lib/lesson-commands';
 import { useLoad } from './Layout';
@@ -18,6 +18,8 @@ export function Lessons() {
   const [message, setMessage] = useState<string | null>(null);
   const [questionsFor, setQuestionsFor] = useState<Lesson | null>(null);
   const [questions, setQuestions] = useState<LessonQuestion[] | null>(null);
+  const [quizFor, setQuizFor] = useState<Lesson | null>(null);
+  const [quizStats, setQuizStats] = useState<LessonQuizStat[] | null>(null);
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
@@ -54,6 +56,7 @@ export function Lessons() {
       await api.del(`/api/teacher/lessons/${lesson.id}`);
       setEditing(null);
       if (questionsFor?.id === lesson.id) setQuestionsFor(null);
+      if (quizFor?.id === lesson.id) setQuizFor(null);
       setMessage(`Deleted “${lesson.title}”.`);
       await reload();
     } catch (err) {
@@ -66,6 +69,16 @@ export function Lessons() {
     setQuestions(null);
     try {
       setQuestions(await api.get<LessonQuestion[]>(`/api/teacher/lessons/${lesson.id}/questions`));
+    } catch (err) {
+      setMessage(errorMessage(err));
+    }
+  };
+
+  const showQuiz = async (lesson: Lesson) => {
+    setQuizFor(lesson);
+    setQuizStats(null);
+    try {
+      setQuizStats(await api.get<LessonQuizStat[]>(`/api/teacher/lessons/${lesson.id}/quiz`));
     } catch (err) {
       setMessage(errorMessage(err));
     }
@@ -197,6 +210,9 @@ export function Lessons() {
                         <button className="btn btn-sm" onClick={() => setEditing({ id: l.id, input: { title: l.title, subject: l.subject, language: l.language, text: l.text } })}>
                           Edit
                         </button>
+                        <button className="btn btn-sm" onClick={() => void showQuiz(l)}>
+                          Quiz results
+                        </button>
                         <button className="btn btn-sm" onClick={() => void share(l, !l.shareCode)}>
                           {l.shareCode ? 'Stop sharing' : 'Share'}
                         </button>
@@ -214,6 +230,63 @@ export function Lessons() {
           lessons && <p className="empty">No lessons yet. Use “New lesson” to write or paste one.</p>
         )}
       </section>
+
+      {quizFor && (
+        <section className="card stack" aria-labelledby="lesson-quiz-results">
+          <div className="spread">
+            <h2 id="lesson-quiz-results">Quiz results for “{quizFor.title}”</h2>
+            <button className="btn btn-sm" onClick={() => setQuizFor(null)}>
+              Close
+            </button>
+          </div>
+          <p className="small muted">
+            Students say “quiz me” while listening. How their answers went, section by section; no names or answers are kept. Sections where fewer than half are right may need going over in class.
+          </p>
+          {!quizStats ? (
+            <p className="empty" role="status">
+              Loading…
+            </p>
+          ) : quizStats.length ? (
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th scope="col">Section</th>
+                    <th scope="col">Answers</th>
+                    <th scope="col">Right</th>
+                    <th scope="col">Partly right</th>
+                    <th scope="col">
+                      <span className="sr-only">Note</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {quizStats.map((s) => {
+                    const sec = quizFor.sections[s.section];
+                    const share = s.answered ? Math.round((100 * s.right) / s.answered) : 0;
+                    return (
+                      <tr key={s.section}>
+                        <td>
+                          {s.section + 1}
+                          {sec ? `. ${sec.heading || sec.text.slice(0, 48)}` : ''}
+                        </td>
+                        <td>{s.answered}</td>
+                        <td>
+                          {s.right} ({share}%)
+                        </td>
+                        <td>{s.partly}</td>
+                        <td>{s.answered >= 3 && share < 50 ? <span className="pill pill-warn">Go over again</span> : null}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="empty">No quiz answers yet.</p>
+          )}
+        </section>
+      )}
 
       {questionsFor && (
         <section className="card stack" aria-labelledby="lesson-questions">

@@ -3156,6 +3156,53 @@
     }
    }
   },
+  "/api/teacher/lessons/{lesson_id}/quiz": {
+   "get": {
+    "tags": [
+     "lessons"
+    ],
+    "summary": "Lesson Quiz Stats",
+    "description": "How the class did on \"quiz me\", section by section: where the lesson needs going over again. No names.",
+    "operationId": "lesson_quiz_stats_api_teacher_lessons__lesson_id__quiz_get",
+    "parameters": [
+     {
+      "name": "lesson_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Lesson Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/LessonQuizStat"
+         },
+         "title": "Response Lesson Quiz Stats Api Teacher Lessons  Lesson Id  Quiz Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/lesson/{code}": {
    "get": {
     "tags": [
@@ -3250,6 +3297,111 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/LessonAnswer"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/lesson/{code}/quiz": {
+   "post": {
+    "tags": [
+     "lessons"
+    ],
+    "summary": "Quiz Lesson",
+    "description": "\"Quiz me\": a few short questions on a section (or the whole lesson), each from a lesson sentence.",
+    "operationId": "quiz_lesson_api_lesson__code__quiz_post",
+    "parameters": [
+     {
+      "name": "code",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Code"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LessonQuizRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LessonQuiz"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/lesson/{code}/quiz/check": {
+   "post": {
+    "tags": [
+     "lessons"
+    ],
+    "summary": "Check Quiz Answer",
+    "operationId": "check_quiz_answer_api_lesson__code__quiz_check_post",
+    "parameters": [
+     {
+      "name": "code",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Code"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/QuizCheckRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/QuizVerdict"
         }
        }
       }
@@ -5574,6 +5726,100 @@
     ],
     "title": "LessonQuestion"
    },
+   "LessonQuiz": {
+    "properties": {
+     "questions": {
+      "items": {
+       "$ref": "#/components/schemas/QuizQuestion"
+      },
+      "type": "array",
+      "title": "Questions"
+     }
+    },
+    "type": "object",
+    "required": [
+     "questions"
+    ],
+    "title": "LessonQuiz"
+   },
+   "LessonQuizRequest": {
+    "properties": {
+     "section": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Section"
+     },
+     "language": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "en-IN",
+         "hi-IN",
+         "mr-IN",
+         "bn-IN",
+         "gu-IN",
+         "kn-IN",
+         "ml-IN",
+         "od-IN",
+         "pa-IN",
+         "ta-IN",
+         "te-IN"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Language"
+     },
+     "count": {
+      "type": "integer",
+      "maximum": 5.0,
+      "minimum": 1.0,
+      "title": "Count",
+      "default": 3
+     }
+    },
+    "type": "object",
+    "title": "LessonQuizRequest"
+   },
+   "LessonQuizStat": {
+    "properties": {
+     "section": {
+      "type": "integer",
+      "title": "Section"
+     },
+     "answered": {
+      "type": "integer",
+      "title": "Answered"
+     },
+     "right": {
+      "type": "integer",
+      "title": "Right"
+     },
+     "partly": {
+      "type": "integer",
+      "title": "Partly"
+     }
+    },
+    "type": "object",
+    "required": [
+     "section",
+     "answered",
+     "right",
+     "partly"
+    ],
+    "title": "LessonQuizStat",
+    "description": "How a class did on one section's quiz questions; no names are kept."
+   },
    "LessonSection": {
     "properties": {
      "heading": {
@@ -7004,6 +7250,121 @@
      "questions"
     ],
     "title": "QuestionPaper"
+   },
+   "QuizCheckRequest": {
+    "properties": {
+     "question": {
+      "type": "string",
+      "maxLength": 500,
+      "minLength": 1,
+      "title": "Question"
+     },
+     "expected": {
+      "type": "string",
+      "maxLength": 500,
+      "title": "Expected"
+     },
+     "quote": {
+      "type": "string",
+      "maxLength": 1500,
+      "minLength": 1,
+      "title": "Quote"
+     },
+     "said": {
+      "type": "string",
+      "maxLength": 1000,
+      "title": "Said"
+     },
+     "section": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Section",
+      "default": 0
+     },
+     "language": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "en-IN",
+         "hi-IN",
+         "mr-IN",
+         "bn-IN",
+         "gu-IN",
+         "kn-IN",
+         "ml-IN",
+         "od-IN",
+         "pa-IN",
+         "ta-IN",
+         "te-IN"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Language"
+     }
+    },
+    "type": "object",
+    "required": [
+     "question",
+     "expected",
+     "quote",
+     "said"
+    ],
+    "title": "QuizCheckRequest"
+   },
+   "QuizQuestion": {
+    "properties": {
+     "question": {
+      "type": "string",
+      "title": "Question"
+     },
+     "answer": {
+      "type": "string",
+      "title": "Answer"
+     },
+     "quote": {
+      "type": "string",
+      "title": "Quote"
+     },
+     "section": {
+      "type": "integer",
+      "title": "Section"
+     }
+    },
+    "type": "object",
+    "required": [
+     "question",
+     "answer",
+     "quote",
+     "section"
+    ],
+    "title": "QuizQuestion"
+   },
+   "QuizVerdict": {
+    "properties": {
+     "verdict": {
+      "type": "string",
+      "enum": [
+       "right",
+       "partly",
+       "wrong"
+      ],
+      "title": "Verdict"
+     },
+     "feedback": {
+      "type": "string",
+      "title": "Feedback"
+     }
+    },
+    "type": "object",
+    "required": [
+     "verdict",
+     "feedback"
+    ],
+    "title": "QuizVerdict"
    },
    "ReadAction": {
     "properties": {

@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { LANGUAGE_NAMES, Language, PACE_MAX, PACE_MIN, type LessonAnswer, type PublicLesson, type SttResult } from '@lekhak/contracts';
+import { LANGUAGE_NAMES, Language, PACE_MAX, PACE_MIN, type LessonAnswer, type LessonQuiz, type PublicLesson, type QuizQuestion, type QuizVerdict, type SttResult } from '@lekhak/contracts';
 import { Brand, CommandIcon, useTitle } from '../components/ui';
 import { api, errorMessage } from '../lib/api';
 import { SAMPLE_RATE, VoiceCapture } from '../lib/audio/capture';
 import { micProblem } from '../lib/audio/mic';
 import { encodeWav } from '../lib/audio/wav';
-import { LESSON_HELP, lessonLang, lessonSay, parseLessonCommand, sectionIntro, sectionList, speechChunks, type LessonCommand } from '../lib/lesson-commands';
+import { LESSON_HELP, lessonLang, lessonSay, parseLessonCommand, parseQuizReply, sectionIntro, sectionList, speechChunks, type LessonCommand, type QuizReply } from '../lib/lesson-commands';
 import { DisplayControls, useScreenReader } from '../lib/prefs';
 import { earcon, setVoice, speak, stopSpeaking } from '../lib/speech';
 
@@ -55,6 +55,10 @@ function LessonCodeForm() {
 
 const PACES = [0.75, 1, 1.25, 1.5].filter((p) => p >= PACE_MIN && p <= PACE_MAX);
 
+/** "Quiz me": the questions, where the student is, and how each answer went. */
+type QuizResult = { verdict: QuizVerdict['verdict'] | 'skipped'; said: string; feedback: string };
+type Quiz = { questions: QuizQuestion[]; at: number; section: number | null; results: QuizResult[]; done: boolean };
+
 function LessonPlayer({ code }: { code: string }) {
   const [lesson, setLesson] = useState<PublicLesson | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -67,6 +71,12 @@ function LessonPlayer({ code }: { code: string }) {
   const [mic, setMic] = useState<'off' | 'starting' | 'on'>('off');
   const [asked, setAsked] = useState<Array<{ question: string; answer: LessonAnswer | null }>>([]);
   const [typed, setTyped] = useState('');
+  const [quiz, setQuizState] = useState<Quiz | null>(null);
+  const quizRef = useRef<Quiz | null>(null);
+  const setQuiz = useCallback((q: Quiz | null) => {
+    quizRef.current = q;
+    setQuizState(q);
+  }, []);
   const screenReader = useScreenReader();
   useTitle(lesson ? `${lesson.title} · Lesson` : 'Lesson');
 
@@ -99,6 +109,7 @@ function LessonPlayer({ code }: { code: string }) {
         if (!live) return;
         setLoading(null);
         setLesson(l);
+        setQuiz(null); // a quiz in another language no longer fits
         let saved = 0;
         try {
           saved = Number(localStorage.getItem(place) ?? 0) || 0;
@@ -128,7 +139,7 @@ function LessonPlayer({ code }: { code: string }) {
       run.current++;
       stopSpeaking();
     };
-  }, [code, place, listenIn]);
+  }, [code, place, listenIn, setQuiz]);
 
   // The microphone stays on across language changes; it stops only when the student leaves the page.
   useEffect(() => () => capture.current?.stop(), []);
@@ -180,6 +191,8 @@ function LessonPlayer({ code }: { code: string }) {
     async (from: number) => {
       if (!lesson) return;
       stop();
+      const q = quizRef.current;
+      if (q && !q.done) setQuiz({ ...q, done: true }); // listening again ends a quiz in progress
       const token = ++run.current;
       if (screenReader) {
         // The student's screen reader reads the section on the page; Lekhak's voice stays quiet.
@@ -203,7 +216,7 @@ function LessonPlayer({ code }: { code: string }) {
       setMessage(lessonSay(L, 'end'));
       await speak(lessonSay(L, 'end'), lesson.language);
     },
-    [L, goTo, lesson, screenReader, stop],
+    [L, goTo, lesson, screenReader, setQuiz, stop],
   );
 
   const ask = useCallback(
@@ -226,6 +239,108 @@ function LessonPlayer({ code }: { code: string }) {
       }
     },
     [L, code, lesson, say, stop],
+  );
+
+  // ── "Quiz me" ──
+  const askQuestion = useCallback(
+    async (q: Quiz) => {
+      const item = q.questions[q.at];
+      if (!item) return;
+      await say(`${lessonSay(L, 'quizQuestion', q.at + 1, q.questions.length)} ${item.question}`);
+    },
+    [L, say],
+  );
+
+  /** After an answer or a skip: the next question, or the score. */
+  const nextQuestion = useCallback(
+    async (q: Quiz) => {
+      if (q.at + 1 < q.questions.length) {
+        const next = { ...q, at: q.at + 1 };
+        setQuiz(next);
+        return askQuestion(next);
+      }
+      const done = { ...q, done: true };
+      setQuiz(done);
+      const right = q.results.filter((r) => r.verdict === 'right').length;
+      earcon('start');
+      await say(lessonSay(L, 'score', right, q.questions.length));
+    },
+    [L, askQuestion, say, setQuiz],
+  );
+
+  const startQuiz = useCallback(
+    async (whole: boolean) => {
+      if (!lesson) return;
+      stop();
+      const section = whole ? null : indexRef.current;
+      setQuiz(null);
+      setMessage(lessonSay(L, 'quizMaking'));
+      try {
+        const made = await api.post<LessonQuiz>(`/api/lesson/${encodeURIComponent(code)}/quiz`, {
+          section,
+          language: lesson.language,
+          count: 3,
+        });
+        const q: Quiz = { questions: made.questions, at: 0, section, results: [], done: false };
+        setQuiz(q);
+        await say(lessonSay(L, 'quizStart', made.questions.length, section === null ? null : section + 1));
+        if (quizRef.current === q) await askQuestion(q);
+      } catch (err) {
+        earcon('error');
+        await say(errorMessage(err));
+      }
+    },
+    [L, askQuestion, code, lesson, say, setQuiz, stop],
+  );
+
+  const quizReply = useCallback(
+    async (reply: QuizReply) => {
+      const q = quizRef.current;
+      const item = q?.questions[q.at];
+      if (!q || q.done || !item) return;
+      switch (reply.kind) {
+        case 'repeat':
+          return askQuestion(q);
+        case 'help':
+          return say(lessonSay(L, 'quizHelp'));
+        case 'stop':
+          setQuiz({ ...q, done: true });
+          return say(lessonSay(L, 'quizStopped'));
+        case 'skip': {
+          const skipped = { ...q, results: [...q.results, { verdict: 'skipped' as const, said: '', feedback: '' }] };
+          setQuiz(skipped);
+          await say(`${lessonSay(L, 'skipped')} ${lessonSay(L, 'lessonSays')} ${item.quote}`);
+          return nextQuestion(skipped);
+        }
+        case 'answer': {
+          stop();
+          setMessage(lessonSay(L, 'checking'));
+          try {
+            const v = await api.post<QuizVerdict>(`/api/lesson/${encodeURIComponent(code)}/quiz/check`, {
+              question: item.question,
+              expected: item.answer,
+              quote: item.quote,
+              said: reply.said,
+              section: item.section,
+              language: lesson?.language,
+            });
+            if (quizRef.current !== q) return; // stopped or restarted meanwhile
+            const answered = { ...q, results: [...q.results, { verdict: v.verdict, said: reply.said, feedback: v.feedback }] };
+            setQuiz(answered);
+            earcon(v.verdict === 'right' ? 'saved' : v.verdict === 'partly' ? 'unsure' : 'warning');
+            // Right: the lesson sentence is read only when the student's words differ from it; otherwise always,
+            // so every answer ends on the lesson's own words.
+            const after = v.verdict === 'right' && !v.feedback ? '' : ` ${lessonSay(L, 'lessonSays')} ${item.quote}`;
+            await say(`${lessonSay(L, v.verdict)}${v.feedback ? ` ${v.feedback}` : ''}${after}`);
+            if (quizRef.current === answered) return nextQuestion(answered);
+          } catch (err) {
+            earcon('error');
+            await say(errorMessage(err));
+          }
+        }
+      }
+    },
+    [L, askQuestion, code, lesson, nextQuestion, say, setQuiz, stop],
   );
 
   const handle = useCallback(
@@ -265,19 +380,27 @@ function LessonPlayer({ code }: { code: string }) {
           return say(`${sectionIntro(lesson.sections, i, L)} ${lessonSay(L, 'again')}`);
         case 'help':
           return say(LESSON_HELP);
+        case 'quiz':
+          return startQuiz(command.whole);
         case 'ask':
           return ask(command.question);
       }
     },
-    [L, ask, lesson, paceIndex, readFrom, say, stop],
+    [L, ask, lesson, paceIndex, readFrom, say, startQuiz, stop],
   );
 
   const handleText = useCallback(
     async (text: string) => {
+      // During a quiz, what the student says is the answer (or skip, repeat, stop the quiz).
+      if (quizRef.current && !quizRef.current.done) {
+        const reply = parseQuizReply(text);
+        if (reply) await quizReply(reply);
+        return;
+      }
       const command = parseLessonCommand(text);
       if (command) await handle(command);
     },
-    [handle],
+    [handle, quizReply],
   );
 
   // The microphone outlives renders: it always calls the latest handler, so "faster" sees the current speed.
@@ -527,6 +650,12 @@ function LessonPlayer({ code }: { code: string }) {
                     {mic === 'starting' ? 'Turning on…' : 'Turn on voice commands'}
                   </button>
                 )}
+                <button className="btn" onClick={() => void startQuiz(false)} title="A few questions on this section">
+                  Quiz me
+                </button>
+                <button className="btn" onClick={() => void startQuiz(true)}>
+                  Quiz on the whole lesson
+                </button>
                 <button
                   type="button"
                   className={`btn hold-button ${listening ? 'hold-button-down' : ''}`}
@@ -555,17 +684,78 @@ function LessonPlayer({ code }: { code: string }) {
                   style={{ flex: 1, minWidth: 220 }}
                   value={typed}
                   onChange={(e) => setTyped(e.target.value)}
-                  placeholder="Ask about the lesson (what does Diwan mean?), or type a command (next, section 2)"
+                  placeholder={
+                    quiz && !quiz.done
+                      ? 'Type your answer, or: skip, repeat, stop the quiz'
+                      : 'Ask about the lesson (what does Diwan mean?), or type a command (next, section 2, quiz me)'
+                  }
                   lang={lesson.language}
                 />
                 <button className="btn" disabled={!typed.trim()}>
-                  Ask
+                  {quiz && !quiz.done ? 'Answer' : 'Ask'}
                 </button>
               </form>
               <p className="small muted">
-                Hold <span className="kbd">Space</span> (or the hold button) and say: next, previous, repeat, pause, faster, slower, section two, list the sections, where am I. Or ask any question about the lesson.
+                Hold <span className="kbd">Space</span> (or the hold button) and say: next, previous, repeat, pause, faster, slower, section two, list the sections, where am I, quiz me. Or ask any question about the lesson.
               </p>
             </section>
+
+            {quiz && (
+              <section className="card stack lesson-quiz" aria-labelledby="lesson-quiz-heading">
+                <div className="spread">
+                  <h2 id="lesson-quiz-heading">
+                    Quiz · {quiz.section === null ? 'whole lesson' : `section ${quiz.section + 1}`}
+                  </h2>
+                  {quiz.done ? (
+                    <span className="pill pill-accent">
+                      {quiz.results.filter((r) => r.verdict === 'right').length} of {quiz.questions.length} right
+                    </span>
+                  ) : (
+                    <div className="row">
+                      <button className="btn btn-sm" onClick={() => void quizReply({ kind: 'repeat' })}>
+                        Repeat question
+                      </button>
+                      <button className="btn btn-sm" onClick={() => void quizReply({ kind: 'skip' })}>
+                        Skip
+                      </button>
+                      <button className="btn btn-sm" onClick={() => void quizReply({ kind: 'stop' })}>
+                        Stop the quiz
+                      </button>
+                    </div>
+                  )}
+                </div>
+                <ol className="stack-sm lesson-quiz-list">
+                  {quiz.questions.map((item, i) => {
+                    const r = quiz.results[i];
+                    const current = !quiz.done && i === quiz.at;
+                    if (!r && !current && !quiz.done) return null; // questions not reached yet stay hidden
+                    return (
+                      <li key={i} aria-current={current ? 'step' : undefined} className={current ? 'lesson-quiz-current' : ''}>
+                        <strong lang={lesson.language}>{item.question}</strong>
+                        {r ? (
+                          <>
+                            <div className="row">
+                              <span className={`pill ${r.verdict === 'right' ? 'pill-ok' : r.verdict === 'partly' ? 'pill-warn' : ''}`}>
+                                {r.verdict === 'right' ? 'Right' : r.verdict === 'partly' ? 'Partly right' : r.verdict === 'wrong' ? 'Not quite' : 'Skipped'}
+                              </span>
+                              {r.said && <span className="small">Your answer: {r.said}</span>}
+                            </div>
+                            {r.feedback && <p className="small" lang={lesson.language}>{r.feedback}</p>}
+                            <p className="small muted" lang={lesson.language}>
+                              The lesson says: {item.quote}
+                            </p>
+                          </>
+                        ) : current ? (
+                          <p className="small muted">Hold the space bar (or the hold button) and say your answer, or type it below.</p>
+                        ) : (
+                          <p className="small muted">Not answered.</p>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ol>
+              </section>
+            )}
 
             {asked.length > 0 && (
               <section className="card stack" aria-labelledby="lesson-answers">
