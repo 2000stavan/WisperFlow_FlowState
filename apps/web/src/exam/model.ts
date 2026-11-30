@@ -170,6 +170,7 @@ function spoken(sentence: Sentence): string {
     const said = speakLatex(sentence.text);
     return said ? `Formula: ${said}.` : 'A formula.';
   }
+  if (sentence.kind === 'choice') return `Your answer: option ${sentence.text}.`;
   if (sentence.kind === 'diagram') {
     const d = parseDiagram(sentence.text);
     return d ? describe(d) : 'A diagram.';
@@ -276,7 +277,7 @@ export function skimText(answer: QuestionAnswer, words = 4): string {
     if (!paragraph.sentences.length) return;
     if (answer.paragraphs.length > 1) parts.push(`Paragraph ${p + 1}.`);
     paragraph.sentences.forEach((s, i) => {
-      const start = s.kind === 'formula' ? 'a formula' : s.kind === 'diagram' ? 'a diagram' : s.text.split(/\s+/).slice(0, words).join(' ').replace(/[.,!?;:।]+$/u, '');
+      const start = s.kind === 'formula' ? 'a formula' : s.kind === 'diagram' ? 'a diagram' : s.kind === 'choice' ? `answer ${s.text}` : s.text.split(/\s+/).slice(0, words).join(' ').replace(/[.,!?;:।]+$/u, '');
       const more = s.kind === 'text' && s.text.split(/\s+/).length > words ? '…' : '';
       parts.push(`${i + 1}: ${start}${more || '.'}`);
     });
@@ -297,9 +298,47 @@ export function insertsInMiddle(state: EditorState): boolean {
 export function questionIntro(q: Question): string {
   const devanagari = q.lang === 'hi-IN' || q.lang === 'mr-IN';
   const words = q.words ? (devanagari ? ` लगभग ${q.words} शब्द.` : ` About ${q.words} words.`) : '';
+  // Multiple choice (survey S1): each option with its letter, then how to answer.
+  const options = q.options?.length
+    ? devanagari
+      ? ` विकल्प: ${q.options.map((o, i) => `${optionLabel(i)}, ${o}.`).join(' ')} उत्तर देने के लिए कहिए: उत्तर और अक्षर.`
+      : ` Options: ${q.options.map((o, i) => `${optionLabel(i)}, ${o}.`).join(' ')} To answer, say answer and the letter.`
+    : '';
   return devanagari
-    ? `प्रश्न ${q.number}. ${q.text} ${q.marks} अंक.${words}`
-    : `Question ${q.number}. ${q.text} ${q.marks} ${q.marks === 1 ? 'mark' : 'marks'}.${words}`;
+    ? `प्रश्न ${q.number}. ${q.text} ${q.marks} अंक.${words}${options}`
+    : `Question ${q.number}. ${q.text} ${q.marks} ${q.marks === 1 ? 'mark' : 'marks'}.${words}${options}`;
+}
+
+/** 0 → "A" (survey S1). */
+export function optionLabel(index: number): string {
+  return String.fromCharCode(65 + index);
+}
+
+/**
+ * Survey S1: the chosen option is a "choice" sentence holding its letter, first in the answer. Changing it removes
+ * the old one and adds a new one (a delete and an insert in the log, as every change is).
+ */
+export function chooseOption(state: EditorState, letter: string, meta: SentenceMeta): EditorState {
+  const next = structuredClone(state);
+  const answer = currentAnswer(next.doc);
+  const counter = next.counters[answer.number]!;
+  for (const paragraph of answer.paragraphs) paragraph.sentences = paragraph.sentences.filter((s) => s.kind !== 'choice');
+  counter.s += 1;
+  answer.paragraphs[0]!.sentences.unshift({ id: `q${answer.number}-s${counter.s}`, text: letter, kind: 'choice', ...meta });
+  return next;
+}
+
+/** The letter chosen for a question, if any. */
+export function chosenOption(answer: QuestionAnswer): string | null {
+  return answer.paragraphs.flatMap((p) => p.sentences).find((s) => s.kind === 'choice')?.text ?? null;
+}
+
+/** "Questions 2 and 4 have no answer yet." (survey S1) */
+export function unansweredText(doc: AnswerDocument): string {
+  const empty = doc.answers.filter((a) => !a.paragraphs.some((p) => p.sentences.length)).map((a) => a.number);
+  if (!empty.length) return 'Every question has an answer.';
+  if (empty.length === 1) return `Question ${empty[0]} has no answer yet.`;
+  return `Questions ${empty.slice(0, -1).join(', ')} and ${empty.at(-1)} have no answer yet.`;
 }
 
 /** Words written in an answer (text sentences; formulas and diagrams aren't counted). */
@@ -561,6 +600,23 @@ export function applyEdit(
 
     case 'read_question':
       return { kind: 'say', say: questionIntro(q), lang: q.lang };
+
+    case 'choose': {
+      if (!q.options?.length) return { kind: 'noop', say: 'This question has no options to choose from. Dictate your answer instead.' };
+      const index = action.option.charCodeAt(0) - 65;
+      if (index >= q.options.length) return { kind: 'noop', say: `There is no option ${action.option}. The options are A to ${optionLabel(q.options.length - 1)}.` };
+      const before = chosenOption(currentAnswer(state.doc));
+      if (before === action.option) return { kind: 'say', say: `Your answer is already ${action.option}: ${q.options[index]}.`, lang: q.lang };
+      return {
+        kind: 'changed',
+        state: chooseOption(state, action.option, meta),
+        say: `${before ? `Changed from ${before} to` : 'Answer'} ${action.option}: ${q.options[index]}.`,
+        detail: 'choice',
+      };
+    }
+
+    case 'unanswered':
+      return { kind: 'say', say: unansweredText(state.doc), lang: 'en-IN' };
 
     case 'skim':
       return { kind: 'say', say: skimText(currentAnswer(state.doc)), lang: q.lang };

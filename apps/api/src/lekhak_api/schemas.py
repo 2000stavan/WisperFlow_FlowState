@@ -95,6 +95,13 @@ class DeleteAction(_Action):
     target: Annotated[SentenceRef | ParagraphRef, Field(discriminator="kind")]
 
 
+class ChooseAction(_Action):
+    """Survey S1: "answer B" on a multiple-choice question."""
+
+    action: Literal["choose"]
+    option: Annotated[str, StringConstraints(pattern=r"^[A-H]$")]
+
+
 class RewriteAction(_Action):
     """Survey S3: the next dictation replaces this sentence (a delete plus an insert from the new transcript)."""
 
@@ -132,7 +139,7 @@ class SimpleAction(_Action):
     action: Literal[
         "new_paragraph", "undo", "read_question", "next_question", "previous_question", "where_am_i",
         "time_left", "check_unsure", "help", "submit", "confirm", "cancel", "read_from_here", "insert_after_this",
-        "word_count", "read_all_questions", "read_flagged", "skim",
+        "word_count", "read_all_questions", "read_flagged", "skim", "unanswered",
     ]  # fmt: skip
 
 
@@ -184,6 +191,7 @@ class DiagramAction(_Action):
 EditAction = Annotated[
     DeleteAction
     | RewriteAction
+    | ChooseAction
     | ReplaceAction
     | SpellAction
     | FormulaAction
@@ -206,7 +214,8 @@ class Sentence(Model):
     id: str
     text: str
     #: "diagram": Mermaid flowchart source built by voice (TASKS 9.2).
-    kind: Literal["text", "formula", "diagram"] = "text"
+    #: "choice" (survey S1): the letter of the chosen option of a multiple-choice question.
+    kind: Literal["text", "formula", "diagram", "choice"] = "text"
     source: Literal["voice", "keyboard"]
     audio_id: str | None
 
@@ -242,6 +251,14 @@ class Question(Model):
     terms: Annotated[list[Annotated[str, StringConstraints(max_length=64)]], Field(max_length=50)]
     #: About how many words the answer should be (audit C1); None: not stated.
     words: Annotated[int, Field(gt=0, le=5000)] | None = None
+    #: Multiple choice (survey S1): the options, read out as A, B, C…; None for a written answer.
+    options: (
+        Annotated[
+            list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]],
+            Field(min_length=2, max_length=8),
+        ]
+        | None
+    ) = None
 
 
 class QuestionPaper(Model):
@@ -295,7 +312,8 @@ class VerifyRequest(Model):
     chain: list[LogEntry] | None = None
 
 
-SentenceOrigin = Literal["spoken", "voice_edit", "typed"]
+#: "scribe" (survey S11): typed by a human scribe and confirmed by the student's own spoken yes.
+SentenceOrigin = Literal["spoken", "voice_edit", "typed", "scribe"]
 
 
 class SentenceVoice(Model):
@@ -439,6 +457,14 @@ class QuestionInput(Model):
     lang: Language
     terms: Annotated[list[Term], Field(max_length=50)] = []
     words: Annotated[int, Field(gt=0, le=5000)] | None = None
+    #: Multiple choice (survey S1): the options, read out as A, B, C…; None for a written answer.
+    options: (
+        Annotated[
+            list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]],
+            Field(min_length=2, max_length=8),
+        ]
+        | None
+    ) = None
 
 
 class PaperDraft(Model):
@@ -476,6 +502,8 @@ class ExamRules(Model):
     allow_formulas: bool
     lock_screen: bool
     practice: bool
+    #: Survey S11: a human scribe types; each sentence joins the answer only when the student says yes.
+    scribe_assist: bool = False
 
 
 class RulesProfileInput(Model):
@@ -695,6 +723,25 @@ class VoiceSetup(Model):
     guardian_needed: bool = False
 
 
+class SttPreview(Model):
+    """Audit B4: what recognition hears so far in the sentence being spoken. Shown, never stored or written."""
+
+    text: str
+
+
+class CorrectionRequest(Model):
+    """Audit C9: a word the student corrected. heard: what recognition wrote ("" when the word was spelled out);
+    meant: the student's word."""
+
+    heard: Annotated[str, StringConstraints(strip_whitespace=True, max_length=64)] = ""
+    meant: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
+
+
+class CorrectionLearned(Model):
+    #: The word joined the student's voice profile (recognition favours it from now on).
+    added: bool
+
+
 class PhraseCheck(Model):
     """One subject word said by the student before the exam (audit C6)."""
 
@@ -876,6 +923,54 @@ class SealedSubmission(Model):
     signature: str
     #: What the QR code carries: base64url(canonical JSON of the seal) + "." + signature.
     payload: str
+
+
+class BoxResult(Model):
+    """One submitted answer in an exam-box bundle (audit B8)."""
+
+    name: str
+    roll_number: str
+    submitted_at: str
+    submitted_by: str | None = None
+    #: The exam box's own verification at submission (its witness log stays on the box).
+    verified: bool | None = None
+    #: The signed seal, as printed in the QR code.
+    payload: str
+    document: AnswerDocument
+
+
+class ExamBoxBundle(Model):
+    """Audit B8: a hall server's ("exam box") signed results, to carry to the school's server."""
+
+    format: Literal["lekhak-exam-box/1"]
+    exported_at: str
+    key_id: str
+    #: The exam box's Ed25519 public key, base64url.
+    public_key: str
+    exam_title: str
+    rules: "ExamRules"
+    paper: QuestionPaper
+    results: Annotated[list[BoxResult], Field(max_length=2000)]
+
+
+class BoxImportRequest(Model):
+    bundle: ExamBoxBundle
+    #: Read off the exam box's screen: the trust anchor for its signatures.
+    expected_key_id: Annotated[str, StringConstraints(strip_whitespace=True, min_length=4, max_length=64)]
+
+
+class BoxImportSummary(Model):
+    id: str
+    exam_title: str
+    key_id: str
+    imported_at: str
+    exported_at: str
+    results: int
+
+
+class BoxImportDetail(BoxImportSummary):
+    paper: QuestionPaper
+    rows: list[BoxResult]
 
 
 class SubmitResponse(Model):

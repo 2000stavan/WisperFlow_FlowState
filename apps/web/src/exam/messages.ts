@@ -122,6 +122,18 @@ export const MESSAGES = {
       mr: `या पेपरमध्ये ${questions} प्रश्न, ${marks} गुण आणि ${mr} आहेत. आधी सगळे प्रश्न ऐकण्यासाठी बटण दाबून म्हणा सगळे प्रश्न वाचा. `,
     };
   },
+  /** Survey S11, scribe-assist mode. */
+  scribeAsk: (text: string): Table => ({
+    en: `The scribe wrote: ${text}. Is that what you said? Hold the key and say yes, or no.`,
+    hi: `लेखक ने लिखा: ${text}। क्या आपने यही कहा था? बटन दबाकर हाँ या नहीं कहिए।`,
+    mr: `लेखनिकाने लिहिले: ${text}. तुम्ही हेच म्हणालात का? बटण दाबून हो किंवा नाही म्हणा.`,
+  }),
+  scribeAdded: (): Table => ({ en: 'Added to your answer.', hi: 'आपके उत्तर में जोड़ दिया।', mr: 'तुमच्या उत्तरात जोडले.' }),
+  scribeNeedsVoice: (): Table => ({
+    en: 'Only the student can confirm. Hold the key and say yes, in your own voice.',
+    hi: 'केवल विद्यार्थी पुष्टि कर सकता है। बटन दबाकर अपनी आवाज़ में हाँ कहिए।',
+    mr: 'फक्त विद्यार्थीच खात्री करू शकतो. बटण दाबून स्वतःच्या आवाजात हो म्हणा.',
+  }),
   /** Survey S3. */
   rewriteAsk: (n: number): Table => ({
     en: `Say the new sentence ${n} now. Hold the key and say cancel to keep it.`,

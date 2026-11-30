@@ -10,6 +10,7 @@ import {
   sealEntry,
   sha256Hex,
   type AttestedSttResult,
+  type SttPreview,
   type CandidateSession,
   type ClockStart,
   type EditAction,
@@ -79,6 +80,8 @@ type Pending =
   | { kind: 'delete'; action: EditAction; audioHash: string | null; audioId: string | null; transcriptId: string | null }
   /** Survey S3: the next dictation replaces this sentence. */
   | { kind: 'rewrite'; sentenceId: string; number: number }
+  /** Survey S11: the scribe typed this; it joins the answer when the student says yes. */
+  | { kind: 'scribe'; text: string }
   | null;
 
 export interface ExamView {
@@ -93,6 +96,8 @@ export interface ExamView {
   level: number;
   message: string;
   heard: string;
+  /** Audit B4: what recognition hears so far, while the student is still speaking (shown only). */
+  interim: string;
   pending: Pending;
   unsure: UnsureWord[];
   remainingMs: number;
@@ -143,6 +148,7 @@ export class ExamController {
     level: 0,
     message: 'Loading your exam…',
     heard: '',
+    interim: '',
     pending: null,
     unsure: [],
     remainingMs: 0,
@@ -462,6 +468,7 @@ export class ExamController {
       (db) => {
         if (this.state.input === 'listening' || this.state.input === 'command') this.set({ level: Math.max(0, Math.min(1, (db + 60) / 45)) });
       },
+      (pcm) => void this.preview(pcm),
     );
     try {
       await this.capture.start();
@@ -497,6 +504,25 @@ export class ExamController {
     if (practice) await this.say(instruction(practice, this.exercises));
   }
 
+  /** Audit B4: one preview at a time; the answer only ever gets the finished clip's witnessed transcript. */
+  private previewing = false;
+  private previewOff = false;
+
+  private async preview(pcm: Float32Array): Promise<void> {
+    const { session, editor } = this.state;
+    if (this.previewing || this.previewOff || !session || !editor || this.state.input !== 'listening') return;
+    this.previewing = true;
+    try {
+      const q = currentQuestion(editor.doc, session.paper);
+      const heard = await api.upload<SttPreview>(`/api/candidate/stt/preview?question=${q.number}`, encodeWav(pcm, SAMPLE_RATE), 'audio/wav');
+      if (heard.text.trim() && this.state.input === 'listening') this.set({ interim: heard.text.trim() });
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) this.previewOff = true; // turned off on this server
+    } finally {
+      this.previewing = false;
+    }
+  }
+
   pause(): void {
     this.capture?.stop();
     this.capture = undefined;
@@ -520,6 +546,7 @@ export class ExamController {
   private async handleSegment(segment: CapturedSegment): Promise<void> {
     const { session, editor } = this.state;
     if (!session || !editor || this.state.phase !== 'ready') return;
+    if (this.state.interim) this.set({ interim: '' }); // the finished clip's words take over
     if (this.state.paused) {
       await this.sayIn('pausedWait');
       return;
@@ -679,12 +706,18 @@ export class ExamController {
 
   typeInput(raw: string): Promise<void> {
     const text = raw.trim();
-    if (!text || !this.state.session?.exam.rules.allowKeyboard) return Promise.resolve();
+    const rules = this.state.session?.exam.rules;
+    if (!text || !(rules?.allowKeyboard || rules?.scribeAssist)) return Promise.resolve();
     return this.enqueue(async () => {
       await this.openPaper();
       this.set({ heard: `Typed: ${text}` });
       if (text.startsWith('/')) await this.runCommand(text.slice(1), null, null, null);
-      else await this.dictate(text, { source: 'keyboard', audioId: null }, null, null);
+      else if (rules?.scribeAssist) {
+        // Survey S11: read the scribe's words back; the student decides.
+        this.set({ pending: { kind: 'scribe', text } });
+        earcon('command-on');
+        await this.say(this.tr('scribeAsk', text), currentQuestion(this.state.editor!.doc, this.state.session!.paper).lang);
+      } else await this.dictate(text, { source: 'keyboard', audioId: null }, null, null);
     });
   }
 
@@ -881,6 +914,24 @@ export class ExamController {
         await this.sayIn('cancelled');
         return true;
       }
+      if (pending.kind === 'scribe') {
+        if (!audioHash || !transcriptId) {
+          // Only the student's own spoken yes counts; a typed yes would be the scribe confirming themselves.
+          this.set({ pending });
+          earcon('error');
+          await this.sayIn('scribeNeedsVoice');
+          return true;
+        }
+        await this.commit(appendText(editor, pending.text, { source: 'keyboard', audioId }), {
+          source: 'command',
+          audioHash,
+          transcriptId,
+          scribe: true,
+        });
+        earcon('saved');
+        await this.sayIn('scribeAdded');
+        return true;
+      }
       if (pending.kind === 'rewrite') {
         this.set({ pending });
         await this.sayIn('rewriteWaiting', pending.number);
@@ -1014,6 +1065,11 @@ export class ExamController {
           return true;
         }
         if (outcome.kind === 'changed') {
+          // Audit C9: a misheard word the student fixed by voice joins their voice profile (the server decides).
+          if (audioHash && (action.action === 'replace' || action.action === 'spell')) {
+            const correction = action.action === 'replace' ? { heard: action.find, meant: action.replaceWith } : { heard: '', meant: action.letters };
+            void api.post('/api/candidate/voice/learn', correction).catch(() => undefined);
+          }
           await this.commit(outcome.state, {
             source: 'command',
             audioHash,
@@ -1055,6 +1111,8 @@ export class ExamController {
       transcriptId: string | null;
       detail?: string | null;
       movedId?: string | null;
+      /** Survey S11: inserts written by the scribe and confirmed by the student. */
+      scribe?: boolean;
     },
     pushHistory = true,
   ): Promise<void> {
@@ -1077,7 +1135,12 @@ export class ExamController {
               textHash: await hashText(change.sentence.text),
               audioHash: meta.audioHash,
               source: meta.source,
-              detail: change.sentence.kind === 'formula' || change.sentence.kind === 'diagram' ? change.sentence.kind : null,
+              detail:
+                change.sentence.kind === 'formula' || change.sentence.kind === 'diagram' || change.sentence.kind === 'choice'
+                  ? change.sentence.kind
+                  : meta.scribe
+                    ? 'scribe'
+                    : null,
               layoutHash,
               // The server's record of the words behind this change (absent when typed).
               ...(meta.transcriptId ? { transcriptId: meta.transcriptId } : {}),

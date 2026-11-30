@@ -119,6 +119,9 @@ class Vault:
     def student(self, row) -> DataKey:
         return self._key(row, f"student:{row.id}")
 
+    def box_import(self, row) -> DataKey:
+        return self._key(row, f"box:{row.id}")
+
     def new_wrapped(self, scope: str) -> bytes:
         return self.ring.wrap(os.urandom(32), scope)
 

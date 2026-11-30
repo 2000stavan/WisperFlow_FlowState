@@ -1436,6 +1436,154 @@
     }
    }
   },
+  "/api/teacher/exams/{exam_id}/box-export": {
+   "get": {
+    "tags": [
+     "teacher"
+    ],
+    "summary": "Exam Box Export",
+    "description": "Audit B8: this server as the hall's exam box: every submitted answer with its signed seal, for the school.",
+    "operationId": "exam_box_export_api_teacher_exams__exam_id__box_export_get",
+    "parameters": [
+     {
+      "name": "exam_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Exam Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/teacher/box-imports": {
+   "get": {
+    "tags": [
+     "teacher"
+    ],
+    "summary": "Exam Box Imports",
+    "operationId": "exam_box_imports_api_teacher_box_imports_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/BoxImportSummary"
+         },
+         "type": "array",
+         "title": "Response Exam Box Imports Api Teacher Box Imports Get"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "teacher"
+    ],
+    "summary": "Exam Box Import",
+    "description": "Audit B8: imports an exam box's bundle on the school's server after checking every seal.",
+    "operationId": "exam_box_import_api_teacher_box_imports_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BoxImportRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BoxImportSummary"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/teacher/box-imports/{import_id}": {
+   "get": {
+    "tags": [
+     "teacher"
+    ],
+    "summary": "Exam Box Import Detail",
+    "operationId": "exam_box_import_detail_api_teacher_box_imports__import_id__get",
+    "parameters": [
+     {
+      "name": "import_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Import Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BoxImportDetail"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/teacher/exams/{exam_id}/export": {
    "get": {
     "tags": [
@@ -2076,6 +2224,48 @@
     }
    }
   },
+  "/api/candidate/voice/learn": {
+   "post": {
+    "tags": [
+     "candidate"
+    ],
+    "summary": "Voice Learn",
+    "description": "Audit C9, the part that fits a hackathon: the voice profile learns from the student's own corrections.\nWhen recognition mishears a word and the student fixes it by voice (replace, or spelling it out), the right\nword joins their voice profile, so recognition favours it in this exam and the next. It only steers what\nrecognition listens for: it never changes what was heard or what verifies. (Models trained on one student's\nspeech are future research.)",
+    "operationId": "voice_learn_api_candidate_voice_learn_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CorrectionRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CorrectionLearned"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/candidate/voice/settings": {
    "post": {
     "tags": [
@@ -2443,6 +2633,51 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/AttestedSttResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/candidate/stt/preview": {
+   "post": {
+    "tags": [
+     "candidate"
+    ],
+    "summary": "Speech Preview",
+    "description": "Audit B4: the sentence so far, while the student is still speaking, so the words appear as they talk.\nOnly shown: nothing is stored, no transcript is made, and it can't become part of the answer. The finished\nclip goes through /stt as before, and only that is written and witnessed.",
+    "operationId": "speech_preview_api_candidate_stt_preview_post",
+    "parameters": [
+     {
+      "name": "question",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "exclusiveMinimum": 0,
+       "default": 1,
+       "title": "Question"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SttPreview"
         }
        }
       }
@@ -2835,6 +3070,225 @@
     ],
     "title": "AudioInfo"
    },
+   "BoxImportDetail": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "examTitle": {
+      "type": "string",
+      "title": "Examtitle"
+     },
+     "keyId": {
+      "type": "string",
+      "title": "Keyid"
+     },
+     "importedAt": {
+      "type": "string",
+      "title": "Importedat"
+     },
+     "exportedAt": {
+      "type": "string",
+      "title": "Exportedat"
+     },
+     "results": {
+      "type": "integer",
+      "title": "Results"
+     },
+     "paper": {
+      "$ref": "#/components/schemas/QuestionPaper-Output"
+     },
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/BoxResult-Output"
+      },
+      "type": "array",
+      "title": "Rows"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "examTitle",
+     "keyId",
+     "importedAt",
+     "exportedAt",
+     "results",
+     "paper",
+     "rows"
+    ],
+    "title": "BoxImportDetail"
+   },
+   "BoxImportRequest": {
+    "properties": {
+     "bundle": {
+      "$ref": "#/components/schemas/ExamBoxBundle"
+     },
+     "expectedKeyId": {
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 4,
+      "title": "Expectedkeyid"
+     }
+    },
+    "type": "object",
+    "required": [
+     "bundle",
+     "expectedKeyId"
+    ],
+    "title": "BoxImportRequest"
+   },
+   "BoxImportSummary": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "examTitle": {
+      "type": "string",
+      "title": "Examtitle"
+     },
+     "keyId": {
+      "type": "string",
+      "title": "Keyid"
+     },
+     "importedAt": {
+      "type": "string",
+      "title": "Importedat"
+     },
+     "exportedAt": {
+      "type": "string",
+      "title": "Exportedat"
+     },
+     "results": {
+      "type": "integer",
+      "title": "Results"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "examTitle",
+     "keyId",
+     "importedAt",
+     "exportedAt",
+     "results"
+    ],
+    "title": "BoxImportSummary"
+   },
+   "BoxResult-Input": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "rollNumber": {
+      "type": "string",
+      "title": "Rollnumber"
+     },
+     "submittedAt": {
+      "type": "string",
+      "title": "Submittedat"
+     },
+     "submittedBy": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Submittedby"
+     },
+     "verified": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Verified"
+     },
+     "payload": {
+      "type": "string",
+      "title": "Payload"
+     },
+     "document": {
+      "$ref": "#/components/schemas/AnswerDocument-Input"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "rollNumber",
+     "submittedAt",
+     "payload",
+     "document"
+    ],
+    "title": "BoxResult",
+    "description": "One submitted answer in an exam-box bundle (audit B8)."
+   },
+   "BoxResult-Output": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "rollNumber": {
+      "type": "string",
+      "title": "Rollnumber"
+     },
+     "submittedAt": {
+      "type": "string",
+      "title": "Submittedat"
+     },
+     "submittedBy": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Submittedby"
+     },
+     "verified": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Verified"
+     },
+     "payload": {
+      "type": "string",
+      "title": "Payload"
+     },
+     "document": {
+      "$ref": "#/components/schemas/AnswerDocument-Output"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "rollNumber",
+     "submittedAt",
+     "submittedBy",
+     "verified",
+     "payload",
+     "document"
+    ],
+    "title": "BoxResult",
+    "description": "One submitted answer in an exam-box bundle (audit B8)."
+   },
    "CandidateExam": {
     "properties": {
      "id": {
@@ -2846,7 +3300,7 @@
       "title": "Title"
      },
      "rules": {
-      "$ref": "#/components/schemas/ExamRules"
+      "$ref": "#/components/schemas/ExamRules-Output"
      },
      "status": {
       "type": "string",
@@ -2877,7 +3331,7 @@
       "$ref": "#/components/schemas/CandidateExam"
      },
      "paper": {
-      "$ref": "#/components/schemas/QuestionPaper"
+      "$ref": "#/components/schemas/QuestionPaper-Output"
      },
      "student": {
       "$ref": "#/components/schemas/CandidateStudent"
@@ -3147,6 +3601,34 @@
     ],
     "title": "CandidateStudent"
    },
+   "ChooseAction": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "action",
+      "title": "Type",
+      "default": "action"
+     },
+     "action": {
+      "type": "string",
+      "const": "choose",
+      "title": "Action"
+     },
+     "option": {
+      "type": "string",
+      "pattern": "^[A-H]$",
+      "title": "Option"
+     }
+    },
+    "type": "object",
+    "required": [
+     "type",
+     "action",
+     "option"
+    ],
+    "title": "ChooseAction",
+    "description": "Survey S1: \"answer B\" on a multiple-choice question."
+   },
    "CleanupRequest": {
     "properties": {
      "text": {
@@ -3232,6 +3714,9 @@
           "$ref": "#/components/schemas/RewriteAction"
          },
          {
+          "$ref": "#/components/schemas/ChooseAction"
+         },
+         {
           "$ref": "#/components/schemas/ReplaceAction"
          },
          {
@@ -3273,6 +3758,7 @@
          "mapping": {
           "cancel": "#/components/schemas/SimpleAction",
           "check_unsure": "#/components/schemas/SimpleAction",
+          "choose": "#/components/schemas/ChooseAction",
           "confirm": "#/components/schemas/SimpleAction",
           "delete": "#/components/schemas/DeleteAction",
           "diagram": "#/components/schemas/DiagramAction",
@@ -3298,6 +3784,7 @@
           "spell": "#/components/schemas/SpellAction",
           "submit": "#/components/schemas/SimpleAction",
           "time_left": "#/components/schemas/SimpleAction",
+          "unanswered": "#/components/schemas/SimpleAction",
           "undo": "#/components/schemas/SimpleAction",
           "where_am_i": "#/components/schemas/SimpleAction",
           "word_count": "#/components/schemas/SimpleAction",
@@ -3365,6 +3852,41 @@
      "questionCount"
     ],
     "title": "CommandRequest"
+   },
+   "CorrectionLearned": {
+    "properties": {
+     "added": {
+      "type": "boolean",
+      "title": "Added"
+     }
+    },
+    "type": "object",
+    "required": [
+     "added"
+    ],
+    "title": "CorrectionLearned"
+   },
+   "CorrectionRequest": {
+    "properties": {
+     "heard": {
+      "type": "string",
+      "maxLength": 64,
+      "title": "Heard",
+      "default": ""
+     },
+     "meant": {
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Meant"
+     }
+    },
+    "type": "object",
+    "required": [
+     "meant"
+    ],
+    "title": "CorrectionRequest",
+    "description": "Audit C9: a word the student corrected. heard: what recognition wrote (\"\" when the word was spelled out);\nmeant: the student's word."
    },
    "DeleteAction": {
     "properties": {
@@ -3606,7 +4128,7 @@
       "title": "Status"
      },
      "rules": {
-      "$ref": "#/components/schemas/ExamRules"
+      "$ref": "#/components/schemas/ExamRules-Output"
      },
      "createdAt": {
       "type": "string",
@@ -3662,6 +4184,58 @@
     ],
     "title": "Exam"
    },
+   "ExamBoxBundle": {
+    "properties": {
+     "format": {
+      "type": "string",
+      "const": "lekhak-exam-box/1",
+      "title": "Format"
+     },
+     "exportedAt": {
+      "type": "string",
+      "title": "Exportedat"
+     },
+     "keyId": {
+      "type": "string",
+      "title": "Keyid"
+     },
+     "publicKey": {
+      "type": "string",
+      "title": "Publickey"
+     },
+     "examTitle": {
+      "type": "string",
+      "title": "Examtitle"
+     },
+     "rules": {
+      "$ref": "#/components/schemas/ExamRules-Input"
+     },
+     "paper": {
+      "$ref": "#/components/schemas/QuestionPaper-Input"
+     },
+     "results": {
+      "items": {
+       "$ref": "#/components/schemas/BoxResult-Input"
+      },
+      "type": "array",
+      "maxItems": 2000,
+      "title": "Results"
+     }
+    },
+    "type": "object",
+    "required": [
+     "format",
+     "exportedAt",
+     "keyId",
+     "publicKey",
+     "examTitle",
+     "rules",
+     "paper",
+     "results"
+    ],
+    "title": "ExamBoxBundle",
+    "description": "Audit B8: a hall server's (\"exam box\") signed results, to carry to the school's server."
+   },
    "ExamDetail": {
     "properties": {
      "id": {
@@ -3694,7 +4268,7 @@
       "title": "Status"
      },
      "rules": {
-      "$ref": "#/components/schemas/ExamRules"
+      "$ref": "#/components/schemas/ExamRules-Output"
      },
      "createdAt": {
       "type": "string",
@@ -3733,7 +4307,7 @@
       "title": "Closedat"
      },
      "paper": {
-      "$ref": "#/components/schemas/QuestionPaper"
+      "$ref": "#/components/schemas/QuestionPaper-Output"
      },
      "rubric": {
       "items": {
@@ -3776,7 +4350,7 @@
       "title": "Paperid"
      },
      "rules": {
-      "$ref": "#/components/schemas/ExamRules"
+      "$ref": "#/components/schemas/ExamRules-Input"
      }
     },
     "type": "object",
@@ -3787,7 +4361,7 @@
     ],
     "title": "ExamInput"
    },
-   "ExamRules": {
+   "ExamRules-Input": {
     "properties": {
      "durationMinutes": {
       "type": "integer",
@@ -3820,6 +4394,11 @@
      "practice": {
       "type": "boolean",
       "title": "Practice"
+     },
+     "scribeAssist": {
+      "type": "boolean",
+      "title": "Scribeassist",
+      "default": false
      }
     },
     "type": "object",
@@ -3831,6 +4410,59 @@
      "allowFormulas",
      "lockScreen",
      "practice"
+    ],
+    "title": "ExamRules"
+   },
+   "ExamRules-Output": {
+    "properties": {
+     "durationMinutes": {
+      "type": "integer",
+      "maximum": 600.0,
+      "minimum": 1.0,
+      "title": "Durationminutes"
+     },
+     "extraTimeMinutes": {
+      "type": "integer",
+      "maximum": 300.0,
+      "minimum": 0.0,
+      "title": "Extratimeminutes"
+     },
+     "strictMode": {
+      "type": "boolean",
+      "title": "Strictmode"
+     },
+     "allowKeyboard": {
+      "type": "boolean",
+      "title": "Allowkeyboard"
+     },
+     "allowFormulas": {
+      "type": "boolean",
+      "title": "Allowformulas"
+     },
+     "lockScreen": {
+      "type": "boolean",
+      "title": "Lockscreen"
+     },
+     "practice": {
+      "type": "boolean",
+      "title": "Practice"
+     },
+     "scribeAssist": {
+      "type": "boolean",
+      "title": "Scribeassist",
+      "default": false
+     }
+    },
+    "type": "object",
+    "required": [
+     "durationMinutes",
+     "extraTimeMinutes",
+     "strictMode",
+     "allowKeyboard",
+     "allowFormulas",
+     "lockScreen",
+     "practice",
+     "scribeAssist"
     ],
     "title": "ExamRules"
    },
@@ -4806,7 +5438,7 @@
      },
      "questions": {
       "items": {
-       "$ref": "#/components/schemas/Question"
+       "$ref": "#/components/schemas/Question-Output"
       },
       "type": "array",
       "minItems": 1,
@@ -5135,7 +5767,7 @@
     "title": "Pulse",
     "description": "What the exam page asks for every few seconds: the clock, a pause, and new announcements."
    },
-   "Question": {
+   "Question-Input": {
     "properties": {
      "id": {
       "type": "string",
@@ -5194,6 +5826,114 @@
        }
       ],
       "title": "Words"
+     },
+     "options": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string",
+         "maxLength": 300,
+         "minLength": 1
+        },
+        "type": "array",
+        "maxItems": 8,
+        "minItems": 2
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Options"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "number",
+     "text",
+     "marks",
+     "lang",
+     "terms"
+    ],
+    "title": "Question"
+   },
+   "Question-Output": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "number": {
+      "type": "integer",
+      "exclusiveMinimum": 0.0,
+      "title": "Number"
+     },
+     "text": {
+      "type": "string",
+      "minLength": 1,
+      "title": "Text"
+     },
+     "marks": {
+      "type": "number",
+      "minimum": 0.0,
+      "title": "Marks"
+     },
+     "lang": {
+      "type": "string",
+      "enum": [
+       "en-IN",
+       "hi-IN",
+       "mr-IN",
+       "bn-IN",
+       "gu-IN",
+       "kn-IN",
+       "ml-IN",
+       "od-IN",
+       "pa-IN",
+       "ta-IN",
+       "te-IN"
+      ],
+      "title": "Lang"
+     },
+     "terms": {
+      "items": {
+       "type": "string",
+       "maxLength": 64
+      },
+      "type": "array",
+      "maxItems": 50,
+      "title": "Terms"
+     },
+     "words": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 5000.0,
+        "exclusiveMinimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Words"
+     },
+     "options": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string",
+         "maxLength": 300,
+         "minLength": 1
+        },
+        "type": "array",
+        "maxItems": 8,
+        "minItems": 2
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Options"
      }
     },
     "type": "object",
@@ -5204,7 +5944,8 @@
      "marks",
      "lang",
      "terms",
-     "words"
+     "words",
+     "options"
     ],
     "title": "Question"
    },
@@ -5314,6 +6055,24 @@
        }
       ],
       "title": "Words"
+     },
+     "options": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string",
+         "maxLength": 300,
+         "minLength": 1
+        },
+        "type": "array",
+        "maxItems": 8,
+        "minItems": 2
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Options"
      }
     },
     "type": "object",
@@ -5376,6 +6135,24 @@
        }
       ],
       "title": "Words"
+     },
+     "options": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string",
+         "maxLength": 300,
+         "minLength": 1
+        },
+        "type": "array",
+        "maxItems": 8,
+        "minItems": 2
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Options"
      }
     },
     "type": "object",
@@ -5384,7 +6161,8 @@
      "marks",
      "lang",
      "terms",
-     "words"
+     "words",
+     "options"
     ],
     "title": "QuestionInput"
    },
@@ -5432,7 +6210,7 @@
     ],
     "title": "QuestionMark"
    },
-   "QuestionPaper": {
+   "QuestionPaper-Input": {
     "properties": {
      "id": {
       "type": "string",
@@ -5449,7 +6227,40 @@
      },
      "questions": {
       "items": {
-       "$ref": "#/components/schemas/Question"
+       "$ref": "#/components/schemas/Question-Input"
+      },
+      "type": "array",
+      "minItems": 1,
+      "title": "Questions"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "subject",
+     "questions"
+    ],
+    "title": "QuestionPaper"
+   },
+   "QuestionPaper-Output": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "title": {
+      "type": "string",
+      "minLength": 1,
+      "title": "Title"
+     },
+     "subject": {
+      "type": "string",
+      "title": "Subject"
+     },
+     "questions": {
+      "items": {
+       "$ref": "#/components/schemas/Question-Output"
       },
       "type": "array",
       "minItems": 1,
@@ -5615,7 +6426,7 @@
       "title": "Title"
      },
      "rules": {
-      "$ref": "#/components/schemas/ExamRules"
+      "$ref": "#/components/schemas/ExamRules-Output"
      }
     },
     "type": "object",
@@ -5793,7 +6604,7 @@
       "title": "Name"
      },
      "rules": {
-      "$ref": "#/components/schemas/ExamRules"
+      "$ref": "#/components/schemas/ExamRules-Output"
      },
      "id": {
       "type": "string",
@@ -5822,7 +6633,7 @@
       "title": "Name"
      },
      "rules": {
-      "$ref": "#/components/schemas/ExamRules"
+      "$ref": "#/components/schemas/ExamRules-Input"
      }
     },
     "type": "object",
@@ -5953,7 +6764,8 @@
       "enum": [
        "text",
        "formula",
-       "diagram"
+       "diagram",
+       "choice"
       ],
       "title": "Kind",
       "default": "text"
@@ -6002,7 +6814,8 @@
       "enum": [
        "text",
        "formula",
-       "diagram"
+       "diagram",
+       "choice"
       ],
       "title": "Kind",
       "default": "text"
@@ -6098,7 +6911,8 @@
         "enum": [
          "spoken",
          "voice_edit",
-         "typed"
+         "typed",
+         "scribe"
         ]
        },
        {
@@ -6241,7 +7055,7 @@
       "$ref": "#/components/schemas/Student"
      },
      "paper": {
-      "$ref": "#/components/schemas/QuestionPaper"
+      "$ref": "#/components/schemas/QuestionPaper-Output"
      },
      "startedAt": {
       "type": "string",
@@ -6486,7 +7300,8 @@
        "word_count",
        "read_all_questions",
        "read_flagged",
-       "skim"
+       "skim",
+       "unanswered"
       ],
       "title": "Action"
      }
@@ -6803,6 +7618,20 @@
      "status"
     ],
     "title": "StatusRequest"
+   },
+   "SttPreview": {
+    "properties": {
+     "text": {
+      "type": "string",
+      "title": "Text"
+     }
+    },
+    "type": "object",
+    "required": [
+     "text"
+    ],
+    "title": "SttPreview",
+    "description": "Audit B4: what recognition hears so far in the sentence being spoken. Shown, never stored or written."
    },
    "SttResult": {
     "properties": {

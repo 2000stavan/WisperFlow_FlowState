@@ -28,6 +28,8 @@ npm run dev          # FastAPI on :8787 + web app on :5173
 
 Open http://localhost:5173. API docs: http://localhost:8787/api/docs.
 
+**Online with HTTPS** (the live link): one script on a fresh Ubuntu server, no domain needed. See [docs/deploy-live.md](docs/deploy-live.md).
+
 From a fresh clone: `npm run setup` installs several GB of voice-model libraries, and the first start downloads about 1 GB of model weights. For a quick start without them, run `npm ci` and `uv --directory apps/api sync --no-group ml`, and put `ML_MODELS=` in `apps/api/.env`. (`npm run dev` uses `uv run`, which installs the libraries anyway; the empty `ML_MODELS` stops the weight download.)
 
 **Sarvam key.** All AI runs on Sarvam with one key: speech-to-text, Indian-language voices, the language model and document reading. The API reads `SARVAM_API_KEY` from your environment or from `apps/api/.env` (copy `apps/api/.env.example`). Without a key, typing still works and AI features say clearly that the key is missing.
@@ -80,6 +82,7 @@ Join with code and roll number, press **Start** and speak. Hold **Space** (or a 
 - formula *x squared plus two x equals zero* (read back, then confirm)
 - read my answer, read the question, next question, question two
 - rewrite sentence 2 (then say the new sentence), skim, read flagged words
+- answer B, change to C, which questions are unanswered (multiple choice)
 - check words (the AI flags likely mishearings)
 - how much time is left, where am I, help
 - go to sentence 3, go to paragraph 2, next / previous sentence, read from here, insert after this, move this sentence up / down (Lekhak says where you are after every move)
@@ -121,12 +124,12 @@ After submitting, the student can rate the exam from 1 to 5 and leave a spoken o
 
 ## Known limitations
 
-- **Words appear after you pause, not while you speak.** Streaming recognition is not built.
-- **No offline "exam box".** The server can run on a laptop in the hall (Docker), but there is no server that later syncs a hall's results to the school's server (audit B8).
-- **Impaired speech:** there are no personalised recognition models. This is future research.
+- **Words while speaking are a preview**: the sentence so far every 2 seconds, then the final words when you pause (true streaming recognition isn't used).
+- **Exam box imports are a signed record**, not a full copy: the school server checks every answer against the box's signature, but the box's witness log stays on the box.
+- **Impaired speech:** the voice profile learns from each student's corrections, but there are no recognition models trained on one student's speech. That is future research.
+- **Braille maths** uses the basic Nemeth Code; a braille transcriber should check real sheets.
 - Not yet tested by a person with a real microphone: the microphone check, subject words, resending after a network drop, Hindi and Marathi spoken feedback, the unsure-word tone, a second laptop over HTTPS ([checklist](docs/manual-testing.md)). No tests with blind students yet.
 - Spoken editing feedback ("Replaced…", positions, skim) and the AI's feedback are English only; other messages are English, Hindi and Marathi.
-- No multiple-choice questions yet (survey S1).
 - The Your rights page summarises the 2022 and 2025 Government of India guidelines; what applies to competitive exams after 31 Mar 2026 wasn't confirmed, and the 2018 guidelines are linked, not summarised.
 - **Study mode is closed only for the browser signed in to the exam.** The same student in another browser or a private window can still open `/study` during the exam; only the locked kiosk (`desktop/kiosk`) blocks it.
 - **The questions are hidden on the exam page until Start**, so the paper isn't read before the clock runs. The paper is still sent to the browser when the student joins, so someone using the browser's developer tools could read it early.
@@ -138,4 +141,4 @@ After submitting, the student can rate the exam from 1 to 5 and leave a spoken o
 
 ## Status
 
-See [`TASKS.md`](TASKS.md). Phases 0–10 are done, including second-voice detection (3.6) and offline Indian-language recognition with IndicConformer (5.2), plus the audit fixes (groups A–C, except B4, B8 and C9) and the survey features S2, S3, S5, S6, S10 and S13. Phase 3's noise removal (3.3) failed its A/B test and is off; 3.7 and 9.5 still need a real-microphone test. In short: the FastAPI backend replaces the old Node server, the server attests every transcript, voice checks (voiceprint, anti-spoofing, browser VAD) are in, and students can edit anywhere in the answer by voice with spoken landmarks, with sentence order witnessed. A local speech engine double-checks dictation and keeps it working offline, and printed answer sheets carry a signed QR code anyone can check. Invigilators can pause, give extra time and make spoken announcements; the server submits for candidates whose laptop died; teachers import rosters from CSV, download all results as a ZIP and get AI-suggested marks. Recordings can expire per exam, each session has its own encryption key, the browser's copy is encrypted, passwords are reset by admin links, and a student's data can be exported or deleted on request. It runs in Docker with one command. Practice papers talk students through every command, students can build simple labelled diagrams by voice, and an Electron kiosk (`desktop/kiosk`) locks an exam laptop to Lekhak. It has a browser test of the whole exam, handled 100 students writing at once, and works with NVDA (choose "Speech: my screen reader"). The demo is in [`docs/demo-script.md`](docs/demo-script.md). The implementation record is in [`docs/implementation/`](docs/implementation/README.md).
+See [`TASKS.md`](TASKS.md). Phases 0–10 are done, including second-voice detection (3.6) and offline Indian-language recognition with IndicConformer (5.2), plus the audit fixes (groups A–C, except B4, B8 and C9) the survey features (S1–S3, S5–S7, S10–S13), words while speaking (B4), the offline exam box (B8), learning from corrections (C9), and a redesigned interface. Phase 3's noise removal (3.3) failed its A/B test and is off; 3.7 and 9.5 still need a real-microphone test. In short: the FastAPI backend replaces the old Node server, the server attests every transcript, voice checks (voiceprint, anti-spoofing, browser VAD) are in, and students can edit anywhere in the answer by voice with spoken landmarks, with sentence order witnessed. A local speech engine double-checks dictation and keeps it working offline, and printed answer sheets carry a signed QR code anyone can check. Invigilators can pause, give extra time and make spoken announcements; the server submits for candidates whose laptop died; teachers import rosters from CSV, download all results as a ZIP and get AI-suggested marks. Recordings can expire per exam, each session has its own encryption key, the browser's copy is encrypted, passwords are reset by admin links, and a student's data can be exported or deleted on request. It runs in Docker with one command. Practice papers talk students through every command, students can build simple labelled diagrams by voice, and an Electron kiosk (`desktop/kiosk`) locks an exam laptop to Lekhak. It has a browser test of the whole exam, handled 100 students writing at once, and works with NVDA (choose "Speech: my screen reader"). The demo is in [`docs/demo-script.md`](docs/demo-script.md). The implementation record is in [`docs/implementation/`](docs/implementation/README.md).

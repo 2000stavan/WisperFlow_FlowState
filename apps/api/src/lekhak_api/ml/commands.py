@@ -57,6 +57,7 @@ EXAMPLES: list[tuple[dict, list[str]]] = [
     ({"action": "word_count"}, ["how many words have I written", "word count", "कितने शब्द हुए"]),
     ({"action": "read_flagged"}, ["read the flagged words", "which words might be wrong", "संदिग्ध शब्द पढ़ो"]),
     ({"action": "skim"}, ["skim my answer", "give me a quick overview of my sentences"]),
+    ({"action": "unanswered"}, ["which questions are unanswered", "which questions have I not answered yet"]),
     (
         {"action": "read_all_questions"},
         ["read all the questions", "what are the questions on the paper", "सारे प्रश्न पढ़ो"],

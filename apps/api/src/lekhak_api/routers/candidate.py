@@ -1,6 +1,7 @@
 """Students taking an exam: join, write (log, audio, snapshots), submit, speech and AI help."""
 
 import asyncio
+import difflib
 import logging
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
@@ -29,6 +30,8 @@ from ..schemas import (
     ClockStart,
     CommandOutcome,
     CommandRequest,
+    CorrectionLearned,
+    CorrectionRequest,
     Feedback,
     FeedbackRequest,
     FormulaRequest,
@@ -42,6 +45,7 @@ from ..schemas import (
     SecondOpinion,
     SnapshotRequest,
     SpeechSettings,
+    SttPreview,
     SubmitRequest,
     SubmitResponse,
     UnsureRequest,
@@ -196,6 +200,37 @@ async def voice_phrase(
         added = True
         await store.commit()
     return PhraseCheck(term=term, heard=result.text, matched=matched, added=added)
+
+
+def is_mishearing(heard: str, meant: str) -> bool:
+    """A correction of a misheard word ("Agba" → "Akbar"), not a change of wording ("weak" → "feeble"):
+    the two sound alike, judged by spelling. A spelled-out word (heard empty) always counts."""
+    if not heard:
+        return True
+    a, b = heard.casefold(), meant.casefold()
+    return a != b and difflib.SequenceMatcher(None, a, b).ratio() >= 0.5
+
+
+@router.post("/voice/learn")
+async def voice_learn(body: CorrectionRequest, candidate: CandidateDep, store: StoreDep) -> CorrectionLearned:
+    """Audit C9, the part that fits a hackathon: the voice profile learns from the student's own corrections.
+    When recognition mishears a word and the student fixes it by voice (replace, or spelling it out), the right
+    word joins their voice profile, so recognition favours it in this exam and the next. It only steers what
+    recognition listens for: it never changes what was heard or what verifies. (Models trained on one student's
+    speech are future research.)"""
+    meant = " ".join(body.meant.split())
+    student = candidate.student
+    known = {k.casefold() for k in student.keyterms or []}
+    if (
+        len(meant) < 3
+        or not is_mishearing(body.heard, meant)
+        or meant.casefold() in known
+        or len(student.keyterms or []) >= 50
+    ):
+        return CorrectionLearned(added=False)
+    student.keyterms = [*(student.keyterms or []), meant]
+    await store.commit()
+    return CorrectionLearned(added=True)
 
 
 @router.post("/voice/settings")
@@ -458,6 +493,33 @@ async def _second_opinion(state, key, transcript_id: str, heard: str, local_task
     async with state.sessions() as db:
         await Store(db).set_second_opinion(transcript_id, encrypt(key, other.text))
     return asr.disagreements(heard, other.text)
+
+
+@router.post("/stt/preview")
+async def speech_preview(
+    request: Request,
+    candidate: CandidateDep,
+    state: State,
+    question: Annotated[int, Query(gt=0)] = 1,
+) -> SttPreview:
+    """Audit B4: the sentence so far, while the student is still speaking, so the words appear as they talk.
+    Only shown: nothing is stored, no transcript is made, and it can't become part of the answer. The finished
+    clip goes through /stt as before, and only that is written and witnessed."""
+    if not state.settings.live_preview:
+        raise ApiError(404, "Live preview is off on this server.")
+    if candidate.session.submitted_at or candidate.session.paused_at:
+        raise ApiError(409, "Not while the exam is paused or submitted.")
+    rate_limit(state.preview_limiter, f"preview:{candidate.session.id}")
+    data = await read_upload(request, MAX_CLIP_BYTES, "clip")
+    if not data:
+        raise ApiError(400, "Send the audio as an audio/wav body.")
+    paper = exam_paper(candidate.exam)
+    q = next((x for x in paper.questions if x.number == question), paper.questions[0])
+    keyterms = [*q.terms, *(candidate.student.keyterms or [])]
+    result = await state.sarvam.stt(
+        data, mode="dictation", language_code=q.lang, keyterms=keyterms, strict=exam_rules(candidate.exam).strict_mode
+    )
+    return SttPreview(text=result.text)
 
 
 @router.get("/stt/{transcript_id}/second-opinion")

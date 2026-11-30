@@ -124,6 +124,8 @@ export const ExamRules = z.object({
   lockScreen: z.boolean(),
   /** Practice runs: a guided tutorial first, results not treated as an exam. */
   practice: z.boolean(),
+  /** Survey S11: a human scribe types; each sentence joins the answer only when the student says yes. */
+  scribeAssist: z.boolean().optional(),
 });
 export type ExamRules = z.infer<typeof ExamRules>;
 
@@ -199,6 +201,15 @@ export const FeedbackRequest = z.object({
 export type FeedbackRequest = z.infer<typeof FeedbackRequest>;
 export const Feedback = z.object({ rating: z.number().int().nullable(), comment: z.string(), at: z.string() });
 export type Feedback = z.infer<typeof Feedback>;
+
+/** Audit B4: the sentence so far, while the student speaks. Shown only; never stored or written. */
+export const SttPreview = z.object({ text: z.string() });
+export type SttPreview = z.infer<typeof SttPreview>;
+
+/** Audit C9: a word the student corrected; the right word joins their voice profile if it was a mishearing. */
+export const CorrectionRequest = z.object({ heard: z.string().max(64).default(''), meant: z.string().min(1).max(64) });
+export const CorrectionLearned = z.object({ added: z.boolean() });
+export type CorrectionLearned = z.infer<typeof CorrectionLearned>;
 
 export const PhraseCheck = z.object({
   term: z.string(),
@@ -445,3 +456,27 @@ export const QuestionMark = z.object({
   outOf: z.number(),
 });
 export type QuestionMark = z.infer<typeof QuestionMark>;
+
+// ── Offline exam box (audit B8) ──────────────────────────────
+
+export const BoxResult = z.object({
+  name: z.string(),
+  rollNumber: z.string(),
+  submittedAt: z.string(),
+  submittedBy: z.string().nullable().default(null),
+  verified: z.boolean().nullable().default(null),
+  payload: z.string(),
+  document: AnswerDocument,
+});
+export type BoxResult = z.infer<typeof BoxResult>;
+export const BoxImportSummary = z.object({
+  id: z.string(),
+  examTitle: z.string(),
+  keyId: z.string(),
+  importedAt: z.string(),
+  exportedAt: z.string(),
+  results: z.number().int(),
+});
+export type BoxImportSummary = z.infer<typeof BoxImportSummary>;
+export const BoxImportDetail = BoxImportSummary.extend({ paper: QuestionPaper, rows: z.array(BoxResult) });
+export type BoxImportDetail = z.infer<typeof BoxImportDetail>;

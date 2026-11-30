@@ -62,6 +62,10 @@ export const EditAction = z.discriminatedUnion('action', [
   z.object({ ...action, action: z.literal('read_flagged') }),
   /** "Skim" (survey S2): the first words of each sentence with its number. */
   z.object({ ...action, action: z.literal('skim') }),
+  /** "Answer B" on a multiple-choice question (survey S1). */
+  z.object({ ...action, action: z.literal('choose'), option: z.string().regex(/^[A-H]$/) }),
+  /** "Which questions are unanswered?" (survey S1). */
+  z.object({ ...action, action: z.literal('unanswered') }),
   /** "Read all questions": every question with its marks, as a sighted student skims the paper (audit C2). */
   z.object({ ...action, action: z.literal('read_all_questions') }),
   z.object({ ...action, action: z.literal('check_unsure') }),

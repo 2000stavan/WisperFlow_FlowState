@@ -1,0 +1,13 @@
+# The live link (D5): Lekhak on a public server, with a real HTTPS certificate from Let's Encrypt.
+# Caddy gets and renews the certificate by itself. LEKHAK_DOMAIN is the address people type, for example
+# lekhak.example.org, or without buying a domain: 203.0.113.7.sslip.io (any IP address works that way).
+
+{$LEKHAK_DOMAIN} {
+	reverse_proxy lekhak:8787
+	# Audio uploads and the live feed (server-sent events) pass straight through.
+	encode zstd gzip
+	log {
+		output stdout
+		format console
+	}
+}

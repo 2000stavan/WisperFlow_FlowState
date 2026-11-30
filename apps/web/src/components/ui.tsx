@@ -144,7 +144,15 @@ export function AnswerView({ answer, lang, decorate }: { answer: QuestionAnswer;
           {p.sentences.map((s) => {
             const d = decorate?.(s) ?? {};
             const content =
-              s.kind === 'formula' ? <Formula latex={s.text} /> : s.kind === 'diagram' ? <DiagramView source={s.text} /> : <Marked text={s.text} marks={d.marks} />;
+              s.kind === 'formula' ? (
+                <Formula latex={s.text} />
+              ) : s.kind === 'diagram' ? (
+                <DiagramView source={s.text} />
+              ) : s.kind === 'choice' ? (
+                <strong className="choice-answer">Answer: {s.text}</strong>
+              ) : (
+                <Marked text={s.text} marks={d.marks} />
+              );
             return (
               <span key={s.id}>
                 {d.onClick ? (

@@ -147,6 +147,11 @@ async def _transcript_problem(store: Store, session_id: str, entry: LogEntry) ->
     return None
 
 
+def paper_options(paper) -> dict[int, list[str]]:
+    """Each multiple-choice question's options, by question number (survey S1)."""
+    return {q.number: list(q.options) for q in paper.questions if q.options}
+
+
 async def verify(
     store: Store,
     session_id: str,
@@ -155,7 +160,10 @@ async def verify(
     key: "bytes | DataKey",
     allow_keyboard: bool,
     policy: Policy | None = None,
+    options: dict[int, list[str]] | None = None,
+    allow_scribe: bool = False,
 ) -> VerifyResult:
+    """options: each multiple-choice question's options by question number (survey S1)."""
     rows = await store.records(session_id)
     server_entries = [r.entry for r in rows]
     intact, _ = check_chain(server_entries)
@@ -167,7 +175,15 @@ async def verify(
             histories.setdefault(e["sentenceId"], []).append(e)
 
     def origin_of(sentence_id: str, text: str | None) -> attest.Origin:
-        return attest.sentence_origin(histories[sentence_id], text, transcripts, allow_keyboard=allow_keyboard)
+        number = int(sentence_id[1:].split("-", 1)[0]) if sentence_id[1:].split("-", 1)[0].isdigit() else 0
+        return attest.sentence_origin(
+            histories[sentence_id],
+            text,
+            transcripts,
+            allow_keyboard=allow_keyboard,
+            options=(options or {}).get(number),
+            allow_scribe=allow_scribe,
+        )
 
     def voice_of(sentence_id: str):
         if policy is None or sentence_id not in histories:

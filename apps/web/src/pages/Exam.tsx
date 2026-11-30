@@ -249,6 +249,12 @@ function ExamView({ controller }: { controller: ExamController }) {
       </header>
 
       {conflict && <p className="banner banner-bad" role="alert" style={{ margin: 16 }}>The server refused a change: {conflict.error}</p>}
+      {rules.scribeAssist && !submitted && (
+        <p className="banner no-print" style={{ margin: 16 }}>
+          <strong>Scribe-assist mode.</strong> The scribe types what the student says. Each sentence is read back, and joins the answer only when the
+          student holds the key and says yes.
+        </p>
+      )}
       {state.practice && !submitted && <PracticePanel rules={rules} practice={state.practice} keyboard={rules.allowKeyboard} />}
       {submitted && (
         <div className="no-print" style={{ margin: 16 }}>
@@ -284,9 +290,33 @@ function ExamView({ controller }: { controller: ExamController }) {
             {state.integrityEvents > 0 && <span className="pill pill-warn">{state.integrityEvents} screen exits recorded</span>}
           </div>
           {paperOpen ? (
-            <h1 className="question-text" id="question-title" lang={question.lang}>
-              {question.text}
-            </h1>
+            <>
+              <h1 className="question-text" id="question-title" lang={question.lang}>
+                {question.text}
+              </h1>
+              {question.options?.length ? (
+                <ol className="options" aria-label="Options" lang={question.lang}>
+                  {question.options.map((o, i) => {
+                    const letter = String.fromCharCode(65 + i);
+                    const chosen = answer.paragraphs.some((p) => p.sentences.some((s) => s.kind === 'choice' && s.text === letter));
+                    return (
+                      <li key={letter} className={chosen ? 'option option-chosen' : 'option'}>
+                        {rules.allowKeyboard && !submitted ? (
+                          <button type="button" className="option-button" aria-pressed={chosen} onClick={() => void controller.typeInput(`/answer ${letter}`)}>
+                            <b>{letter}</b> {o}
+                          </button>
+                        ) : (
+                          <span>
+                            <b>{letter}</b> {o}
+                            {chosen && <span className="sr-only"> (your answer)</span>}
+                          </span>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ol>
+              ) : null}
+            </>
           ) : (
             <h1 className="question-text muted" id="question-title">
               The questions appear when you press Start{rules.allowKeyboard ? ' (or Keyboard, to type)' : ''}. Your exam time starts then.
@@ -318,8 +348,14 @@ function ExamView({ controller }: { controller: ExamController }) {
             <p className="dock-message" role={reader ? 'status' : undefined} aria-live={live}>
               {state.message}
             </p>
+            {state.interim && (
+              // Audit B4: the words as they are spoken. Hidden from screen readers: the finished sentence is announced instead.
+              <p className="dock-interim" aria-hidden="true">
+                {state.interim}…
+              </p>
+            )}
             {state.heard && <p className="dock-heard">{state.heard}</p>}
-            {showTyping && rules.allowKeyboard && !submitted && (
+            {showTyping && (rules.allowKeyboard || rules.scribeAssist) && !submitted && (
               <form className="typer" onSubmit={onType}>
                 <label htmlFor="typer" className="sr-only">
                   Type a sentence, or start with / for a command
@@ -330,7 +366,7 @@ function ExamView({ controller }: { controller: ExamController }) {
                   className="input"
                   value={typed}
                   onChange={(e) => setTyped(e.target.value)}
-                  placeholder="Type a sentence, or /replace Akbar with Aurangzeb"
+                  placeholder={rules.scribeAssist ? 'Scribe: type what the student says' : 'Type a sentence, or /replace Akbar with Aurangzeb'}
                   autoComplete="off"
                   autoFocus
                 />
@@ -341,6 +377,23 @@ function ExamView({ controller }: { controller: ExamController }) {
             )}
           </div>
           <div className="row dock-actions">
+            {!submitted && state.input !== 'off' && (
+              // Survey S12: phones and tablets have no Space bar. Press and hold this instead; release to send.
+              <button
+                type="button"
+                className={`btn btn-lg hold-button ${status === 'command' ? 'hold-button-down' : ''}`}
+                aria-label="Hold to give a command"
+                onPointerDown={(e) => {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  controller.commandKey(true);
+                }}
+                onPointerUp={() => controller.commandKey(false)}
+                onPointerCancel={() => controller.commandKey(false)}
+                onContextMenu={(e) => e.preventDefault()}
+              >
+                <CommandIcon /> {status === 'command' ? 'Listening… release to send' : 'Hold for a command'}
+              </button>
+            )}
             {submitted ? (
               <button className="btn btn-primary btn-lg" onClick={() => void controller.leave().then(() => navigate('/'))}>
                 Finish
@@ -356,7 +409,7 @@ function ExamView({ controller }: { controller: ExamController }) {
                     Pause
                   </button>
                 )}
-                {rules.allowKeyboard && (
+                {(rules.allowKeyboard || rules.scribeAssist) && (
                   <button
                     className="btn"
                     aria-pressed={showTyping}
@@ -387,8 +440,11 @@ function ExamView({ controller }: { controller: ExamController }) {
         </div>
         {!submitted && (
           <p className="small muted" style={{ maxWidth: 1180, margin: '10px auto 0' }}>
-            Hold <span className="kbd">Space</span> (or a USB button sending F13) to give a command. Say “help” while holding it to hear all
-            commands.
+            <span className="hint-keys">
+              Hold <span className="kbd">Space</span> (or a USB button sending F13) to give a command. Say “help” while holding it to hear all
+              commands.
+            </span>
+            <span className="hint-touch">After Start, press and hold “Hold for a command”, speak, then let go. Say “help” to hear all commands.</span>
           </p>
         )}
       </section>
