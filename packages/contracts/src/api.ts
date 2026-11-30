@@ -514,7 +514,12 @@ export const PublicLesson = z.object({
   code: z.string(),
   title: z.string(),
   subject: z.string(),
+  /** The language the sections are in: the student's choice when translated, else the teacher's. */
   language: Language,
+  /** The language the teacher wrote the lesson in. */
+  sourceLanguage: Language,
+  /** True when the sections are a machine translation of the teacher's lesson. */
+  translated: z.boolean(),
   sections: z.array(LessonSection),
 });
 export type PublicLesson = z.infer<typeof PublicLesson>;

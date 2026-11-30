@@ -13,6 +13,7 @@ from sqlalchemy import delete, func, select
 from ..deps import ApiError, State, StoreDep, TeacherDep, client_ip, rate_limit
 from ..models import ExamRow, LessonQuestionRow, LessonRow
 from ..schemas import (
+    LANGUAGES,
     Lesson,
     LessonAnswer,
     LessonAskRequest,
@@ -23,7 +24,8 @@ from ..schemas import (
     PublicLesson,
 )
 from ..security import new_id, new_join_code, now_iso
-from ..services.lessons import normalize_code, split_sections
+from ..services.lessons import normalize_code, split_sections, translated
+from ..services.sarvam import SarvamError
 from .public import _not_in_an_exam
 
 router = APIRouter(prefix="/api", tags=["lessons"])
@@ -185,16 +187,22 @@ async def _shared(store: StoreDep, code: str) -> LessonRow:
 
 
 @router.get("/lesson/{code}")
-async def open_lesson(code: str, request: Request, state: State, store: StoreDep) -> PublicLesson:
+async def open_lesson(
+    code: str, request: Request, state: State, store: StoreDep, lang: str | None = None
+) -> PublicLesson:
+    """The lesson for a student; with `lang`, translated into that language (cached after the first time)."""
     rate_limit(state.public_limiter, f"lesson:{client_ip(request)}")
     await _not_in_an_exam(request, store, "Lesson mode")  # a lesson open during an exam is an open textbook
     row = await _shared(store, code)
+    target = _language(lang, row.language)
     return PublicLesson(
         code=row.share_code or "",
         title=row.title,
         subject=row.subject,
-        language=row.language,  # type: ignore[arg-type]
-        sections=split_sections(row.text),
+        language=target,  # type: ignore[arg-type]
+        source_language=row.language,  # type: ignore[arg-type]
+        translated=target != row.language,
+        sections=await _sections_in(state, row, target),
     )
 
 
@@ -205,9 +213,17 @@ async def ask_lesson(
     rate_limit(state.public_limiter, f"lesson-ask:{client_ip(request)}")
     await _not_in_an_exam(request, store, "Lesson mode")
     row = await _shared(store, code)
-    sections = split_sections(row.text)
+    target = _language(body.language, row.language)
+    # Answers come from the lesson as the student hears it (translated when they chose another language), so the
+    # quote check compares like with like and the answer is in their language.
+    sections = await _sections_in(state, row, target)
     current = min(body.section, max(len(sections) - 1, 0))
-    answer = await state.ai.lesson_answer(row.title, sections, current, body.question, row.language)
+    answer = await state.ai.lesson_answer(row.title, sections, current, body.question, target)
+    if not answer.covered and target[:2] not in ("en", "hi", "mr"):
+        try:  # the fixed "not covered" reply exists in English, Hindi and Marathi; translate it for the others
+            answer = LessonAnswer(answer=await state.sarvam.translate(answer.answer, "en-IN", target), covered=False)
+        except SarvamError:
+            pass
     store.db.add(
         LessonQuestionRow(
             id=new_id(),
@@ -220,3 +236,25 @@ async def ask_lesson(
     )
     await store.db.commit()
     return answer
+
+
+def _language(wanted: str | None, original: str) -> str:
+    if wanted is None or wanted == original:
+        return original
+    if wanted not in LANGUAGES:
+        raise ApiError(400, "Unknown language.")
+    return wanted
+
+
+async def _sections_in(state: State, row: LessonRow, language: str):
+    sections = split_sections(row.text)
+    if language == row.language:
+        return sections
+    try:
+        return await translated(
+            state.sarvam, state.settings.data_dir / "lesson-translations", sections, row.language, language
+        )
+    except SarvamError as err:
+        raise ApiError(
+            502, "Couldn't translate the lesson just now. Try again, or listen in the teacher's language."
+        ) from err
