@@ -128,6 +128,7 @@
 - **Load-test the way a hall connects.** One school network means one address; per-address limits that look safe for the internet block a classroom.
 - **SQLite WAL: a reader can't become a writer after someone else wrote.** busy_timeout doesn't help; start write transactions with a write.
 - **Listen with a screen reader, or read its log.** Live regions plus our own voice meant everything twice; NVDA's IO log showed it without anyone listening.
+- **Try deploy instructions from outside.** The live-link setup downloaded from GitHub, but the repo is private: a fresh server got 404. The code is now sent from a laptop (`deploy/public/send.sh`), or fetched with a read-only token.
 - **Don't lock what you then wait on.** Taking the write lock for a request that waits for a background writer is a deadlock until the timeout.
 
 ## Rules we follow

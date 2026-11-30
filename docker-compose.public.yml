@@ -3,7 +3,7 @@
 #   LEKHAK_DOMAIN=203.0.113.7.sslip.io docker compose -f docker-compose.public.yml up -d --build
 #
 # Needs ports 80 and 443 open to the internet (Let's Encrypt checks the domain on port 80).
-# Step by step, including a fresh server: docs/deploy-live.md, or run deploy/public/setup.sh on the server.
+# Step by step, including a fresh server: docs/deploy-live.md. From a laptop: bash deploy/public/send.sh <user>@<server>.
 #
 # Without the local voice models (LEKHAK_ML=0, the default here) the image is small and runs in about 1 GB of
 # RAM: Sarvam does all the speech recognition. LEKHAK_ML=1 adds the voiceprint checks and the offline second
