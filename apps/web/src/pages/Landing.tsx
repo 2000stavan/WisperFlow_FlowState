@@ -55,7 +55,7 @@ export function Landing() {
           </li>
         </ul>
 
-        <h2 className="section-title">Start here</h2>
+        <h2 className="section-title">For exams</h2>
         <div className="choices">
           <Link to="/join" className="choice choice-primary">
             <span className="kicker">Students</span>
@@ -72,15 +72,28 @@ export function Landing() {
             <h2>Your rights in exams</h2>
             <p>Extra time, a scribe or a computer: what the guidelines say, how to ask, and a letter to print.</p>
           </Link>
+        </div>
+
+        <h2 className="section-title">For learning, outside exams</h2>
+        <p className="section-note">
+          Two different things: a lesson is your teacher’s notes, read aloud to you. Study mode is for writing your own
+          notes.
+        </p>
+        <div className="choices">
           <Link to="/lesson" className="choice">
-            <span className="kicker">Students</span>
+            <span className="kicker">Listen · from your teacher</span>
             <h2>Listen to a lesson</h2>
-            <p>Enter the lesson code from your teacher. Lekhak reads it to you, and you can ask about it by voice.</p>
+            <p>
+              Your teacher gives you a lesson code. Lekhak reads the lesson to you, in your language, and answers your
+              questions about it.
+            </p>
           </Link>
           <Link to="/study" className="choice">
-            <span className="kicker">Anyone</span>
+            <span className="kicker">Write · your own notes</span>
             <h2>Study mode</h2>
-            <p>Dictate notes and homework, tidy them with AI, and save them on this device. Not for exams.</p>
+            <p>
+              No code needed. Dictate your own notes and homework, tidy them with AI, and keep them on this device.
+            </p>
           </Link>
         </div>
 

@@ -951,6 +951,12 @@ legend {
   margin: 44px 0 14px;
 }
 
+.section-note {
+  color: var(--muted);
+  margin: -6px 0 16px;
+  max-width: 62ch;
+}
+
 .choices {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
