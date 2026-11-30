@@ -686,7 +686,7 @@ export class ExamController {
     if (offline !== this.state.offlineRecognition) this.set({ offlineRecognition: offline });
     if (!text) return;
     this.set({ heard: `${mode === 'command' ? 'Command' : 'Heard'}${offline ? ' (offline)' : ''}: ${text}` });
-    if (mode === 'dictation' && !late && session.exam.rules.allowFormulas && !session.exam.rules.strictMode && looksLikeMaths(text)) {
+    if (mode === 'dictation' && !late && session.exam.rules.allowFormulas && looksLikeMaths(text)) {
       // Spoken maths is written as symbols, not words: the same read-back and spoken yes as "formula …".
       await this.execute({ action: 'write_formula', spoken: spokenFormula(text) } as EditAction, audioHash, audioId, result.transcriptId);
       const pending = this.state.pending;

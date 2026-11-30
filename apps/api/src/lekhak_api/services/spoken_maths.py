@@ -5,7 +5,7 @@
 "a squared plus b squared equals c squared" -> "a² + b² = c²"
 
 Applied to the server's own transcript of a dictation clip (so the witnessed text and the transcript agree), in
-English, when the exam allows formulas and isn't in strict mode. Only spans that are clearly an equation change:
+English, when the exam allows spoken formulas (strict mode or not). Only spans that are clearly an equation change:
 <expression> <relation> <expression>, where the relation is "is equal to", "equals", "is greater than"…, and either
 side has an operation ("plus", "minus", "times", "divided by", "upon", "squared", "to the power of"), or every term
 is a letter or a number ("x equals 2"). Prose with "equal" in it ("his height is equal to mine") stays prose.
@@ -52,6 +52,8 @@ STOP = frozenset(
     "and or but so because which that where when then the an of in on at for with by is are was were it this "
     "these those as if than also be been has have had not no its their his her our your my what".split()
 )
+# Two-letter English words that are never a product of two variables, even right after "plus" or "times".
+NEVER_VARIABLES = frozenset("is to of or an as if be by in on no so it we he me my up do go us am".split())
 SIMPLE = re.compile(r"\d+(?:\.\d+)?[a-z]?|[a-z]\d*")
 TRAILING = re.compile(r"[.,;:!?]+$")
 
@@ -67,8 +69,12 @@ def _match(norms: list[str], i: int, phrases) -> tuple[int, str] | None:
     return None
 
 
-def _term(raw: str, norm: str) -> str | None:
-    """A letter, a number, a number word, or a quantity word (speed, distance); as written, without punctuation."""
+def _term(raw: str, norm: str, after_operator: bool = False) -> str | None:
+    """A letter, a number, a number word, or a quantity word (speed, distance); as written, without punctuation.
+    Right after an operator, a two-letter word is two letters multiplied: speech recognition hears "a t" in
+    "u plus a t" as the word "at" (seen live: "v is equal to u plus at" stayed as words)."""
+    if after_operator and len(norm) == 2 and norm.isalpha() and norm not in NEVER_VARIABLES:
+        return re.sub(r"[^\w]", "", raw)
     if not norm or (norm in STOP and len(norm) > 1):
         return None
     if norm in NUMBERS:
@@ -112,7 +118,7 @@ def _expression(raws: list[str], norms: list[str], k: int) -> _Expr | None:
                 e.text += "^" + exponent
                 step = power[0] + 1
         elif (op := _match(norms, k, BINARY)) and k + op[0] < len(raws):
-            nxt = _term(raws[k + op[0]], norms[k + op[0]])
+            nxt = _term(raws[k + op[0]], norms[k + op[0]], after_operator=True)
             if nxt is not None:
                 e.text += op[1] + nxt
                 simple = bool(SIMPLE.fullmatch(norms[k + op[0]]) or norms[k + op[0]] in NUMBERS)
@@ -153,6 +159,8 @@ def to_symbols(text: str) -> str:
     return " ".join(out)
 
 
-def applies(language: str, allow_formulas: bool, strict: bool) -> bool:
-    """English dictation in an exam that allows formulas and isn't marking spelling and punctuation."""
-    return allow_formulas and not strict and language.lower().startswith("en")
+def applies(language: str, allow_formulas: bool, strict: bool = False) -> bool:
+    """English dictation in an exam that allows spoken formulas. Strict mode doesn't turn it off (seen live: a maths
+    exam in strict mode wrote "v is equal to u plus a t" in words); language papers turn formulas off instead (the
+    Language paper preset does). `strict` is kept for callers and ignored."""
+    return allow_formulas and language.lower().startswith("en")
