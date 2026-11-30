@@ -195,6 +195,17 @@ const RULES: Rule[] = [
   }],
   [/^next(?:\s+question)?$/iu, () => act({ action: 'next_question' })],
   [/^(?:previous|go\s+back|back)(?:\s+question)?$/iu, () => act({ action: 'previous_question' })],
+  // "go to the next question", "move on to the next question", "skip this question", "go back to the previous one":
+  // instant and offline, not via the AI fallback
+  // (A bare "skip" is the practice tour's "move on"; "the last question" could mean the final one: neither is here.)
+  [/^(?:(?:please\s+)?(?:go|move|skip|jump|take\s+me)(?:\s+on)?\s+to\s+(?:the\s+)?next(?:\s+(?:question|one|q))?|next\s+q|skip\s+(?:this\s+|the\s+)?question)$/iu, () =>
+    act({ action: 'next_question' })],
+  [/^(?:(?:please\s+)?(?:go|move|jump|take\s+me)(?:\s+back)?\s+to\s+(?:the\s+)?(?:previous|earlier)(?:\s+(?:question|one|q))?|previous\s+q|go\s+back\s+(?:a|one)\s+question)$/iu, () =>
+    act({ action: 'previous_question' })],
+  [/^(?:अगले|अगला)\s+(?:प्रश्न|सवाल)\s+(?:पर\s+)?(?:जाओ|चलो|जाइए)$/u, () => act({ action: 'next_question' })],
+  [/^(?:पिछले|पिछला)\s+(?:प्रश्न|सवाल)\s+(?:पर\s+)?(?:जाओ|चलो|जाइए)$/u, () => act({ action: 'previous_question' })],
+  [/^(?:पुढच्या|पुढील)\s+प्रश्नावर\s+जा$/u, () => act({ action: 'next_question' })],
+  [/^(?:मागच्या|मागील)\s+प्रश्नावर\s+जा$/u, () => act({ action: 'previous_question' })],
   [/^where\s+am\s+i$/iu, () => act({ action: 'where_am_i' })],
   [/^(?:how\s+much\s+)?time(?:\s+is)?(?:\s+left|\s+remaining)?$|^how\s+much\s+time(?:\s+is)?\s+left$/iu, () => act({ action: 'time_left' })],
   [/^(?:help|what\s+can\s+i\s+say|commands)$/iu, () => act({ action: 'help' })],
