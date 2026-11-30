@@ -60,17 +60,32 @@ export function DisplayControls() {
   }, [prefs]);
 
   const nextTheme: Record<Theme, Theme> = { system: 'light', light: 'dark', dark: 'system' };
+  const themeName: Record<Theme, string> = { system: 'Auto', light: 'Light', dark: 'Dark' };
+  // Every button reads "Setting: current value", so it's clear what it changes and what it is now.
   return (
     <div className="row display-controls" role="group" aria-label="Display settings">
-      <button className="btn btn-sm" aria-pressed={prefs.large} onClick={() => setPrefs({ ...prefs, large: !prefs.large })}>
-        A<span aria-hidden="true">+</span>
-        <span className="sr-only">Larger text</span>
+      <button
+        className="btn btn-sm"
+        aria-pressed={prefs.large}
+        title="Makes all text larger. Press again for normal size."
+        onClick={() => setPrefs({ ...prefs, large: !prefs.large })}
+      >
+        Text size: {prefs.large ? 'Large' : 'Normal'}
       </button>
-      <button className="btn btn-sm" aria-pressed={prefs.contrast} onClick={() => setPrefs({ ...prefs, contrast: !prefs.contrast })}>
-        High contrast
+      <button
+        className="btn btn-sm"
+        aria-pressed={prefs.contrast}
+        title="High contrast: black text and lines, no soft colours. Press again for normal."
+        onClick={() => setPrefs({ ...prefs, contrast: !prefs.contrast })}
+      >
+        Contrast: {prefs.contrast ? 'High' : 'Normal'}
       </button>
-      <button className="btn btn-sm" onClick={() => setPrefs({ ...prefs, theme: nextTheme[prefs.theme] })}>
-        Theme: {prefs.theme}
+      <button
+        className="btn btn-sm"
+        title="Light, dark, or Auto (follows this computer's setting). Press to change."
+        onClick={() => setPrefs({ ...prefs, theme: nextTheme[prefs.theme] })}
+      >
+        Theme: {themeName[prefs.theme]}
       </button>
       <button
         className="btn btn-sm"
