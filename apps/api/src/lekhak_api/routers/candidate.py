@@ -55,7 +55,7 @@ from ..schemas import (
     VoiceSetup,
 )
 from ..security import decrypt, encrypt, encrypt_json, now_iso, parse_iso, verify_password
-from ..services import asr, attest, voice, witness
+from ..services import asr, attest, spoken_maths, voice, witness
 from ..services.files import write_once
 from ..services.hashing import sha256_hex
 from ..services.sarvam import SarvamError
@@ -461,6 +461,12 @@ async def speech_to_text(
         log.warning("Sarvam failed (%s); using local recognition for session %s", err.code, candidate.session.id)
         result = asr.as_stt_result(heard, heard.provider or "local")
         local_task = None  # its words are the transcript now, not a second opinion
+    rules = exam_rules(candidate.exam)
+    maths = mode == "dictation" and spoken_maths.applies(q.lang, rules.allow_formulas, rules.strict_mode)
+    if maths:
+        # Spoken maths is written with symbols ("v is equal to u plus a t" -> "v = u + at"). Done here, on the
+        # server's own transcript, so the witnessed sentence and what the server recorded agree.
+        result = result.model_copy(update={"text": spoken_maths.to_symbols(result.text)})
     analysis = analysis or await analysis_task
     await store.write_lock()  # the slow part (recognition) is done; keep the write short
     audio_hash = await _store_audio(state, store, candidate.session, data)  # the original, not the cleaned copy
@@ -480,19 +486,23 @@ async def speech_to_text(
     second = local_task is not None and bool(result.text.strip())
     if second:
         # Finishes after this response (the local engine is slower than Sarvam), so the student never waits.
-        task = asyncio.ensure_future(_second_opinion(state, key, transcript.id, result.text, local_task))
+        task = asyncio.ensure_future(_second_opinion(state, key, transcript.id, result.text, local_task, maths))
         state.second_opinions[transcript.id] = task
         task.add_done_callback(lambda _: state.second_opinions.pop(transcript.id, None))
     return AttestedSttResult(**result.model_dump(), transcript_id=transcript.id, second_opinion=second)
 
 
-async def _second_opinion(state, key, transcript_id: str, heard: str, local_task: asyncio.Future) -> list[str]:
+async def _second_opinion(
+    state, key, transcript_id: str, heard: str, local_task: asyncio.Future, maths: bool = False
+) -> list[str]:
     other = await local_task
     if other is None:
         return []
+    # Compare like with like: with spoken maths on, the local engine's words in symbols too.
+    other_text = spoken_maths.to_symbols(other.text) if maths else other.text
     async with state.sessions() as db:
-        await Store(db).set_second_opinion(transcript_id, encrypt(key, other.text))
-    return asr.disagreements(heard, other.text)
+        await Store(db).set_second_opinion(transcript_id, encrypt(key, other_text))
+    return asr.disagreements(heard, other_text)
 
 
 @router.post("/stt/preview")
@@ -516,9 +526,12 @@ async def speech_preview(
     paper = exam_paper(candidate.exam)
     q = next((x for x in paper.questions if x.number == question), paper.questions[0])
     keyterms = [*q.terms, *(candidate.student.keyterms or [])]
+    rules = exam_rules(candidate.exam)
     result = await state.sarvam.stt(
-        data, mode="dictation", language_code=q.lang, keyterms=keyterms, strict=exam_rules(candidate.exam).strict_mode
+        data, mode="dictation", language_code=q.lang, keyterms=keyterms, strict=rules.strict_mode
     )
+    if spoken_maths.applies(q.lang, rules.allow_formulas, rules.strict_mode):
+        return SttPreview(text=spoken_maths.to_symbols(result.text))
     return SttPreview(text=result.text)
 
 

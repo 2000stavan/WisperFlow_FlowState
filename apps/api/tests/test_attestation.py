@@ -248,9 +248,8 @@ async def test_maths_said_while_dictating_becomes_a_verified_formula(new_client,
     sarvam.chat_reply = {"latex": "x^2 + 2x = 0", "readBack": "x squared plus two x equals zero"}
     teacher, student, w = await sitting(new_client)
     tid, audio = await dictate(student, sarvam, "x squared plus two x equals zero", b"clip-1")
-    r = await student.post(
-        "/api/candidate/ai/formula", json={"spoken": "x squared plus two x equals zero", "transcriptId": tid}
-    )
+    # The server's transcript already has the maths in symbols; the formula is made from that.
+    r = await student.post("/api/candidate/ai/formula", json={"spoken": "x² + 2x = 0", "transcriptId": tid})
     assert r.status_code == 200, r.text
     meta = {"source": "voice", "audioHash": audio, "transcriptId": tid, "detail": "formula"}
     await w.write("insert", "q1-s1", r.json()["latex"], kind="formula", **meta)
