@@ -34,6 +34,21 @@ export interface SileroOptions {
 
 const DEFAULTS: SileroOptions = { positive: 0.5, negative: 0.35, endSilenceMs: 800, minSpeechMs: 300, maxSegmentMs: 25_000, preRollMs: 300 };
 
+let sessionPromise: Promise<ort.InferenceSession> | null = null;
+
+/**
+ * The model session, loaded once and shared (the session holds no per-recording state: that lives in each
+ * segmenter). The runtime and model are about 17 MB, so the exam page starts loading them early (preloadVoiceModel)
+ * instead of when the student presses Start: seen live, Start took 20 to 30 seconds over the internet.
+ */
+export function loadSession(): Promise<ort.InferenceSession> {
+  sessionPromise ??= ort.InferenceSession.create(modelUrl, { executionProviders: ['wasm'] }).catch((err) => {
+    sessionPromise = null; // a failed download can be tried again later
+    throw err;
+  });
+  return sessionPromise;
+}
+
 export class SileroSegmenter {
   private readonly o: SileroOptions;
   private state: ort.Tensor;
@@ -63,8 +78,7 @@ export class SileroSegmenter {
   }
 
   static async create(onSegment: (pcm: Float32Array) => void, options: Partial<SileroOptions> = {}): Promise<SileroSegmenter> {
-    const session = await ort.InferenceSession.create(modelUrl, { executionProviders: ['wasm'] });
-    return new SileroSegmenter(session, onSegment, options);
+    return new SileroSegmenter(await loadSession(), onSegment, options);
   }
 
   private static zeroState(): ort.Tensor {

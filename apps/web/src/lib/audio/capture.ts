@@ -26,12 +26,21 @@ interface Segmenter {
 const PREVIEW_EVERY = SAMPLE_RATE * 2;
 const MAX_PREVIEWS = 6;
 
+/** Starts loading the speech detector (about 17 MB) in the background, so pressing Start doesn't wait for it. */
+export function preloadVoiceModel(): void {
+  void import('./silero')
+    .then((m) => m.loadSession())
+    .catch(() => undefined); // tried again when the microphone starts
+}
+
 export class VoiceCapture {
   private context?: AudioContext;
   private stream?: MediaStream;
   private node?: AudioWorkletNode;
   private downsampler?: Downsampler;
   private segmenter: Segmenter;
+  /** Silero, once loaded, waiting for a pause in speech to take over from the volume filter. */
+  private nextSegmenter?: Segmenter;
   /** Which silence filter is in use, for the status line and tests. */
   filter: 'silero' | 'energy' = 'energy';
   private commandHeld = false;
@@ -61,16 +70,9 @@ export class VoiceCapture {
 
   async start(): Promise<void> {
     if (this.context) return;
-    if (this.filter === 'energy') {
-      try {
-        // Loaded only when the microphone starts: keeps the ONNX runtime out of the first page load.
-        const { SileroSegmenter } = await import('./silero');
-        this.segmenter = await SileroSegmenter.create(this.emitDictation);
-        this.filter = 'silero';
-      } catch (err) {
-        console.warn('Silero VAD did not load; using the volume-based silence filter.', err);
-      }
-    }
+    // The microphone starts at once with the volume-based filter; Silero takes over as soon as it has loaded.
+    // Waiting for it here held the exam back 20 to 30 seconds over the internet (seen on the live link).
+    if (this.filter === 'energy') void this.upgradeFilter();
     this.stream = await navigator.mediaDevices.getUserMedia({
       audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
     });
@@ -81,6 +83,16 @@ export class VoiceCapture {
     this.node = new AudioWorkletNode(this.context, 'recorder-processor');
     this.node.port.onmessage = (event: MessageEvent<Float32Array>) => this.handleAudio(event.data);
     source.connect(this.node);
+  }
+
+  /** Loads Silero (usually already preloaded) and switches to it between sentences, never in the middle of one. */
+  private async upgradeFilter(): Promise<void> {
+    try {
+      const { SileroSegmenter } = await import('./silero');
+      this.nextSegmenter = await SileroSegmenter.create(this.emitDictation);
+    } catch (err) {
+      console.warn('Silero VAD did not load; using the volume-based silence filter.', err);
+    }
   }
 
   stop(): void {
@@ -140,6 +152,11 @@ export class VoiceCapture {
       return;
     }
     if (this.muted) return;
+    if (this.nextSegmenter && !this.segmenter.isSpeaking) {
+      this.segmenter = this.nextSegmenter;
+      this.nextSegmenter = undefined;
+      this.filter = 'silero';
+    }
     this.segmenter.push(samples);
     this.onLevel(this.segmenter.level, this.segmenter.isSpeaking);
     this.trackLive(samples);

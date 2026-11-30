@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { LANGUAGE_NAMES, allSentences, type Sentence, type UnsureWord } from '@lekhak/contracts';
 import { AnswerView, Brand, CommandIcon, Formula, MicIcon, SpeakerIcon, formatDuration } from '../components/ui';
 import { ExamController, type InputState } from '../exam/controller';
+import { preloadVoiceModel } from '../lib/audio/capture';
 import { currentQuestion } from '../exam/model';
 import { exercisesFor } from '../exam/practice';
 import { DisplayControls, useScreenReader } from '../lib/prefs';
@@ -29,6 +30,7 @@ function isTyping(target: EventTarget | null): boolean {
 export function ExamPage() {
   const [controller, setController] = useState<ExamController | null>(null);
   useEffect(() => {
+    preloadVoiceModel(); // ready by the time the student presses Start
     const instance = new ExamController();
     setController(instance);
     void instance.init();
