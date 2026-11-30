@@ -80,6 +80,34 @@ class PaperRow(Base):
     updated_at: Mapped[str] = mapped_column(String(32))
 
 
+class LessonRow(Base):
+    """A lesson a teacher shares for students to listen to and ask about (lesson mode). Not personal data."""
+
+    __tablename__ = "lessons"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    teacher_id: Mapped[str] = mapped_column(ForeignKey("teachers.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    subject: Mapped[str] = mapped_column(String(120), default="")
+    language: Mapped[str] = mapped_column(String(8))
+    text: Mapped[str] = mapped_column(Text)
+    #: The code students type to open it; None while it isn't shared.
+    share_code: Mapped[str | None] = mapped_column(String(12), unique=True, index=True)
+    created_at: Mapped[str] = mapped_column(String(32))
+    updated_at: Mapped[str] = mapped_column(String(32))
+
+
+class LessonQuestionRow(Base):
+    """A question asked about a lesson. Anonymous: no student, device or address is stored."""
+
+    __tablename__ = "lesson_questions"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    lesson_id: Mapped[str] = mapped_column(ForeignKey("lessons.id", ondelete="CASCADE"), index=True)
+    section: Mapped[int] = mapped_column(Integer)
+    question: Mapped[str] = mapped_column(Text)
+    covered: Mapped[bool] = mapped_column(Boolean)
+    created_at: Mapped[str] = mapped_column(String(32))
+
+
 class PaperImportRow(Base):
     __tablename__ = "paper_imports"
     id: Mapped[str] = mapped_column(String(36), primary_key=True)

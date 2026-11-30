@@ -72,6 +72,11 @@ export function Landing() {
             <h2>Your rights in exams</h2>
             <p>Extra time, a scribe or a computer: what the guidelines say, how to ask, and a letter to print.</p>
           </Link>
+          <Link to="/lesson" className="choice">
+            <span className="kicker">Students</span>
+            <h2>Listen to a lesson</h2>
+            <p>Enter the lesson code from your teacher. Lekhak reads it to you, and you can ask about it by voice.</p>
+          </Link>
           <Link to="/study" className="choice">
             <span className="kicker">Anyone</span>
             <h2>Study mode</h2>

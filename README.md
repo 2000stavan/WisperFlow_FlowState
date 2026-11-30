@@ -11,6 +11,7 @@ Teachers run the whole exam: class roster, question papers (typed or scanned), e
 - **Proof of authorship:** the server records what it heard, checks every sentence against it, and signs the answer sheet with a QR code anyone can verify.
 - **Exam-day safety:** encrypted copy on the laptop, recordings resent after a network drop, "welcome back" after a reload, extra-time presets.
 - **Teacher console:** class roster, typed or scanned papers, live invigilator view, review with the student's audio, AI-suggested marks.
+- **Lesson mode:** a teacher shares a lesson with a code; the student listens section by section, moves around by voice, and asks questions answered only from the lesson.
 - **Accessibility:** spoken feedback (English, Hindi, Marathi), earcons, high contrast, larger text, screen-reader mode.
 
 ![The teacher's review page: a verified answer](docs/images/teacher-review.png)
@@ -98,6 +99,8 @@ After submitting, the student can rate the exam from 1 to 5 and leave a spoken o
 
 **Study mode** (`/study`): dictation for notes and homework, with AI tidying (never in exams), read-aloud, and text or Braille download.
 
+**Lesson mode** (`/lesson`): the teacher writes or pastes a lesson under **Lessons** (lines starting with `#` start sections) and shares it with a code. The student types the code; Lekhak reads the lesson section by section and remembers where they stopped. Hold Space (or the hold button) and say next, previous, repeat, pause, continue, faster, slower, section 2, list the sections, where am I or start again (English, Hindi or Marathi), or ask a question. Answers come only from the lesson: the AI must quote the lesson sentence that answers it, the server checks that sentence is really in the lesson, and otherwise the student hears "This lesson doesn't cover that". "Explain this section more simply" rewrites just that section. The teacher sees the questions asked, without names. Lesson mode is closed while the student is signed in to a running exam.
+
 ## How integrity works
 
 - Every change becomes a chained, fingerprinted log entry, sent at once to the **witness**. The witness keeps only fingerprints, each stamped with the server's own clock. (The server also keeps, encrypted, the answer, the audio, the transcripts and the voiceprint; see below.)
@@ -127,6 +130,7 @@ After submitting, the student can rate the exam from 1 to 5 and leave a spoken o
 
 - **Words while speaking are a preview**: the sentence so far every 2 seconds, then the final words when you pause (true streaming recognition isn't used).
 - **Exam box imports are a signed record**, not a full copy: the school server checks every answer against the box's signature, but the box's witness log stays on the box.
+- **Lesson mode:** the spoken frame ("Section 2 of 4", "Paused…") is English; the lesson itself and answers are read in the lesson's language. A question in a different language from the lesson is usually answered "not covered". The AI sometimes misses an answer that is in the lesson (it then says the lesson doesn't cover it); it can't add outside knowledge. No scanning of printed chapters yet.
 - **Impaired speech:** the voice profile learns from each student's corrections, but there are no recognition models trained on one student's speech. That is future research.
 - **Braille maths** uses the basic Nemeth Code; a braille transcriber should check real sheets.
 - **Long spoken formulas are often written wrong by the AI** (the quadratic formula failed in all 13 tries on 30 Nov, in two phrasings and with two prompts; short ones like *v squared equals u squared plus 2 a s* work). The read-back comes from the LaTeX, so the student hears the mistake and says no, but they then can't enter that formula by voice.

@@ -17,6 +17,8 @@ import { Exams } from './pages/teacher/Exams';
 import { TeacherLayout } from './pages/teacher/Layout';
 import { PaperEditor } from './pages/teacher/PaperEditor';
 import { Papers } from './pages/teacher/Papers';
+import { Lessons } from './pages/teacher/Lessons';
+import { LessonPage } from './pages/Lesson';
 import { Review } from './pages/teacher/Review';
 import { Students } from './pages/teacher/Students';
 import './styles.css';
@@ -29,6 +31,8 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/join" element={<JoinPage />} />
         <Route path="/exam" element={<ExamPage />} />
         <Route path="/study" element={<StudyPage />} />
+        <Route path="/lesson" element={<LessonPage />} />
+        <Route path="/lesson/:code" element={<LessonPage />} />
         <Route path="/verify" element={<VerifyPage />} />
         <Route path="/rights" element={<RightsPage />} />
         <Route path="/teacher/sign-in" element={<TeacherAuth />} />
@@ -37,6 +41,7 @@ createRoot(document.getElementById('root')!).render(
           <Route index element={<Dashboard />} />
           <Route path="students" element={<Students />} />
           <Route path="papers" element={<Papers />} />
+          <Route path="lessons" element={<Lessons />} />
           <Route path="papers/new" element={<PaperEditor />} />
           <Route path="papers/:id" element={<PaperEditor />} />
           <Route path="exams" element={<Exams />} />

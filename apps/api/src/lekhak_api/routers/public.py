@@ -62,14 +62,14 @@ async def speech(body: SpeechRequest, request: Request, state: State, store: Sto
     return Response(audio, media_type="audio/mpeg", headers={"cache-control": "private, max-age=86400"})
 
 
-async def _not_in_an_exam(request: Request, store) -> None:
+async def _not_in_an_exam(request: Request, store, what: str = "Study mode") -> None:
     """Study mode (with its AI tidying) is closed to a student sitting an exam that is still running (A4)."""
     token = request.cookies.get(CANDIDATE_COOKIE)
     session_id = await store.resolve_token("candidate", token) if token else None
     session = await store.session(session_id) if session_id else None
     exam = await store.exam(session.exam_id) if session else None
     if session and exam and not session.submitted_at and exam.status == "open":
-        raise ApiError(403, "Study mode is closed while you are taking an exam.")
+        raise ApiError(403, f"{what} is closed while you are taking an exam.")
 
 
 @router.post("/study/stt")
