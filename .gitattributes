@@ -1,0 +1,6 @@
+# Files run or read on Linux servers keep LF endings, even when checked out or archived on Windows.
+*.sh text eol=lf
+Dockerfile text eol=lf
+.dockerignore text eol=lf
+docker-compose*.yml text eol=lf
+deploy/** text eol=lf
