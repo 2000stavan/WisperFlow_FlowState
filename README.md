@@ -42,13 +42,13 @@ From a fresh clone: `npm run setup` installs several GB of voice-model libraries
 
 **Production:** run `npm run build -w @lekhak/web`, then `uv --directory apps/api run uvicorn lekhak_api.main:app --host 0.0.0.0 --port 8787`. The API then serves the built app too. Set `SECURE_COOKIES=true` behind HTTPS and `DATABASE_URL=postgresql://…` for Postgres; SQLite is the default.
 
-**Docker (one command):** put `SARVAM_API_KEY` in `apps/api/.env`, then
+**Docker (one command):** it starts without any key or `.env` file (speech, voices and AI then say the key is not set). To turn them on, copy `.env.example` to `.env` and put in your `SARVAM_API_KEY`. Then
 
 ```bash
-docker compose up --build            # http://localhost:8787 (API + built web app, one container; reads SARVAM_API_KEY from apps/api/.env, not your shell)
+docker compose up --build            # http://localhost:8787 (API + built web app, one container; reads .env or apps/api/.env, not your shell)
 ```
 
-Everything the server keeps (database, `secret.key`, `signing.key`, audio, model weights) is in the `lekhak-data` volume, so it survives restarts and rebuilds; back it up. The image installs CPU-only PyTorch (about 2.7–3 GB); `docker compose build --build-arg LEKHAK_ML=0` makes a 550 MB image without the voice models. Behind HTTPS set `SECURE_COOKIES=true`, and set `FORWARDED_ALLOW_IPS` to your reverse proxy's address so rate limits see the real client address. The container runs one API worker (the auto-submit and retention jobs run inside it).
+Everything the server keeps (database, `secret.key`, `signing.key`, audio, model weights) is in the `lekhak-data` volume, so it survives restarts and rebuilds; back it up. The default image is the light one (about 550 MB; Sarvam does the speech). `LEKHAK_ML=1 docker compose up --build` adds the on-device voice models (CPU-only PyTorch, about 2.7–3 GB; choose them with `ML_MODELS`, for example `vad,voiceprint,spoof,whisper`). Behind HTTPS set `SECURE_COOKIES=true`, and set `FORWARDED_ALLOW_IPS` to your reverse proxy's address so rate limits see the real client address. The container runs one API worker (the auto-submit and retention jobs run inside it).
 
 **Administration** (on the server, or `docker compose exec lekhak …`):
 
