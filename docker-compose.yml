@@ -1,6 +1,10 @@
 # One command:  docker compose up --build   →   http://localhost:8787
 #
-# Put SARVAM_API_KEY (and any other settings from apps/api/.env.example) in apps/api/.env first.
+# Starts without any keys or .env file: the app opens and every page works; speech, voices and AI say the
+# Sarvam key is not set. To turn them on, copy .env.example to .env and put your SARVAM_API_KEY in it
+# (apps/api/.env works too, with every setting from apps/api/.env.example).
+# The default image is the light one (Sarvam does the speech). For the optional on-device voice models
+# (voiceprint, recording detection, offline speech; several GB):  LEKHAK_ML=1 docker compose up --build
 # Everything the server keeps (database, encryption and signing keys, audio, model weights) is in the
 # `lekhak-data` volume, so it survives restarts and rebuilds. Back it up: losing secret.key makes stored
 # answers unreadable, losing signing.key makes printed QR codes unverifiable.
@@ -9,16 +13,20 @@ services:
     build:
       context: .
       args:
-        LEKHAK_ML: "${LEKHAK_ML:-1}"   # LEKHAK_ML=0 for a small image without the voice models
+        LEKHAK_ML: "${LEKHAK_ML:-0}"   # LEKHAK_ML=1 adds the on-device voice models (several GB)
     image: lekhak:latest
     ports:
       - "8787:8787"
     env_file:
+      - path: .env
+        required: false
       - path: apps/api/.env
         required: false
     environment:
       DATA_DIR: /data
       HOST: 0.0.0.0
+      # No on-device models unless asked for (LEKHAK_ML=1 and, for example, ML_MODELS=vad,voiceprint,spoof,whisper).
+      ML_MODELS: ${ML_MODELS:-}
       # Set to true when the app is served over HTTPS (behind a reverse proxy).
       SECURE_COOKIES: ${SECURE_COOKIES:-false}
       # Address of your reverse proxy, so the real client address is used for rate limits.
