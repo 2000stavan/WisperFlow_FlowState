@@ -8,7 +8,7 @@ address, so the teacher can see which parts confused the class.
 import uuid
 
 from fastapi import APIRouter, Request
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, literal_column, select
 
 from ..deps import ApiError, State, StoreDep, TeacherDep, client_ip, rate_limit
 from ..models import ExamRow, LessonQuestionRow, LessonQuizRow, LessonRow
@@ -175,7 +175,8 @@ async def lesson_questions(lesson_id: str, teacher: TeacherDep, store: StoreDep)
     rows = await store.db.scalars(
         select(LessonQuestionRow)
         .where(LessonQuestionRow.lesson_id == row.id)
-        .order_by(LessonQuestionRow.created_at.desc())
+        # Newest first; questions saved in the same millisecond keep the order they were asked (SQLite rowid).
+        .order_by(LessonQuestionRow.created_at.desc(), literal_column("lesson_questions.rowid").desc())
         .limit(200)
     )
     return [

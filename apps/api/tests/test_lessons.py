@@ -225,3 +225,19 @@ async def test_when_the_model_fails_twice_the_matching_lesson_sentence_is_read(n
     # No lesson sentence shares the question's words: still "not covered", never an invented answer.
     r = await student.post(f"/api/lesson/{code}/ask", json={"question": "Who was Akbar?", "section": 0})
     assert r.json()["covered"] is False
+
+
+async def test_questions_asked_in_the_same_millisecond_keep_their_order(new_client, sarvam: FakeSarvam, monkeypatch):
+    """Seen as a flaky test on Windows: two questions saved within one clock tick came back in either order."""
+    import lekhak_api.routers.lessons as lessons_router
+
+    teacher, student = new_client(), new_client()
+    await signup(teacher)
+    lesson = (await teacher.post("/api/teacher/lessons", json=LESSON)).json()
+    code = (await teacher.post(f"/api/teacher/lessons/{lesson['id']}/share", json={"shared": True})).json()["shareCode"]
+    monkeypatch.setattr(lessons_router, "now_iso", lambda: "2026-11-30T10:00:00.000Z")
+    sarvam.chat_reply = {"quote": "", "answer": ""}
+    for q in ("First?", "Second?", "Third?"):
+        await student.post(f"/api/lesson/{code}/ask", json={"question": q, "section": 0})
+    asked = (await teacher.get(f"/api/teacher/lessons/{lesson['id']}/questions")).json()
+    assert [q["question"] for q in asked] == ["Third?", "Second?", "First?"]
