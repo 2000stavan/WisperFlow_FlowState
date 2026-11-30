@@ -42,7 +42,9 @@ test('teacher sets up an exam, a student writes and submits, the review verifies
   await teacher.getByLabel('Title', { exact: true }).fill('History unit test');
   await teacher.getByLabel('Question', { exact: true }).first().fill('Give two reasons for the decline of the Mughal Empire.');
   await teacher.getByRole('button', { name: 'Save paper' }).click();
-  await expect(teacher).toHaveURL(/\/teacher\/papers\/[0-9a-f-]{36}$/);
+  // Saving goes back to the list of papers, which says what was saved.
+  await expect(teacher).toHaveURL(/\/teacher\/papers$/);
+  await expect(teacher.getByRole('status').filter({ hasText: 'Saved “History unit test”' })).toBeVisible();
 
   await teacher.goto('/teacher/exams/new');
   await teacher.getByLabel('Exam title').fill('E2E exam');

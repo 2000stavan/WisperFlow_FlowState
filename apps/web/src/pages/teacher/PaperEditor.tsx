@@ -73,10 +73,8 @@ export function PaperEditor() {
     try {
       const body = { ...draft, generateTerms: true };
       const saved = id ? await api.put<Paper>(`/api/teacher/papers/${id}`, body) : await api.post<Paper>('/api/teacher/papers', body);
-      setDraft({ title: saved.title, subject: saved.subject, questions: saved.questions.map(({ text, marks, lang, terms, words, options }) => ({ text, marks, lang, terms, words, options })) });
-      if (!id) navigate(`/teacher/papers/${saved.id}`, { replace: true });
-      setBusy('Saved.');
-      setTimeout(() => setBusy(null), 1500);
+      // Back to the list, which says what was saved (seen: staying on the form felt like it had stopped).
+      navigate('/teacher/papers', { state: { saved: saved.title, questions: saved.questions.length } });
     } catch (err) {
       setError(errorMessage(err));
       setBusy(null);

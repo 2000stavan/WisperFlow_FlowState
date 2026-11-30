@@ -1,10 +1,11 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { LANGUAGE_NAMES, type Paper } from '@lekhak/contracts';
 import { useLoad } from './Layout';
 
 export function Papers() {
   const { data: papers, error } = useLoad<Paper[]>('/api/teacher/papers');
   const navigate = useNavigate();
+  const saved = (useLocation().state as { saved?: string; questions?: number } | null) ?? null;
   return (
     <main className="page stack">
       <header className="page-header">
@@ -16,6 +17,11 @@ export function Papers() {
           New paper
         </Link>
       </header>
+      {saved?.saved && (
+        <p className="banner banner-ok" role="status">
+          Saved “{saved.saved}”{saved.questions ? ` with ${saved.questions} ${saved.questions === 1 ? 'question' : 'questions'}` : ''}.
+        </p>
+      )}
       <section className="card">
         {error && (
           <p className="error-text" role="alert">
