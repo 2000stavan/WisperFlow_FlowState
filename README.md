@@ -28,6 +28,8 @@ npm run dev          # FastAPI on :8787 + web app on :5173
 
 Open http://localhost:5173. API docs: http://localhost:8787/api/docs.
 
+**Online with HTTPS** (the live link): one script on a fresh Ubuntu server, no domain needed. See [docs/deploy-live.md](docs/deploy-live.md).
+
 From a fresh clone: `npm run setup` installs several GB of voice-model libraries, and the first start downloads about 1 GB of model weights. For a quick start without them, run `npm ci` and `uv --directory apps/api sync --no-group ml`, and put `ML_MODELS=` in `apps/api/.env`. (`npm run dev` uses `uv run`, which installs the libraries anyway; the empty `ML_MODELS` stops the weight download.)
 
 **Sarvam key.** All AI runs on Sarvam with one key: speech-to-text, Indian-language voices, the language model and document reading. The API reads `SARVAM_API_KEY` from your environment or from `apps/api/.env` (copy `apps/api/.env.example`). Without a key, typing still works and AI features say clearly that the key is missing.
