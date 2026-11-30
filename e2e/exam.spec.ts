@@ -47,7 +47,13 @@ test('teacher sets up an exam, a student writes and submits, the review verifies
   await expect(teacher.getByRole('status').filter({ hasText: 'Saved “History unit test”' })).toBeVisible();
 
   await teacher.goto('/teacher/exams/new');
+  // A rules preset is required, and the practice run is ticked unless the teacher unticks it.
+  await expect(teacher.getByRole('checkbox', { name: /^Practice run/ })).toBeChecked();
   await teacher.getByLabel('Exam title').fill('E2E exam');
+  await teacher.getByRole('button', { name: 'Create exam' }).click(); // no preset yet: refused
+  await expect(teacher).toHaveURL(/\/teacher\/exams\/new$/);
+  await teacher.getByLabel(/Rules preset/).selectOption('builtin:depwd-2018');
+  await teacher.getByRole('checkbox', { name: /^Practice run/ }).uncheck();
   await teacher.getByRole('button', { name: 'Create exam' }).click();
   await expect(teacher).toHaveURL(/\/teacher\/exams\/[0-9a-f-]{36}$/);
   const examUrl = teacher.url();

@@ -12,7 +12,8 @@ const DEFAULT_RULES: ExamRules = {
   allowKeyboard: true,
   allowFormulas: true,
   lockScreen: true,
-  practice: false,
+  // On by default: a student meets the commands once before the real paper. The teacher can untick it.
+  practice: true,
 };
 
 const TOGGLES: Array<[keyof ExamRules, string, string]> = [
@@ -32,6 +33,8 @@ export function ExamNew() {
   const [paperId, setPaperId] = useState('');
   const [rules, setRules] = useState<ExamRules>(DEFAULT_RULES);
   const [presetName, setPresetName] = useState('');
+  /** The rules preset is required: the teacher decides which rules apply instead of taking defaults unseen. */
+  const [presetId, setPresetId] = useState('');
   const [presetNote, setPresetNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -42,6 +45,10 @@ export function ExamNew() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (!presetId) {
+      setError('Choose a preset for the rules first.');
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -110,8 +117,9 @@ export function ExamNew() {
           <div className="spread">
             <h2>Rules</h2>
             <label className="field" style={{ minWidth: 220 }}>
-              <span>Load a preset</span>
-              <select className="select" defaultValue="" onChange={(e) => {
+              <span>Rules preset (required)</span>
+              <select className="select" value={presetId} required aria-describedby="preset-hint" onChange={(e) => {
+                setPresetId(e.target.value);
                 const builtIn = BUILT_IN_PRESETS.find((p) => p.id === e.target.value);
                 if (builtIn) {
                   setRules(builtIn.apply(rules));
@@ -144,6 +152,7 @@ export function ExamNew() {
                   </optgroup>
                 )}
               </select>
+              <span id="preset-hint" className="hint">Choose the rules this exam follows; you can still change each one below.</span>
               {presetNote && <span className="hint">{presetNote}</span>}
             </label>
           </div>
