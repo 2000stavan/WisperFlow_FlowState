@@ -139,7 +139,7 @@ class SimpleAction(_Action):
     action: Literal[
         "new_paragraph", "undo", "read_question", "next_question", "previous_question", "where_am_i",
         "time_left", "check_unsure", "help", "submit", "confirm", "cancel", "read_from_here", "insert_after_this",
-        "word_count", "read_all_questions", "read_flagged", "skim", "unanswered",
+        "word_count", "read_all_questions", "read_flagged", "skim", "unanswered", "explore_formula",
     ]  # fmt: skip
 
 

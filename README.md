@@ -80,6 +80,7 @@ Join with code and roll number, press **Start** and speak. Hold **Space** (or a 
 - delete that, undo, new paragraph
 - replace X with Y, spell A K B A R
 - formula *x squared plus two x equals zero* (read back, then confirm)
+- *explore formula*, then *next*, *previous*, *inside*, *out*, *stop*: go through a formula part by part (numerator, denominator, under a root, a power)
 - read my answer, read the question, next question, question two
 - rewrite sentence 2 (then say the new sentence), skim, read flagged words
 - answer B, change to C, which questions are unanswered (multiple choice)
@@ -128,6 +129,7 @@ After submitting, the student can rate the exam from 1 to 5 and leave a spoken o
 - **Exam box imports are a signed record**, not a full copy: the school server checks every answer against the box's signature, but the box's witness log stays on the box.
 - **Impaired speech:** the voice profile learns from each student's corrections, but there are no recognition models trained on one student's speech. That is future research.
 - **Braille maths** uses the basic Nemeth Code; a braille transcriber should check real sheets.
+- **Long spoken formulas are often written wrong by the AI** (the quadratic formula failed in all 13 tries on 30 Nov, in two phrasings and with two prompts; short ones like *v squared equals u squared plus 2 a s* work). The read-back comes from the LaTeX, so the student hears the mistake and says no, but they then can't enter that formula by voice.
 - Not yet tested by a person with a real microphone: the microphone check, subject words, resending after a network drop, Hindi and Marathi spoken feedback, the unsure-word tone, a second laptop over HTTPS ([checklist](docs/manual-testing.md)). No tests with blind students yet.
 - Spoken editing feedback ("Replaced…", positions, skim) and the AI's feedback are English only; other messages are English, Hindi and Marathi.
 - The Your rights page summarises the 2022 and 2025 Government of India guidelines; what applies to competitive exams after 31 Mar 2026 wasn't confirmed, and the 2018 guidelines are linked, not summarised.

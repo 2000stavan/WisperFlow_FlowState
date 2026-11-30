@@ -173,6 +173,68 @@ export const MESSAGES = {
     mr: 'दुरुस्त करण्यासाठी म्हणा: चुकीच्या शब्दाऐवजी योग्य शब्द लिहा.',
   }),
   nothingToRepeat: (): Table => ({ en: 'Nothing to repeat yet.', hi: 'अभी दोहराने के लिए कुछ नहीं है।', mr: 'अजून पुन्हा सांगण्यासारखे काही नाही.' }),
+  /** Survey S7: going through a formula part by part. The formula's own words are English, like its read-back. */
+  walkStart: (n: number): Table => ({
+    en: `This formula has ${n} parts. Say next, previous, inside, out, or stop.`,
+    hi: `इस सूत्र के ${n} भाग हैं। अगला, पिछला, अंदर, बाहर या बस कहिए।`,
+    mr: `या सूत्राचे ${n} भाग आहेत. पुढचा, मागचा, आत, बाहेर किंवा थांबा म्हणा.`,
+  }),
+  walkPart: (n: number, of: number): Table => ({ en: `Part ${n} of ${of}`, hi: `भाग ${n}, ${of} में से`, mr: `भाग ${n}, ${of} पैकी` }),
+  walkFraction: (): Table => ({ en: 'The fraction', hi: 'भिन्न', mr: 'अपूर्णांक' }),
+  walkNumerator: (): Table => ({ en: 'The numerator', hi: 'अंश', mr: 'अंश' }),
+  walkDenominator: (): Table => ({ en: 'The denominator', hi: 'हर', mr: 'छेद' }),
+  walkRoot: (): Table => ({ en: 'The root', hi: 'मूल', mr: 'मूळ' }),
+  walkInside: (): Table => ({ en: 'Under the root', hi: 'मूल के अंदर', mr: 'मुळाखाली' }),
+  walkRootIndex: (): Table => ({ en: 'The root index', hi: 'मूल का घातांक', mr: 'मुळाचा घातांक' }),
+  walkPower: (): Table => ({ en: 'The power', hi: 'घात', mr: 'घात' }),
+  walkSubscript: (): Table => ({ en: 'The subscript', hi: 'पादांक', mr: 'पादांक' }),
+  walkBrackets: (): Table => ({ en: 'Inside the brackets', hi: 'कोष्ठक के अंदर', mr: 'कंसात' }),
+  walkUnreadable: (): Table => ({
+    en: "a part I can't read out exactly",
+    hi: 'एक भाग जिसे मैं ठीक से नहीं पढ़ सकता',
+    mr: 'एक भाग जो मी नेमका वाचू शकत नाही',
+  }),
+  walkHasInside: (): Table => ({
+    en: 'It has parts inside: say inside.',
+    hi: 'इसके अंदर भाग हैं: अंदर कहिए।',
+    mr: 'याच्या आत भाग आहेत: आत म्हणा.',
+  }),
+  walkLast: (): Table => ({
+    en: 'That is the last part here. Say previous, out, or stop.',
+    hi: 'यह यहाँ का आखिरी भाग है। पिछला, बाहर या बस कहिए।',
+    mr: 'हा इथला शेवटचा भाग आहे. मागचा, बाहेर किंवा थांबा म्हणा.',
+  }),
+  walkFirst: (): Table => ({
+    en: 'This is the first part here. Say next, out, or stop.',
+    hi: 'यह यहाँ का पहला भाग है। अगला, बाहर या बस कहिए।',
+    mr: 'हा इथला पहिला भाग आहे. पुढचा, बाहेर किंवा थांबा म्हणा.',
+  }),
+  walkNothingInside: (): Table => ({
+    en: 'This part has nothing inside. Say next, previous, out, or stop.',
+    hi: 'इस भाग के अंदर कुछ नहीं है। अगला, पिछला, बाहर या बस कहिए।',
+    mr: 'या भागाच्या आत काही नाही. पुढचा, मागचा, बाहेर किंवा थांबा म्हणा.',
+  }),
+  walkTop: (): Table => ({
+    en: 'You are at the top of the formula. Say next, previous, inside, or stop.',
+    hi: 'आप सूत्र के सबसे ऊपर हैं। अगला, पिछला, अंदर या बस कहिए।',
+    mr: 'तुम्ही सूत्राच्या सर्वात वर आहात. पुढचा, मागचा, आत किंवा थांबा म्हणा.',
+  }),
+  walkWhole: (words: string): Table => ({
+    en: `This formula has only one part: ${words}.`,
+    hi: `इस सूत्र का एक ही भाग है: ${words}।`,
+    mr: `या सूत्राचा एकच भाग आहे: ${words}.`,
+  }),
+  walkStopped: (): Table => ({ en: 'Finished with the formula.', hi: 'सूत्र पढ़ना बंद किया।', mr: 'सूत्र वाचणे थांबवले.' }),
+  walkNoFormula: (): Table => ({
+    en: 'There is no formula in this answer yet.',
+    hi: 'इस उत्तर में अभी कोई सूत्र नहीं है।',
+    mr: 'या उत्तरात अजून सूत्र नाही.',
+  }),
+  walkCannot: (): Table => ({
+    en: "I can't take this formula apart. Say read my answer to hear it whole.",
+    hi: 'मैं इस सूत्र को भागों में नहीं बाँट सकता। पूरा सुनने के लिए मेरा उत्तर पढ़ो कहिए।',
+    mr: 'मी हे सूत्र भागांत विभागू शकत नाही. पूर्ण ऐकण्यासाठी माझे उत्तर वाचा म्हणा.',
+  }),
 } satisfies Record<string, (...args: never[]) => Table>;
 
 export type MessageKey = keyof typeof MESSAGES;

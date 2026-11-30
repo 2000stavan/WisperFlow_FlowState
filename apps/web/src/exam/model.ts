@@ -409,7 +409,7 @@ function matchCase(found: string, replacement: string): string {
 
 export type EditorAction = Exclude<
   EditAction,
-  { action: 'undo' | 'submit' | 'confirm' | 'cancel' | 'write_formula' | 'check_unsure' | 'time_left' | 'help' | 'set_voice' | 'rewrite' | 'read_flagged' }
+  { action: 'undo' | 'submit' | 'confirm' | 'cancel' | 'write_formula' | 'check_unsure' | 'time_left' | 'help' | 'set_voice' | 'rewrite' | 'read_flagged' | 'explore_formula' }
 >;
 
 /** The sentence a delete or read refers to: 'this', 'last', a position in the current paragraph, or an id. */

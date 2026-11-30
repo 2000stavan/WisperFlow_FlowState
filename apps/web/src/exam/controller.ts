@@ -54,6 +54,7 @@ import { emphasise } from './emphasis';
 import { HELP_TEXT, parseCommand, repeatRequest } from './parser';
 import { MESSAGES, SPEECH_LANG, feedbackLang, type FeedbackLang } from './messages';
 import { speakLatex } from './latex-speech';
+import { moveWalk, startWalk, walkMove, type FormulaPart, type FormulaWalk, type WalkResult } from './formula-walk';
 import { advance, exercisesFor, instruction, practiceCommand, skip, startPractice, type Exercise, type PracticeEvent, type PracticeState } from './practice';
 
 export type InputState = 'off' | 'listening' | 'command' | 'processing';
@@ -176,6 +177,8 @@ export class ExamController {
   private lastSaid: { text: string; lang: Parameters<typeof speak>[1] } | null = null;
   private readonly listeners = new Set<() => void>();
   private history: EditorState[] = [];
+  /** Survey S7: the formula being gone through part by part, if any. Any other command or dictation ends it. */
+  private walk: FormulaWalk | null = null;
   private log?: IntegrityLog;
   private capture?: VoiceCapture;
   private work: Promise<unknown> = Promise.resolve();
@@ -400,6 +403,46 @@ export class ExamController {
     const here = session.paper.questions.length > 1 ? `Question ${q.number}. ` : '';
     this.restored = `Welcome back. Your work is restored: ${n} ${n === 1 ? 'sentence' : 'sentences'}. ${here}${landmark(editor)} ${time}`;
     return this.restored;
+  }
+
+  /** What to say for one step through a formula (survey S7). */
+  private walkSay(result: WalkResult): string {
+    const words = (part: FormulaPart) => part.words ?? this.tr('walkUnreadable');
+    switch (result.kind) {
+      case 'stopped':
+        return this.tr('walkStopped');
+      case 'whole':
+        return this.tr('walkWhole', words(result.part));
+      case 'last':
+        return this.tr('walkLast');
+      case 'first':
+        return this.tr('walkFirst');
+      case 'nothingInside':
+        return this.tr('walkNothingInside');
+      case 'top':
+        return this.tr('walkTop');
+      case 'at': {
+        const { label } = result.part;
+        const name =
+          label.key === 'part'
+            ? this.tr('walkPart', label.n, label.of)
+            : this.tr(
+                ({
+                  fraction: 'walkFraction',
+                  numerator: 'walkNumerator',
+                  denominator: 'walkDenominator',
+                  root: 'walkRoot',
+                  inside: 'walkInside',
+                  rootIndex: 'walkRootIndex',
+                  power: 'walkPower',
+                  subscript: 'walkSubscript',
+                  brackets: 'walkBrackets',
+                } as const)[label.key],
+              );
+        const inside = result.part.children.length ? ` ${this.tr('walkHasInside')}` : '';
+        return `${name}: ${words(result.part)}.${inside}`;
+      }
+    }
   }
 
   private formatRemaining(): string {
@@ -732,6 +775,7 @@ export class ExamController {
   private async dictate(text: string, meta: SentenceMeta, audioHash: string | null, transcriptId: string | null): Promise<void> {
     const editor = this.state.editor;
     if (!editor || this.state.phase !== 'ready') return;
+    this.walk = null;
     const pending = this.state.pending;
     if (pending) this.set({ pending: null });
     if (pending?.kind === 'rewrite') {
@@ -862,6 +906,17 @@ export class ExamController {
     if (repeatRequest(text)) {
       await (this.lastSaid ? this.say(this.lastSaid.text, this.lastSaid.lang) : this.sayIn('nothingToRepeat'));
       return;
+    }
+    if (this.walk) {
+      // Survey S7: "next", "inside"… move within the formula; anything else ends the walk and runs as usual.
+      const move = walkMove(text);
+      if (move) {
+        const { walk, result } = moveWalk(this.walk, move);
+        this.walk = walk;
+        await this.say(this.walkSay(result), this.speechLang);
+        return;
+      }
+      this.walk = null;
     }
     const ruled = parseCommand(text);
     if (ruled) {
@@ -1045,6 +1100,31 @@ export class ExamController {
       case 'help':
         await this.say(HELP_TEXT);
         return true;
+      case 'explore_formula': {
+        // Survey S7: the formula at the cursor, or else the last formula in this answer.
+        const here = sentenceFor(editor, 'this');
+        const formula =
+          here?.kind === 'formula'
+            ? here
+            : currentAnswer(editor.doc)
+                .paragraphs.flatMap((p) => p.sentences)
+                .filter((x) => x.kind === 'formula')
+                .at(-1);
+        if (!formula) {
+          await this.sayIn('walkNoFormula');
+          return true;
+        }
+        const started = startWalk(formula.text);
+        if (!started) {
+          earcon('error');
+          await this.sayIn('walkCannot');
+          return true;
+        }
+        this.walk = started.walk;
+        const intro = started.walk ? `${this.tr('walkStart', started.walk.root.children.length)} ` : '';
+        await this.say(intro + this.walkSay(started.result), this.speechLang);
+        return true;
+      }
       case 'set_voice':
         await this.changeVoice(action.change);
         return true;

@@ -38,9 +38,9 @@ const CHARS: Record<string, string> = {
   '|': 'bar', '!': 'factorial', '%': 'percent', ',': ',', "'": 'prime', ':': 'is to', '.': 'point',
 };
 
-type Token = { kind: 'cmd'; name: string } | { kind: 'char'; ch: string } | { kind: 'num'; text: string } | { kind: 'letter'; ch: string } | { kind: 'text'; text: string };
+export type Token = { kind: 'cmd'; name: string } | { kind: 'char'; ch: string } | { kind: 'num'; text: string } | { kind: 'letter'; ch: string } | { kind: 'text'; text: string };
 
-function tokenize(latex: string): Token[] {
+export function tokenize(latex: string): Token[] {
   const out: Token[] = [];
   let i = 0;
   while (i < latex.length) {
