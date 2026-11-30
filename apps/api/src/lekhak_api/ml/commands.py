@@ -59,6 +59,10 @@ EXAMPLES: list[tuple[dict, list[str]]] = [
     ({"action": "skim"}, ["skim my answer", "give me a quick overview of my sentences"]),
     ({"action": "unanswered"}, ["which questions are unanswered", "which questions have I not answered yet"]),
     (
+        {"action": "explore_formula"},
+        ["read the formula part by part", "take me through the equation", "सूत्र भागों में पढ़ो"],
+    ),
+    (
         {"action": "read_all_questions"},
         ["read all the questions", "what are the questions on the paper", "सारे प्रश्न पढ़ो"],
     ),

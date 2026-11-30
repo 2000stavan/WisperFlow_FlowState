@@ -205,6 +205,7 @@ Notes:
 | 11.10 | Say "Akbar" so it's misheard, then "replace Agba with Akbar"; check Students → Voice profile | "Akbar" added | ☐ |
 | 11.11 | Laptop A (exam box, no internet): run an exam, submit, "Download for the school server", note its key ID. Laptop B: Exam box imports → file + key ID | Imported, "Signatures checked", answers shown | ☐ |
 | 11.12 | Edit one answer in the downloaded file, import again | Refused: "not the one the exam box signed" | ☐ |
+| 11.14 | Dictate *formula v squared equals u squared plus 2 a s*, yes; then *explore formula*, *next*, *next*, *inside*, *stop*; then *next* | Part 1 of 3, part 2, part 3, "nothing inside", "Finished with the formula"; the last *next* goes to the next question. Try it in Hindi or Marathi too (सूत्र भागों में पढ़ो, अगला, बस) | ☐ |
 | 11.13 | Look over every page in light, dark, high contrast and large text, and at phone width | Readable, nothing cut off, no sideways scrolling | ☐ |
 
 Notes:

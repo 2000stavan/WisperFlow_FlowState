@@ -57,6 +57,8 @@ async def test_voice_settings_are_saved_on_the_student(new_client):
         (_reply(action="set_voice", change="slower"), {"type": "action", "action": "set_voice", "change": "slower"}),
         (_reply(action="read_from_here"), {"type": "action", "action": "read_from_here"}),
         (_reply(action="insert_after_this"), {"type": "action", "action": "insert_after_this"}),
+        # Survey S7: "take me through the equation" understood by the AI.
+        (_reply(action="explore_formula"), {"type": "action", "action": "explore_formula"}),
         (
             _reply(action="delete", target="sentence", number=3),
             {"type": "action", "action": "delete", "target": {"kind": "sentence", "ref": "3"}},

@@ -2743,7 +2743,7 @@ export interface components {
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
-            action: "cancel" | "check_unsure" | "confirm" | "help" | "insert_after_this" | "new_paragraph" | "next_question" | "previous_question" | "read_all_questions" | "read_flagged" | "read_from_here" | "read_question" | "skim" | "submit" | "time_left" | "unanswered" | "undo" | "where_am_i" | "word_count";
+            action: "cancel" | "check_unsure" | "confirm" | "explore_formula" | "help" | "insert_after_this" | "new_paragraph" | "next_question" | "previous_question" | "read_all_questions" | "read_flagged" | "read_from_here" | "read_question" | "skim" | "submit" | "time_left" | "unanswered" | "undo" | "where_am_i" | "word_count";
         };
         /** SnapshotRequest */
         SnapshotRequest: {

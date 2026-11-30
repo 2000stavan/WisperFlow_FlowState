@@ -36,3 +36,12 @@ Multiple choice, scribe-assist and live preview with a real microphone; the hold
 
 ## Tests
 API 212, contracts 14, web 60, kiosk 3; Playwright 3 passed (NVDA spec skipped without NVDA). Typecheck and ruff clean.
+
+## Added 30 Nov: going through a formula part by part (S7)
+
+"Explore formula" (or "read the formula in parts"; सूत्र भागों में पढ़ो; सूत्र भागांमध्ये वाचा) takes the formula at the cursor, or the last one in the answer, and reads it a part at a time: the terms first ("Part 2 of 3: plus 2 x"), then, with *inside*, a fraction's numerator and denominator, what is under a root, a longer power or subscript, or what is in brackets. *next*, *previous*, *inside*, *out* and *stop* move around (also in Hindi and Marathi); any other command or dictation ends it, so *next* means the next question again. Each part is read with the read-back rules (`speakLatex`), so it matches what is written; nothing in the answer changes.
+
+- **Where:** `exam/formula-walk.ts` (the parts and the moves), the `explore_formula` action (contracts, server action lists, meaning-matcher examples), `controller.ts` (`walk`, `walkSay`), 18 messages in `messages.ts`.
+- **Tested:** web `test/formula-walk.test.ts` (5: splitting, inside parts, every move and edge, commands in 3 languages, messages in 3 languages); API: the AI fallback can return it. In the browser on the built app: English, Marathi, a Hindi command ending the walk, and *next* after *stop* going to the next question. Not heard with a real microphone (row 11.14).
+- **Found while testing:** the AI writes long spoken formulas badly. The quadratic formula failed in all 13 tries (MathML junk, replies cut off, and wrong maths), in two phrasings, with the current prompt and with a clearer one with examples. The read-back from the LaTeX catches it; a better formula prompt or model is a follow-up.
+- **Tests after:** API 213, contracts 14, web 66, kiosk 3; typecheck and ruff clean.

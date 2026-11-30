@@ -3762,6 +3762,7 @@
           "confirm": "#/components/schemas/SimpleAction",
           "delete": "#/components/schemas/DeleteAction",
           "diagram": "#/components/schemas/DiagramAction",
+          "explore_formula": "#/components/schemas/SimpleAction",
           "go_to": "#/components/schemas/GoToAction",
           "go_to_paragraph": "#/components/schemas/GoToParagraphAction",
           "go_to_question": "#/components/schemas/GoToQuestionAction",
@@ -7301,7 +7302,8 @@
        "read_all_questions",
        "read_flagged",
        "skim",
-       "unanswered"
+       "unanswered",
+       "explore_formula"
       ],
       "title": "Action"
      }

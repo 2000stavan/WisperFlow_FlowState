@@ -144,6 +144,11 @@ const RULES: Rule[] = [
     const letters = joinLetters(m[1]!);
     return letters ? act({ action: 'spell', letters }) : null;
   }],
+  // Survey S7: before "formula …", which would write "in parts" as maths.
+  [/^(?:(?:explore|step\s+through|go\s+through)\s+(?:the\s+|this\s+|my\s+)?(?:formula|equation)|(?:read\s+)?(?:the\s+|this\s+)?(?:formula|equation)\s+(?:in\s+parts|by\s+parts|part\s+by\s+part))$/iu,
+    () => act({ action: 'explore_formula' })],
+  [/^(?:सूत्र|फ़ॉर्मूला|फॉर्मूला)\s+(?:भागों|हिस्सों|टुकड़ों)\s+में\s+(?:पढ़ो|पढो|सुनाओ)$/u, () => act({ action: 'explore_formula' })],
+  [/^(?:सूत्र|फॉर्म्युला)\s+(?:भागांमध्ये|भागशः|तुकड्यांमध्ये)\s+(?:वाचा|सांगा)$/u, () => act({ action: 'explore_formula' })],
   [/^(?:write\s+)?(?:a\s+)?(?:formula|equation)\s+(.+)$/iu, (m) => act({ action: 'write_formula', spoken: m[1]! })],
 
   // Moving around the answer (Phase 4)
@@ -304,6 +309,7 @@ export const HELP_TEXT =
   'Hold the command key and say: delete that, replace a word with another, spell it, new paragraph, undo, ' +
   'read my answer, skim, read the question, read all questions, how many words, repeat that, next question, question two, check words, read flagged words, ' +
   'rewrite sentence two, answer B on a multiple-choice question, which questions are unanswered, formula followed by the maths, ' +
+  'explore formula (then next, previous, inside, out, stop), ' +
   'how much time is left, where am I, or submit. To move around: go to sentence two, go to paragraph one, ' +
   'next sentence, previous sentence, go to the start or end, read from here, insert after this, ' +
   'move this sentence up or down, delete sentence three. Say speak faster, slower, change voice, or be brief.';
