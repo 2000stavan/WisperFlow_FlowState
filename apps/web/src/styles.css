@@ -2184,3 +2184,89 @@ legend {
 .display-controls .btn {
   min-height: 34px;
 }
+
+/* ── Polish (30 Nov) ─────────────────────────────────────
+ * Small visual refinements only: no class, markup or behaviour changes. High contrast keeps plain ink lines.
+ */
+
+/* A label pill at the top of a stacked card sizes to its words instead of stretching across the card. */
+.stack > .pill {
+  align-self: flex-start;
+}
+
+/* Room for the floating voice dock, including when the typing box is open, so the last sentence can scroll clear. */
+.exam {
+  padding-bottom: 290px;
+}
+
+@media (max-width: 860px) {
+  .exam {
+    padding-bottom: 330px;
+  }
+}
+
+/* Join, sign-in and before-you-start cards: a thin saffron line on top and a softer lift, a little lower on the page. */
+.public-main > .card {
+  border-top: 3px solid var(--accent-strong);
+  box-shadow: var(--shadow-lg);
+}
+
+.public-main > section.card {
+  margin-top: clamp(12px, 5vh, 48px) !important;
+}
+
+.public-main > .card h1 {
+  letter-spacing: -0.02em;
+}
+
+/* Figure cards: each icon sits in a soft saffron chip. */
+.stat svg {
+  width: 38px;
+  height: 38px;
+  padding: 9px;
+  top: 16px;
+  right: 16px;
+  border-radius: 11px;
+  background: var(--accent-soft);
+  opacity: 1;
+}
+
+/* The live view's join code on a warm panel, so it reads from across a hall. */
+.join-code {
+  display: block;
+  width: fit-content;
+  margin: 4px 0 2px;
+  padding: 4px 16px 4px 22px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+/* Multiple-choice options: the chosen one gets a soft green halo. */
+.option-chosen > span,
+.option-chosen .option-button {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 16%, transparent);
+}
+
+/* Tables: rows answer the pointer. */
+tbody tr {
+  transition: background var(--fast) var(--ease);
+}
+
+tbody tr:hover {
+  background: var(--surface-2);
+}
+
+:root[data-contrast='high'] .public-main > .card {
+  border-top-color: #000;
+}
+
+:root[data-contrast='high'] .stat svg,
+:root[data-contrast='high'] .join-code {
+  background: none;
+}
+
+:root[data-contrast='high'] .option-chosen > span,
+:root[data-contrast='high'] .option-chosen .option-button {
+  box-shadow: none;
+}
