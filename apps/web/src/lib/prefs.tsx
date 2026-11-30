@@ -13,7 +13,9 @@ const KEY = 'lekhak:prefs';
 
 function load(): Prefs {
   try {
-    return { theme: 'system', large: false, contrast: false, screenReader: false, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Prefs>) };
+    const saved = { theme: 'system', large: false, contrast: false, screenReader: false, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Prefs>) } as Prefs;
+    // High contrast is a light theme of its own; a choice saved with dark mode under the old two buttons becomes it.
+    return saved.contrast ? { ...saved, theme: 'light' } : saved;
   } catch {
     return { theme: 'system', large: false, contrast: false, screenReader: false };
   }
@@ -59,8 +61,18 @@ export function DisplayControls() {
     listeners.forEach((fn) => fn());
   }, [prefs]);
 
-  const nextTheme: Record<Theme, Theme> = { system: 'light', light: 'dark', dark: 'system' };
-  const themeName: Record<Theme, string> = { system: 'Auto', light: 'Light', dark: 'Dark' };
+  // One Theme button for how the page looks: Auto → Light → Dark → High contrast → Auto. High contrast is its own
+  // light, black-ink look, so it is a theme here rather than a second switch.
+  type Look = 'auto' | 'light' | 'dark' | 'contrast';
+  const look: Look = prefs.contrast ? 'contrast' : prefs.theme === 'system' ? 'auto' : prefs.theme;
+  const nextLook: Record<Look, Look> = { auto: 'light', light: 'dark', dark: 'contrast', contrast: 'auto' };
+  const lookName: Record<Look, string> = { auto: 'Auto', light: 'Light', dark: 'Dark', contrast: 'High contrast' };
+  const setLook = (next: Look) =>
+    setPrefs({
+      ...prefs,
+      contrast: next === 'contrast',
+      theme: next === 'auto' ? 'system' : next === 'contrast' ? 'light' : next,
+    });
   // Every button reads "Setting: current value", so it's clear what it changes and what it is now.
   return (
     <div className="row display-controls" role="group" aria-label="Display settings">
@@ -74,18 +86,10 @@ export function DisplayControls() {
       </button>
       <button
         className="btn btn-sm"
-        aria-pressed={prefs.contrast}
-        title="High contrast: black text and lines, no soft colours. Press again for normal."
-        onClick={() => setPrefs({ ...prefs, contrast: !prefs.contrast })}
+        title="Auto (follows this computer), Light, Dark, or High contrast (black text and lines). Press to change."
+        onClick={() => setLook(nextLook[look])}
       >
-        Contrast: {prefs.contrast ? 'High' : 'Normal'}
-      </button>
-      <button
-        className="btn btn-sm"
-        title="Light, dark, or Auto (follows this computer's setting). Press to change."
-        onClick={() => setPrefs({ ...prefs, theme: nextTheme[prefs.theme] })}
-      >
-        Theme: {themeName[prefs.theme]}
+        Theme: {lookName[look]}
       </button>
       <button
         className="btn btn-sm"
