@@ -75,7 +75,11 @@ class SarvamClient:
 
     async def _call(self, method: str, path: str, *, seconds: float = 30.0, **kwargs: Any) -> httpx.Response:
         if not self._key:
-            raise SarvamError("Sarvam is not configured: set SARVAM_API_KEY in apps/api/.env", 503, "not_configured")
+            raise SarvamError(
+                "The Sarvam key is not set: put SARVAM_API_KEY in .env (see .env.example) and restart",
+                503,
+                "not_configured",
+            )
         headers = {"api-subscription-key": self._key, **kwargs.pop("headers", {})}
         try:
             response = await self._http.request(method, path, headers=headers, timeout=seconds, **kwargs)
