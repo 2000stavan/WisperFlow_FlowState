@@ -557,7 +557,8 @@ async def ai_formula(body: FormulaRequest, candidate: CandidateDep, store: Store
     source = None
     if body.transcript_id is not None:
         source = await store.transcript(candidate.session.id, body.transcript_id)
-        if not source or source.kind != "command":
+        # The "formula …" command, or a dictated clip that is maths (written as symbols, not words).
+        if not source or source.kind not in ("command", "dictation"):
             raise ApiError(400, "Unknown transcriptId for this session.")
         heard = decrypt(state.vault.session(candidate.session), source.text_enc).decode("utf-8")
         if not attest.from_speech(body.spoken, [heard]):

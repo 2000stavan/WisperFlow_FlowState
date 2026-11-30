@@ -30,6 +30,7 @@ import { encodeWav } from '../lib/audio/wav';
 import { IntegrityLog, type LogItem } from '../lib/integrity';
 import { isSealedCopy, localCryptoAvailable, openCopy, sealCopy, type SealedCopy } from '../lib/localvault';
 import { earcon, setVoice, speak, stopSpeaking } from '../lib/speech';
+import { looksLikeMaths, spokenFormula } from './spoken-maths';
 import {
   appendFormula,
   appendText,
@@ -76,7 +77,7 @@ interface WaitingClip {
 
 type Pending =
   | { kind: 'submit' }
-  | { kind: 'formula'; result: FormulaResult; audioHash: string | null; audioId: string | null; transcriptId: string | null }
+  | { kind: 'formula'; result: FormulaResult; audioHash: string | null; audioId: string | null; transcriptId: string | null; fromDictation?: boolean }
   /** Deleting a whole paragraph waits for "yes" (A7); a single sentence is deleted at once. */
   | { kind: 'delete'; action: EditAction; audioHash: string | null; audioId: string | null; transcriptId: string | null }
   /** Survey S3: the next dictation replaces this sentence. */
@@ -685,6 +686,13 @@ export class ExamController {
     if (offline !== this.state.offlineRecognition) this.set({ offlineRecognition: offline });
     if (!text) return;
     this.set({ heard: `${mode === 'command' ? 'Command' : 'Heard'}${offline ? ' (offline)' : ''}: ${text}` });
+    if (mode === 'dictation' && !late && session.exam.rules.allowFormulas && !session.exam.rules.strictMode && looksLikeMaths(text)) {
+      // Spoken maths is written as symbols, not words: the same read-back and spoken yes as "formula …".
+      await this.execute({ action: 'write_formula', spoken: spokenFormula(text) } as EditAction, audioHash, audioId, result.transcriptId);
+      const pending = this.state.pending;
+      if (pending?.kind === 'formula') this.set({ pending: { ...pending, fromDictation: true } });
+      return;
+    }
     if (mode === 'dictation') {
       const words = session.exam.rules.strictMode ? strictTranscript(text) : text;
       await this.dictate(words, { source: 'voice', audioId }, audioHash, result.transcriptId);
@@ -1000,7 +1008,8 @@ export class ExamController {
         return this.execute(pending.action, pending.audioHash, pending.audioId, pending.transcriptId, true);
       }
       await this.commit(appendFormula(editor, pending.result.latex, { source: 'voice', audioId: pending.audioId }), {
-        source: 'command',
+        // Maths said while dictating comes from a dictation transcript; "formula …" from a command one.
+        source: pending.fromDictation ? 'voice' : 'command',
         audioHash: pending.audioHash,
         transcriptId: pending.transcriptId,
       });

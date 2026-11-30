@@ -243,6 +243,25 @@ async def test_formula_must_be_what_the_server_produced(new_client, sarvam: Fake
     assert await verdicts(teacher, w.session_id) == (False, [("ok", "voice_edit"), ("unattested", "voice_edit")])
 
 
+async def test_maths_said_while_dictating_becomes_a_verified_formula(new_client, sarvam: FakeSarvam):
+    """Spoken maths in dictation is written as symbols: the dictated clip backs the formula, like "formula ..." does."""
+    sarvam.chat_reply = {"latex": "x^2 + 2x = 0", "readBack": "x squared plus two x equals zero"}
+    teacher, student, w = await sitting(new_client)
+    tid, audio = await dictate(student, sarvam, "x squared plus two x equals zero", b"clip-1")
+    r = await student.post(
+        "/api/candidate/ai/formula", json={"spoken": "x squared plus two x equals zero", "transcriptId": tid}
+    )
+    assert r.status_code == 200, r.text
+    meta = {"source": "voice", "audioHash": audio, "transcriptId": tid, "detail": "formula"}
+    await w.write("insert", "q1-s1", r.json()["latex"], kind="formula", **meta)
+    await w.write("insert", "q1-s2", "x^3 = 0", kind="formula", **meta)  # not what the server produced
+    await w.submit()
+    assert await verdicts(teacher, w.session_id) == (False, [("ok", "spoken"), ("unattested", "spoken")])
+    # Words that weren't in the clip still can't become a formula.
+    invented = await student.post("/api/candidate/ai/formula", json={"spoken": "y cubed", "transcriptId": tid})
+    assert invented.status_code in (400, 409)
+
+
 # ── Typing ────────────────────────────────────────────────
 
 

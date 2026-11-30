@@ -101,7 +101,8 @@ export function TeacherLayout() {
 
   const signOut = async () => {
     await api.post('/api/auth/logout').catch(() => undefined);
-    navigate('/teacher/sign-in');
+    // Back to the home page, not the sign-in form: the teacher is done, and the next person may be a student.
+    navigate('/', { replace: true });
   };
 
   return (
