@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 import re
 import uuid
 from typing import Annotated
@@ -70,6 +71,7 @@ from ..services.timing import TimerError, change_timer
 from ..services.voice import Policy, profile_of
 
 router = APIRouter(prefix="/api/teacher", tags=["teacher"])
+log = logging.getLogger("lekhak.teacher")
 UPLOAD_TYPES = {"application/pdf", "image/png", "image/jpeg", "image/webp"}
 
 
@@ -138,14 +140,25 @@ async def export_student(student_id: str, teacher: TeacherDep, store: StoreDep, 
 # ── Papers ────────────────────────────────────────────────
 
 
+async def _terms_or_empty(state, text: str, subject: str, lang: str, gate: asyncio.Semaphore) -> list[str]:
+    """Vocabulary is a nice-to-have: never fail a save over it, but say why it is missing (in the server log)
+    and try once more, since a busy or cut-off AI answer usually works the second time."""
+    async with gate:
+        for attempt in (1, 2):
+            try:
+                return await state.ai.terms_for(text, subject, lang)
+            except Exception as err:  # noqa: BLE001
+                log.warning("Subject vocabulary failed (attempt %d): %s", attempt, err)
+    return []
+
+
 async def _with_terms(state, questions: list[QuestionInput], subject: str, generate: bool) -> list[Question]:
+    gate = asyncio.Semaphore(4)  # a long paper must not fire every question at Sarvam at once
+
     async def one(i: int, q: QuestionInput) -> Question:
         terms = list(q.terms)
         if generate and not terms and state.sarvam.configured:
-            try:
-                terms = await state.ai.terms_for(q.text, subject, q.lang)
-            except Exception:  # vocabulary is a nice-to-have; never fail the save over it
-                terms = []
+            terms = await _terms_or_empty(state, q.text, subject, q.lang, gate)
         return Question(
             id=f"q{i + 1}",
             number=i + 1,

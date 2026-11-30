@@ -74,7 +74,13 @@ export function PaperEditor() {
       const body = { ...draft, generateTerms: true };
       const saved = id ? await api.put<Paper>(`/api/teacher/papers/${id}`, body) : await api.post<Paper>('/api/teacher/papers', body);
       // Back to the list, which says what was saved (seen: staying on the form felt like it had stopped).
-      navigate('/teacher/papers', { state: { saved: saved.title, questions: saved.questions.length } });
+      navigate('/teacher/papers', {
+        state: {
+          saved: saved.title,
+          questions: saved.questions.length,
+          noVocabulary: saved.questions.filter((q) => !q.terms.length).length,
+        },
+      });
     } catch (err) {
       setError(errorMessage(err));
       setBusy(null);

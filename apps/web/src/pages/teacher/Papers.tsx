@@ -5,7 +5,7 @@ import { useLoad } from './Layout';
 export function Papers() {
   const { data: papers, error } = useLoad<Paper[]>('/api/teacher/papers');
   const navigate = useNavigate();
-  const saved = (useLocation().state as { saved?: string; questions?: number } | null) ?? null;
+  const saved = (useLocation().state as { saved?: string; questions?: number; noVocabulary?: number } | null) ?? null;
   return (
     <main className="page stack">
       <header className="page-header">
@@ -20,6 +20,9 @@ export function Papers() {
       {saved?.saved && (
         <p className="banner banner-ok" role="status">
           Saved “{saved.saved}”{saved.questions ? ` with ${saved.questions} ${saved.questions === 1 ? 'question' : 'questions'}` : ''}.
+          {saved.noVocabulary
+            ? ` The AI couldn’t add subject vocabulary to ${saved.noVocabulary} ${saved.noVocabulary === 1 ? 'question' : 'questions'}: open the paper and press “Regenerate vocabulary with AI”.`
+            : ''}
         </p>
       )}
       <section className="card">

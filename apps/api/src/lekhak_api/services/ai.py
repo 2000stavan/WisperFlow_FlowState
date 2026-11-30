@@ -479,7 +479,9 @@ class Ai:
             "type": "object",
             "additionalProperties": False,
             "required": ["terms"],
-            "properties": {"terms": {"type": "array", "items": {"type": "string"}}},
+            # maxItems stops the model's runaway lists ("Ambedkar", "Ambedkar", … until max_tokens), which cut the
+            # JSON off and lost every term: 3 in 10 answers without it, none in our test with it.
+            "properties": {"terms": {"type": "array", "items": {"type": "string"}, "maxItems": 15}},
         }
         system = (
             "List up to 15 specific words or short phrases (names, technical terms, places) a student is likely to SAY when "
@@ -496,7 +498,7 @@ class Ai:
                 schema,
                 [{"role": "system", "content": system + nudge}, {"role": "user", "content": user}],
                 _Terms,
-                500,
+                800,
             )
             terms = list(dict.fromkeys(t.strip() for t in result.terms if t.strip() and len(t.strip()) <= 64))[:15]
             if terms:
