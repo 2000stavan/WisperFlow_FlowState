@@ -1,19 +1,33 @@
 #!/usr/bin/env bash
-# The live link (D5) on a fresh Ubuntu 22.04 or 24.04 server, in one go:
+# The live link (D5) on a fresh Ubuntu 22.04 or 24.04 server. The GitHub repo is private, so there are
+# two ways to get the code onto the server (docs/deploy-live.md):
 #
-#   curl -fsSL https://raw.githubusercontent.com/2000stavan/WisperFlow_FlowState/<branch>/deploy/public/setup.sh -o setup.sh
-#   sudo bash setup.sh <branch>
+#   From your laptop (recommended: no GitHub access needed on the server). In the repo, on the laptop:
+#     bash deploy/public/send.sh <user>@<server> <branch>
+#   It packs that branch (committed files only: no .env, no data), copies it and this script to the server
+#   and runs  sudo bash setup.sh --archive <file>  there.
 #
-# It installs Docker, gets the code, asks for the Sarvam key (typed, never shown or logged), and starts Lekhak
-# with HTTPS at https://<this server's IP>.sslip.io (or LEKHAK_DOMAIN if you set one). Run it again to update.
+#   On the server, from GitHub: copy this file over (scp), then
+#     sudo bash setup.sh <branch>
+#   It asks for a GitHub token if the repo can't be read without one (GITHUB_TOKEN also works).
+#
+# It installs Docker, gets the code into /opt/lekhak, asks for the Sarvam key (typed, never shown or logged),
+# and starts Lekhak with HTTPS at https://<this server's IP>.sslip.io (or LEKHAK_DOMAIN if you set one).
+# Run it again to update; the key in apps/api/.env and the data volume are kept.
 set -euo pipefail
 
-BRANCH="${1:-main}"
+ARCHIVE=""
+if [ "${1:-}" = "--archive" ]; then
+  ARCHIVE="${2:?--archive needs the path of the code archive}"
+  BRANCH="(sent from a laptop)"
+else
+  BRANCH="${1:-main}"
+fi
 REPO="https://github.com/2000stavan/WisperFlow_FlowState.git"
 DIR="/opt/lekhak"
 
 if [ "$(id -u)" != "0" ]; then
-  echo "Run with sudo: sudo bash setup.sh $BRANCH" >&2
+  echo "Run with sudo: sudo bash $0 $*" >&2
   exit 1
 fi
 
@@ -22,14 +36,61 @@ if ! command -v docker >/dev/null 2>&1; then
   curl -fsSL https://get.docker.com | sh
 fi
 
+# A GitHub token goes to git through the environment (not the command line, where `ps` shows it) and is
+# never written to /opt/lekhak/.git/config.
+git_auth() {
+  if [ -n "${GITHUB_TOKEN:-}" ]; then
+    local basic
+    basic="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '\n')"
+    GIT_TERMINAL_PROMPT=0 GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
+      GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $basic" git "$@"
+  else
+    GIT_TERMINAL_PROMPT=0 git "$@"
+  fi
+}
+
+ask_token() {
+  echo "The repo is private. Make a GitHub token that can read it (github.com → Settings → Developer settings →"
+  echo "Fine-grained tokens, this repo only, Contents: read-only), or send the code from your laptop instead"
+  echo "(bash deploy/public/send.sh, see docs/deploy-live.md)."
+  read -r -s -p "GitHub token (not shown): " GITHUB_TOKEN
+  echo
+  export GITHUB_TOKEN
+}
+
 echo "==> Code ($BRANCH)"
-if [ -d "$DIR/.git" ]; then
-  git -C "$DIR" fetch --quiet origin
+if [ -n "$ARCHIVE" ]; then
+  # Unpack beside the old copy, keep its .env, then swap; the previous copy stays in /opt/lekhak.previous.
+  rm -rf "$DIR.new"
+  mkdir -p "$DIR.new"
+  tar -xzf "$ARCHIVE" -C "$DIR.new"
+  if [ -f "$DIR/apps/api/.env" ]; then
+    cp -p "$DIR/apps/api/.env" "$DIR.new/apps/api/.env"
+  fi
+  rm -rf "$DIR.previous"
+  if [ -d "$DIR" ]; then mv "$DIR" "$DIR.previous"; fi
+  mv "$DIR.new" "$DIR"
+  rm -f "$ARCHIVE"
+elif [ -d "$DIR/.git" ]; then
+  if ! git_auth -C "$DIR" fetch --quiet origin; then
+    [ -n "${GITHUB_TOKEN:-}" ] && { echo "The GitHub token was refused." >&2; exit 1; }
+    ask_token
+    git_auth -C "$DIR" fetch --quiet origin
+  fi
   git -C "$DIR" checkout --quiet "$BRANCH"
-  git -C "$DIR" pull --quiet --ff-only origin "$BRANCH"
+  git_auth -C "$DIR" pull --quiet --ff-only origin "$BRANCH"
 else
-  git clone --quiet --branch "$BRANCH" "$REPO" "$DIR"
+  if [ -d "$DIR" ]; then
+    echo "$DIR exists but isn't a git copy (it was sent from a laptop). Send again with send.sh, or move it away." >&2
+    exit 1
+  fi
+  if ! git_auth clone --quiet --branch "$BRANCH" "$REPO" "$DIR" 2>/dev/null; then
+    [ -n "${GITHUB_TOKEN:-}" ] && { echo "Couldn't clone $BRANCH with that token (wrong token, or no such branch)." >&2; exit 1; }
+    ask_token
+    git_auth clone --quiet --branch "$BRANCH" "$REPO" "$DIR"
+  fi
 fi
+unset GITHUB_TOKEN
 cd "$DIR"
 
 echo "==> Settings"
