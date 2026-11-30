@@ -123,6 +123,14 @@ export class VoiceCapture {
     }, 300);
   }
 
+  /** Lesson mode: the key was let go too soon to hold a command; drop what was recorded instead of sending it. */
+  cancelCommand(): void {
+    if (this.releaseTimer) clearTimeout(this.releaseTimer);
+    this.releaseTimer = undefined;
+    this.commandHeld = false;
+    this.commandChunks = [];
+  }
+
   private handleAudio(chunk: Float32Array): void {
     if (!this.downsampler) return;
     const samples = this.downsampler.process(chunk);

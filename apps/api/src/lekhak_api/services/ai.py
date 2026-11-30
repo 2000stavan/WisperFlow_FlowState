@@ -619,10 +619,16 @@ class Ai:
                 _LessonReply,
                 500,
             )
-            if result.quote.strip():
+            # A quote that isn't really in the lesson ("...", seen live) counts as none: try again with the hints.
+            if _in_lesson(result.quote.strip(), sections):
                 break
         quote = result.quote.strip()
         if not _in_lesson(quote, sections):
+            if hints:
+                # The model failed twice (seen live: "..." both times), but a lesson sentence shares the question's
+                # key words: read the lesson's own sentence. Nothing outside the lesson can get in this way.
+                said = _LESSON_SAYS.get(language[:2], _LESSON_SAYS["en"])
+                return LessonAnswer(answer=f"{said} {hints[0]}"[:1500], covered=True)
             return LessonAnswer(answer=_NOT_IN_LESSON.get(language[:2], _NOT_IN_LESSON["en"]), covered=False)
         # The quote is the lesson's own words: if the model wrote nothing else, read the lesson sentence itself.
         return LessonAnswer(answer=(result.answer.strip() or quote)[:1500], covered=True)
@@ -662,6 +668,7 @@ class Ai:
 _EXPLAIN = re.compile(
     r"\b(?:explain|simpl|summar|easier|in\s+easy\s+words)|समझा|आसान|सरल|सोप|समजाव|सारांश", re.IGNORECASE
 )
+_LESSON_SAYS = {"en": "The lesson says:", "hi": "पाठ में लिखा है:", "mr": "धड्यात लिहिले आहे:"}
 _NOT_IN_LESSON = {
     "en": "This lesson doesn't cover that. You could ask your teacher.",
     "hi": "यह पाठ इस बारे में नहीं बताता। आप अपने शिक्षक से पूछ सकते हैं।",
@@ -672,6 +679,10 @@ _NOT_IN_LESSON = {
 _STOP = frozenset(
     "what does mean means meaning who whom whose which when where why how is are was were the a an of in on to and "
     "did do this that these those about tell me explain lesson section word".split()
+    # Hindi and Marathi question and helper words: matching on "होता" ("was") once read out an unrelated sentence.
+    + "है हैं था थे थी होता होते होती होगा कौन क्या क्यों कब कहाँ कहां कैसे किसने किसको किया किए करता करते "
+    "कहते मतलब अर्थ बताओ बताइए समझाओ पाठ भाग शब्द आहे आहेत होत्या होतो कोण काय कधी कुठे कसे कोणी केले "
+    "करतात म्हणजे सांगा धडा".split()
 )
 
 
@@ -680,12 +691,14 @@ def _sentences_about(question: str, sections: list[LessonSection]) -> list[str]:
     keys = {w[:5] for w in _plain(question).split() if len(w) >= 4 and w not in _STOP}
     if not keys:
         return []
-    found = []
+    found: list[tuple[int, str]] = []
     for s in sections:
         for sentence in re.split(r"(?<=[.!?।])\s+", s.text):
-            if keys & {w[:5] for w in _plain(sentence).split()}:
-                found.append(sentence.strip())
-    return found
+            shared = len(keys & {w[:5] for w in _plain(sentence).split()})
+            if shared:
+                found.append((shared, sentence.strip()))
+    # Most shared key words first; ties keep the lesson's order.
+    return [sentence for _, sentence in sorted(found, key=lambda x: -x[0])]
 
 
 def _in_lesson(quote: str, sections: list[LessonSection]) -> bool:
@@ -703,8 +716,10 @@ def _in_lesson(quote: str, sections: list[LessonSection]) -> bool:
 
 
 def _plain(text: str) -> str:
-    """Lower case, letters and digits only, single spaces: so a quote matches the lesson despite punctuation."""
-    return re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", text.lower())).strip()
+    """Lower case, letters, vowel signs and digits only, single spaces: so a quote matches the lesson despite
+    punctuation. Vowel signs (ा, ि) are kept: `\\w` drops them and split "नादिर" into "न द र"."""
+    kept = "".join(ch if unicodedata.category(ch)[0] in "LMN" else " " for ch in text.lower())
+    return re.sub(r"\s+", " ", kept).strip()
 
 
 class _Point(BaseModel):

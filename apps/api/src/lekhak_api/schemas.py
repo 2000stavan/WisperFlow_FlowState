@@ -1112,7 +1112,12 @@ class PublicLesson(Model):
     code: str
     title: str
     subject: str
+    #: The language the sections are in: the student's choice when translated, else the teacher's.
     language: Language
+    #: The language the teacher wrote the lesson in.
+    source_language: Language
+    #: True when the sections are a machine translation of the teacher's lesson.
+    translated: bool
     sections: list[LessonSection]
 
 
@@ -1120,6 +1125,8 @@ class LessonAskRequest(Model):
     question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
     #: The section the student is on (0-based), so "this section" means something.
     section: Annotated[int, Field(ge=0)] = 0
+    #: The language the student listens in; answers come in it, from the lesson translated into it.
+    language: Language | None = None
 
 
 class LessonAnswer(Model):

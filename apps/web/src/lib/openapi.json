@@ -3162,6 +3162,7 @@
      "lessons"
     ],
     "summary": "Open Lesson",
+    "description": "The lesson for a student; with `lang`, translated into that language (cached after the first time).",
     "operationId": "open_lesson_api_lesson__code__get",
     "parameters": [
      {
@@ -3171,6 +3172,22 @@
       "schema": {
        "type": "string",
        "title": "Code"
+      }
+     },
+     {
+      "name": "lang",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Lang"
       }
      }
     ],
@@ -5451,6 +5468,30 @@
       "minimum": 0.0,
       "title": "Section",
       "default": 0
+     },
+     "language": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "en-IN",
+         "hi-IN",
+         "mr-IN",
+         "bn-IN",
+         "gu-IN",
+         "kn-IN",
+         "ml-IN",
+         "od-IN",
+         "pa-IN",
+         "ta-IN",
+         "te-IN"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Language"
      }
     },
     "type": "object",
@@ -6358,6 +6399,27 @@
       ],
       "title": "Language"
      },
+     "sourceLanguage": {
+      "type": "string",
+      "enum": [
+       "en-IN",
+       "hi-IN",
+       "mr-IN",
+       "bn-IN",
+       "gu-IN",
+       "kn-IN",
+       "ml-IN",
+       "od-IN",
+       "pa-IN",
+       "ta-IN",
+       "te-IN"
+      ],
+      "title": "Sourcelanguage"
+     },
+     "translated": {
+      "type": "boolean",
+      "title": "Translated"
+     },
      "sections": {
       "items": {
        "$ref": "#/components/schemas/LessonSection"
@@ -6372,6 +6434,8 @@
      "title",
      "subject",
      "language",
+     "sourceLanguage",
+     "translated",
      "sections"
     ],
     "title": "PublicLesson",

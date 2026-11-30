@@ -43,6 +43,8 @@ class Sarvam(Protocol):
         self, data: bytes, content_type: str, file_name: str, language: str | None = None
     ) -> str: ...
 
+    async def translate(self, text: str, source: str, target: str) -> str: ...
+
 
 class SarvamClient:
     def __init__(
@@ -167,6 +169,43 @@ class SarvamClient:
             except (ValueError, ValidationError) as err:
                 last_error = err
         raise SarvamError(f"The AI returned an unusable answer: {last_error}", 502, "bad_ai_output")
+
+    async def translate(self, text: str, source: str, target: str) -> str:
+        """Lesson mode: text from one of our languages into another, with Sarvam's Mayura model (it kept
+        "emperors" right where sarvam-translate:v1 said "empresses"). Up to 900 characters per request, split at
+        sentence ends."""
+        if not text.strip() or source == target:
+            return text
+        pieces: list[str] = []
+        current = ""
+        for sentence in re.split(r"(?<=[.!?।])\s+", text.strip()):
+            if current and len(current) + len(sentence) + 1 > 900:
+                pieces.append(current)
+                current = sentence
+            else:
+                current = f"{current} {sentence}".strip()
+            while len(current) > 900:
+                pieces.append(current[:900])
+                current = current[900:]
+        if current:
+            pieces.append(current)
+        out = []
+        for piece in pieces:
+            response = await self._call(
+                "POST",
+                "/translate",
+                json={
+                    "input": piece,
+                    "source_language_code": source,
+                    "target_language_code": target,
+                    "model": "mayura:v1",
+                },
+            )
+            translated = str(response.json().get("translated_text") or "").strip()
+            if not translated:
+                raise SarvamError("Sarvam returned no translation", 502)
+            out.append(translated)
+        return " ".join(out)
 
     async def parse_document(self, data: bytes, content_type: str, file_name: str, language: str | None = None) -> str:
         form = {"output_format": "md", "content_type": "mixed"}

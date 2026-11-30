@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { LANGUAGE_NAMES, type Language, type Lesson, type LessonInput, type LessonQuestion } from '@lekhak/contracts';
 import { api, errorMessage } from '../../lib/api';
+import { languageMismatch } from '../../lib/lesson-commands';
 import { useLoad } from './Layout';
 
 const EMPTY: LessonInput = { title: '', subject: '', language: 'en-IN', text: '' };
+
 
 /**
  * Lesson mode, teacher side: write or paste a lesson, share it with a code, and see what students asked about it
@@ -103,7 +105,7 @@ export function Lessons() {
             </label>
           </div>
           <label className="field">
-            <span>Language it is read in</span>
+            <span>Language the lesson is written in</span>
             <select className="select" value={editing.input.language} onChange={(e) => set({ language: e.target.value as Language })}>
               {Object.entries(LANGUAGE_NAMES).map(([code, name]) => (
                 <option key={code} value={code}>
@@ -111,6 +113,12 @@ export function Lessons() {
                 </option>
               ))}
             </select>
+            <span className="hint">Students choose the language they listen in; Lekhak translates the lesson for them.</span>
+            {languageMismatch(editing.input.text, editing.input.language) && (
+              <span className="error-text" role="alert">
+                {languageMismatch(editing.input.text, editing.input.language)}
+              </span>
+            )}
           </label>
           <label className="field">
             <span>Lesson text</span>
@@ -125,7 +133,7 @@ export function Lessons() {
               placeholder={'# Why the empire grew weak\nAfter Aurangzeb died in 1707, the rulers who came after him were weak…\n\n# Invasions\nIn 1739 Nadir Shah invaded Delhi…'}
             />
             <span id="lesson-text-hint" className="hint">
-              Start a line with # to begin a new section (a heading). Without headings, each paragraph is a section. Students move between sections by voice.
+              Start a line with # (or a number, like “1. Causes”) to begin a new section. Students move between sections by voice.
             </span>
           </label>
           <div className="row">

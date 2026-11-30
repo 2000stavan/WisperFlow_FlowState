@@ -1243,7 +1243,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Open Lesson */
+        /**
+         * Open Lesson
+         * @description The lesson for a student; with `lang`, translated into that language (cached after the first time).
+         */
         get: operations["open_lesson_api_lesson__code__get"];
         put?: never;
         post?: never;
@@ -2086,6 +2089,8 @@ export interface components {
              * @default 0
              */
             section: number;
+            /** Language */
+            language?: ("en-IN" | "hi-IN" | "mr-IN" | "bn-IN" | "gu-IN" | "kn-IN" | "ml-IN" | "od-IN" | "pa-IN" | "ta-IN" | "te-IN") | null;
         };
         /** LessonInput */
         LessonInput: {
@@ -2410,6 +2415,13 @@ export interface components {
              * @enum {string}
              */
             language: "en-IN" | "hi-IN" | "mr-IN" | "bn-IN" | "gu-IN" | "kn-IN" | "ml-IN" | "od-IN" | "pa-IN" | "ta-IN" | "te-IN";
+            /**
+             * Sourcelanguage
+             * @enum {string}
+             */
+            sourceLanguage: "en-IN" | "hi-IN" | "mr-IN" | "bn-IN" | "gu-IN" | "kn-IN" | "ml-IN" | "od-IN" | "pa-IN" | "ta-IN" | "te-IN";
+            /** Translated */
+            translated: boolean;
             /** Sections */
             sections: components["schemas"]["LessonSection"][];
         };
@@ -5701,7 +5713,9 @@ export interface operations {
     };
     open_lesson_api_lesson__code__get: {
         parameters: {
-            query?: never;
+            query?: {
+                lang?: string | null;
+            };
             header?: never;
             path: {
                 code: string;

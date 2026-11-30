@@ -45,6 +45,10 @@ class FakeSarvam:
         reply = self.chat_reply(name) if callable(self.chat_reply) else self.chat_reply
         return model.model_validate(reply)
 
+    async def translate(self, text: str, source: str, target: str) -> str:
+        self.calls.append(f"translate:{source}:{target}")
+        return f"[{target}] {text}" if text.strip() else text
+
     async def parse_document(self, data: bytes, content_type: str, file_name: str, language: str | None = None) -> str:
         self.calls.append("parse_document")
         return self.document_text

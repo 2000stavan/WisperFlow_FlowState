@@ -32,9 +32,28 @@ Exam mode is untouched; the only shared changes are an exported number helper in
 - **In the browser:** created, shared, opened by code, commands typed, questions answered, "Welcome back" after a reload, phone width without sideways scrolling.
 - **Totals after:** API 218, web 69, contracts 14, kiosk 3; Playwright 3 passed; typecheck and ruff clean.
 
+## Fixes after first use (30 Nov)
+
+- **Voice commands seemed dead.** Nothing reached the server: the first press starts the microphone and loads the voice model (a few seconds, plus the permission prompt), so a quick press-and-speak ended before it was ready, with no message; a too-short press was dropped silently; and nothing showed it was listening. Now there is a **Turn on voice commands** button; the first press says "Turning on the microphone…" and then "The microphone is on now…" (or listens at once if the key is still held); a status pill shows **Voice commands on** / **Listening…**; a press under half a second says "Hold the key down while you speak" and sends nothing (`VoiceCapture.cancelCommand`). The microphone callback now calls the latest command handler, so "faster" and "slower" see the current speed. Checked with a simulated microphone (a generated tone, a 1.5 s permission delay): every path, and a real hold reaching `/api/study/stt`.
+- **42 sections.** A lesson pasted from a document (no `#`, numbered headings like "1. Weak Successors", one line per paragraph) became one section per line. Numbered heading lines now start sections when there are at least two (a short first line is the title), a heading straight after a heading is joined to it, and without any headings short paragraphs are grouped into sections of about 500 characters. That lesson now has 8 sections.
+
+## Listening in another language (30 Nov)
+
+The student picks **Listen in** (any of the 11 languages; remembered per lesson on the device). The lesson is translated **live** with Sarvam's Mayura model (`SarvamClient.translate`, 900 characters per request at sentence ends), paragraph by paragraph so sections keep their shape, and saved on disk keyed by the lesson text and both languages: the first student waits about 2 seconds, later ones get it at once, and an edited lesson is translated afresh. Nothing is written per lesson. Mayura was chosen after a side-by-side: sarvam-translate:v1 rendered "emperors" as "empresses".
+
+Questions in that language are answered from the **translated** lesson, so the quote check compares like with like and the answer comes in the student's language; the fixed "not covered" reply is written in English, Hindi and Marathi and translated for the others. Lekhak's own phrases ("भाग 2, 4 में से", "पाठ समाप्त", "रुका") are in Hindi or Marathi when the student listens in those; the STT for commands uses the listening language. The page says "Translated by AI from English. If something sounds wrong, check with your teacher."
+
+Found and fixed while testing it live:
+- Hindi quotes never matched: the matcher dropped vowel signs ("नादिर" → "न द र"). It now keeps letters, vowel signs and digits in every script.
+- The model "quoted" `...` for a question the lesson answers; that now counts as no quote and gets the second try. If both tries fail but a lesson sentence shares the question's key words, that sentence is read ("पाठ में लिखा है: …"): only the lesson's own words.
+- A Marathi "Who was Akbar?" matched an unrelated sentence on "होता" ("was"); common Hindi and Marathi words are now ignored when matching.
+- A teacher saved English text as Hindi, so no translation into Hindi was possible. The field is now "Language the lesson is written in", with a note that students choose their own listening language, and a warning when the text doesn't fit the language chosen.
+
+Live check (English lesson, questions in Hindi and Marathi): Nadir Shah, Diwans and the farmers' revolt answered; Akbar and photosynthesis refused in Hindi, Marathi and Tamil. Machine translation slips remain (a heading "Weak rulers" came out as "evil-doing rulers"), hence the note on the page.
+
 ## Not done / known limits
 
 - Not heard with a real microphone or a phone yet (manual tests, section 12).
-- The spoken frame is English; a question in another language than the lesson is usually "not covered".
+- Lekhak's own phrases are English for listening languages other than Hindi and Marathi. Translations are machine translations and can be wrong.
 - The model still sometimes misses an answer that is in the lesson; it can't add one that isn't.
 - Later: quiz me, bookmarks and spoken notes, scanning a printed chapter, formulas and Braille download for lessons.

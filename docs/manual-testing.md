@@ -217,12 +217,14 @@ Notes:
 | 12.1 | Teacher: Lessons → New lesson; paste a lesson with `#` headings; Save; Share | "N sections"; a 6-letter code | ☐ |
 | 12.2 | Student (another browser, not in an exam): `/lesson`, type the code | Title, sections list, section 1 shown | ☐ |
 | 12.3 | Press Play | "Section 1 of N: …", then the section read in the lesson's language, then the next ones | ☐ |
+| 12.3b | Press **Turn on voice commands** (or hold Space once): allow the microphone | "Voice commands on"; holding Space shows "Listening…"; a quick tap says "Hold the key down while you speak" | ☐ |
 | 12.4 | Hold Space: "next", "previous", "section 3", "pause", "continue", "slower", "list the sections", "where am I" | Each runs; the highlighted section follows | ☐ |
 | 12.5 | Hold Space and ask a question the lesson answers, then one it doesn't (e.g. about another topic) | A short answer from the lesson; then "This lesson doesn't cover that" | ☐ |
 | 12.6 | Hold Space: "explain this section more simply" | The current section in simpler words | ☐ |
 | 12.7 | Close and reopen the lesson | "Welcome back. You stopped at section …" | ☐ |
 | 12.8 | Teacher: Questions asked → Show | The questions, no names; "not in the lesson" marked | ☐ |
 | 12.9 | Student signed in to a running exam opens `/lesson/CODE` | "Lesson mode is closed while you are taking an exam." | ☐ |
+| 12.9b | English lesson: **Listen in** → Hindi; Play; ask "नादिर शाह ने क्या लिया?" and "अकबर कौन था?" | Hindi text and voice, "भाग 1, 4 में से…"; an answer from the lesson; then "यह पाठ इस बारे में नहीं बताता…". A Hindi speaker judges the translation | ☐ |
 | 12.10 | Same in Hindi or Marathi (a Hindi lesson; "अगला", "पुढचा", a question in that language) | Works; a native speaker checks the reading | ☐ |
 
 Notes:

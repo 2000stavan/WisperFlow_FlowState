@@ -41,3 +41,14 @@ test('long sections are spoken in pieces, split at sentence ends', () => {
   assert.deepEqual(speechChunks('x'.repeat(25), 10), ['xxxxxxxxxx', 'xxxxxxxxxx', 'xxxxx']);
   for (const chunk of speechChunks('A sentence. '.repeat(400))) assert.ok(chunk.length <= 1200);
 });
+
+test('the teacher is warned when the text does not fit the language chosen', async () => {
+  const { languageMismatch } = await import('../src/lib/lesson-commands');
+  const english = 'After Aurangzeb died in 1707, the emperors who came after him were weak.';
+  const hindi = '1707 में औरंगजेब की मृत्यु के बाद, उनके बाद आए सम्राट कमजोर थे।';
+  assert.match(languageMismatch(english, 'hi-IN') ?? '', /looks like English/);
+  assert.equal(languageMismatch(english, 'en-IN'), null);
+  assert.equal(languageMismatch(hindi, 'hi-IN'), null);
+  assert.match(languageMismatch(hindi, 'en-IN') ?? '', /doesn't look like English/);
+  assert.equal(languageMismatch('Short', 'hi-IN'), null);
+});
