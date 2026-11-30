@@ -14,6 +14,8 @@ COPY apps/web/package.json apps/web/
 RUN npm ci --no-audit --no-fund
 COPY packages/contracts packages/contracts
 COPY apps/web apps/web
+# The teacher's Invigilator guide page imports this file at build time.
+COPY docs/invigilator-guide.md docs/invigilator-guide.md
 RUN npm run build -w @lekhak/web
 
 # ── 2. API ────────────────────────────────────────────────

@@ -28,7 +28,8 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 echo "==> Packing $BRANCH (${COMMIT:0:7})"
 git -C "$ROOT" archive --format=tar.gz -o "$WORK/lekhak-code.tgz" "$COMMIT"
-cp "$ROOT/deploy/public/setup.sh" "$WORK/lekhak-setup.sh"
+# From git, not the working copy: on Windows the working copy has CRLF line endings, which bash on the server rejects.
+git -C "$ROOT" show "$COMMIT:deploy/public/setup.sh" > "$WORK/lekhak-setup.sh"
 
 echo "==> Copying to $TARGET"
 scp -q "$WORK/lekhak-code.tgz" "$WORK/lekhak-setup.sh" "$TARGET:/tmp/"

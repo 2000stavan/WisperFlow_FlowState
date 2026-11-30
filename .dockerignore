@@ -9,4 +9,5 @@ apps/api/data
 .git
 .claude
 docs
+!docs/invigilator-guide.md
 *.log
